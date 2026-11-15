@@ -839,7 +839,7 @@ private fun LibraryGrid(
         }
         val picker = s.shortcutPicker && e.game != null
         val choose = if (picker) ({ a.onSteamGame(e.game!!) }) else null
-        val menu: (() -> Unit)? = if (e.app != null) ({ onMenu(e) }) else null
+        val menu: (() -> Unit)? = if (e.rom != null || e.app != null) ({ onMenu(e) }) else null
         val enter = remember(source) {
             androidx.compose.animation.core.Animatable(if (Motion.scale == 0f || android.os.SystemClock.uptimeMillis() - switchedAt > 600) 1f else 0f)
         }
