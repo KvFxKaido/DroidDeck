@@ -575,7 +575,7 @@ fun FrontEndScreen(s: FrontEndState, a: FrontEndActions, page: (@Composable () -
             LocalNarrowPane provides (maxWidth < NarrowPaneWidth),
             androidx.compose.ui.platform.LocalTextInputService provides (if (s.dualScreen) bottomTextInput else textInput),
             LocalBottomTyping provides s.dualScreen,
-        ) { FrontEndScreenBody(s, a, page, frontFocus) }
+        ) { if (ShelfState.showing && page == null && !s.shortcutPicker) HomeShelf(s, a) else FrontEndScreenBody(s, a, page, frontFocus) }
         DownloadFlights()
     }
 }
@@ -595,7 +595,7 @@ internal fun tabForRequest(target: String): String? = when (target) {
 @Composable
 private fun FrontEndScreenBody(s: FrontEndState, a: FrontEndActions, page: (@Composable () -> Unit)?, frontFocus: FrontFocus) {
     var selected by rememberSaveable {
-        mutableStateOf(if (s.shortcutPicker) "games" else s.navigate?.let(::tabForRequest) ?: if (NavTabs.place(s, "steam") == TabPlace.HIDDEN) navigationKeys(s).first { it != "components" } else "steam")
+        mutableStateOf(ShelfState.takeReturn() ?: if (s.shortcutPicker) "games" else s.navigate?.let(::tabForRequest) ?: if (NavTabs.place(s, "steam") == TabPlace.HIDDEN) navigationKeys(s).first { it != "components" } else "steam")
     }
     LaunchedEffect(s.shortcutPicker) { if (s.shortcutPicker) selected = "games" }
     LaunchedEffect(s.navigate) {
@@ -606,6 +606,7 @@ private fun FrontEndScreenBody(s: FrontEndState, a: FrontEndActions, page: (@Com
             // A page open over the rail (Components, Performance) would keep covering the NPU tab.
             "npu", "updates" -> { if (s.pageKey != null) a.onPageBack(); selected = target }
             "setup:launcher" -> { SetupTabs.openSection = SettingsSection.LAUNCHER; selected = "setup" }
+            com.droiddeck.launcher.core.AppUiPrefs.HOME_PAGE_SHELF -> ShelfState.showing = true
             com.droiddeck.launcher.sync.SyncthingService.NAV -> com.droiddeck.launcher.sync.Syncthing.requestOpen()
             "setup:integration" -> { SetupTabs.openOverview = true; selected = "setup" }
             in SETTINGS_NAV -> { SetupTabs.openSection = SettingsSection.of(target.removePrefix("settings:")) ?: SettingsSection.OVERVIEW; selected = "setup" }
