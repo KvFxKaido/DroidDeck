@@ -4090,7 +4090,10 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         if (SessionState.mode == SessionService.MODE_RUN) {
             val gameId = (SessionState.gameId?.toLongOrNull()
                 ?: intent.getStringExtra(SessionService.EXTRA_GAME_ID)?.toLongOrNull())?.toString()
-            return FrameGenTarget(FrameGen.profile(this, gameId), gameId)
+            return FrameGenTarget(
+                FrameGen.profile(this, gameId),
+                gameId ?: intent.getStringExtra(com.droiddeck.launcher.core.RedmagicPerformance.EXTRA_GAME),
+            )
         }
 
         val cachedIds = LibraryCache.load(this)

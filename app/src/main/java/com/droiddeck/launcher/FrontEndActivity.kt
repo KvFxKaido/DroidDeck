@@ -1820,7 +1820,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                         onRom = { g ->
                             val e = emulatorList.first { it.id == g.emulatorId }
                             if (!SessionPrefs.soundtracksIngame(this)) com.droiddeck.launcher.playback.SoundtrackController.pause(this)
-                            launchProgram(e.program, Library.launchArgs(e.id, g.guestPath).toTypedArray())
+                            launchProgram(e.program, Library.launchArgs(e.id, g.guestPath).toTypedArray(), game = com.droiddeck.launcher.ui.deckRomKey(e.id, g))
                         },
                         onThawSlot = { slot -> if (!SessionState.running) thawFrom(slot) },
                         onDiscardSlot = { slot -> discardFrozen(slot) },
@@ -3286,12 +3286,13 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         return true
     }
 
-    private fun launchProgram(path: String, args: Array<String>? = null) {
+    private fun launchProgram(path: String, args: Array<String>? = null, game: String? = null) {
         beginUiLaunch()
         startActivity(Intent(this, SessionActivity::class.java)
             .putExtra(SessionService.EXTRA_MODE, SessionService.MODE_RUN)
             .putExtra(SessionService.EXTRA_PROGRAM, path)
-            .apply { if (args != null) putExtra(SessionService.EXTRA_PROGRAM_ARGS, args) })
+            .apply { if (args != null) putExtra(SessionService.EXTRA_PROGRAM_ARGS, args) }
+            .apply { if (game != null) putExtra(com.droiddeck.launcher.core.RedmagicPerformance.EXTRA_GAME, game) })
     }
 
     private fun resumeInterruptedPackages() {
