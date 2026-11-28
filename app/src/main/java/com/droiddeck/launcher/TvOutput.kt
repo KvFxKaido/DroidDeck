@@ -29,8 +29,18 @@ object TvOutput {
         val manager = context.getSystemService(DisplayManager::class.java) ?: return null
         val all = manager.displays.toList()
         val id = select(all.map { Candidate(it.displayId, it.name.orEmpty(), it.flags) })
-        Log.i(TAG, "displays=${all.joinToString { "${it.displayId}:${it.name}:0x${Integer.toHexString(it.flags)}" }} tv=$id")
+        log(context, "displays=${all.joinToString { "${it.displayId}:${it.name}:0x${Integer.toHexString(it.flags)}" }} tv=$id")
         return id
+    }
+
+    /** This phone drops app info logs, so the picks also go to files/tv-output.log for the handheld to read. */
+    fun log(context: Context, message: String) {
+        Log.w(TAG, message)
+        runCatching {
+            val file = java.io.File(context.filesDir, "tv-output.log")
+            if (file.length() > 64 * 1024) file.delete()
+            file.appendText("${java.time.LocalDateTime.now()} $message\n")
+        }
     }
 
     fun options(context: Context): Bundle? =

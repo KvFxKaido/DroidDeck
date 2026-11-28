@@ -40,11 +40,10 @@ class HomeActivity : Activity() {
         }
         val frontEnd = destination.component?.className == FrontEndActivity::class.java.name
         val tv = if (frontEnd) TvOutput.options(this) else null
-        if (tv != null && runCatching {
-                if (SessionState.pipActive) HomeApp.showFrontEnd(this, destination, tv) else startActivity(destination, tv)
-            }.onFailure { android.util.Log.w("TvOutput", "could not start on the TV", it) }.isSuccess) {
+        if (tv != null) {
             // Finishing would leave this display without its home, and Android would start this activity again.
             showOnTvNotice()
+            pendingTv = destination to tv
             return
         }
         if (SessionState.pipActive && frontEnd) HomeApp.showFrontEnd(this, destination)
@@ -52,7 +51,26 @@ class HomeActivity : Activity() {
         finish()
     }
 
+    private var pendingTv: Pair<Intent, Bundle>? = null
+
+    // The display that resumed last takes input focus, so the TV launch has to come after this activity's own resume.
+    override fun onPostResume() {
+        super.onPostResume()
+        val (destination, tv) = pendingTv ?: return
+        pendingTv = null
+        runCatching {
+            if (SessionState.pipActive) HomeApp.showFrontEnd(this, destination, tv) else startActivity(destination, tv)
+        }.onSuccess {
+            TvOutput.log(this, "front end started on the TV after the phone notice resumed")
+        }.onFailure {
+            TvOutput.log(this, "could not start on the TV: $it")
+            startActivity(destination)
+            finish()
+        }
+    }
+
     private fun showOnTvNotice() {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         val pad = (24 * resources.displayMetrics.density).toInt()
         setContentView(android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
@@ -69,6 +87,7 @@ class HomeActivity : Activity() {
                 text = "Use the phone screen"
                 setOnClickListener {
                     TvOutput.setEnabled(this@HomeActivity, false)
+                    TvOutput.log(this@HomeActivity, "Use the phone screen pressed")
                     val back = Intent(this@HomeActivity, FrontEndActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     startActivity(back, android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY).toBundle())
