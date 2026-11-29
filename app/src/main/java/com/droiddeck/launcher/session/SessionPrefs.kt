@@ -179,12 +179,13 @@ object SessionPrefs {
     fun dualScreenMode(context: Context): String = legacyDualScreenMode(context)
 
     fun setDualScreenMode(context: Context, mode: String) {
-        val sessions = dualScreenSessionMode(context)
+        val sessions = savedDualScreenMode(context, "dualScreenSessionMode") ?: legacyDualScreenMode(context)
         prefs(context).edit().remove("dualScreenLauncher").putString("dualScreenMode", mode).putString("dualScreenSessionMode", sessions).apply()
     }
 
     fun dualScreenSessionMode(context: Context): String =
-        savedDualScreenMode(context, "dualScreenSessionMode") ?: legacyDualScreenMode(context)
+        if (com.droiddeck.launcher.TvOutput.docked(context)) com.droiddeck.launcher.input.DualScreen.MODE_SWAPPED
+        else savedDualScreenMode(context, "dualScreenSessionMode") ?: legacyDualScreenMode(context)
 
     fun setDualScreenSessionMode(context: Context, mode: String) {
         val launcher = dualScreenMode(context)
