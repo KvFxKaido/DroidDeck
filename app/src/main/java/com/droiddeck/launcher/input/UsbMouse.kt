@@ -44,6 +44,9 @@ class UsbMouse(private val context: Context, private val listener: Listener) {
 
     val active: Boolean get() = grab != null
 
+    /** The vendor and product ID of the mouse read here, if any. */
+    val ids: Pair<Int, Int>? get() = grab?.device?.let { it.vendorId to it.productId }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
@@ -55,11 +58,12 @@ class UsbMouse(private val context: Context, private val listener: Listener) {
     /**
      * Returns whether the mouse is now read here, setting it up on the reader thread; asks for access once per
      * plugged-in mouse. A mouse that fails setup after being claimed isn't tried again until it is replugged, since
-     * releasing it re-adds Android's mouse, which would start another attempt.
+     * releasing it re-adds Android's mouse, which would start another attempt. With several mice plugged in, as when a
+     * wireless keyboard's receiver also reports a mouse, [preferred] (vendor to product ID) names the one last used.
      */
-    fun grab(): Boolean {
+    fun grab(preferred: Pair<Int, Int>? = null): Boolean {
         if (grab != null) return true
-        val (device, mouse) = findMouse() ?: return false
+        val (device, mouse) = findMouse(preferred) ?: return false
         if (device.deviceName in failed) return false
         if (!usb.hasPermission(device)) {
             if (asked.add(device.deviceName)) askPermission(device)
@@ -88,11 +92,12 @@ class UsbMouse(private val context: Context, private val listener: Listener) {
         receiverRegistered = false
     }
 
-    private fun findMouse(): Pair<UsbDevice, UsbInterface>? {
+    private fun findMouse(preferred: Pair<Int, Int>?): Pair<UsbDevice, UsbInterface>? {
         val androidMice = InputDevice.getDeviceIds().asList().mapNotNull { InputDevice.getDevice(it) }
             .filter { !it.isVirtual && it.supportsSource(InputDevice.SOURCE_MOUSE) }
             .map { it.vendorId to it.productId }.toSet()
-        return usb.deviceList.values.filter { (it.vendorId to it.productId) in androidMice }.firstNotNullOfOrNull { device ->
+        return usb.deviceList.values.filter { (it.vendorId to it.productId) in androidMice }
+            .sortedByDescending { (it.vendorId to it.productId) == preferred }.firstNotNullOfOrNull { device ->
             (0 until device.interfaceCount).map(device::getInterface).firstOrNull(::isBootMouse)?.let { device to it }
         }
     }
@@ -113,7 +118,7 @@ class UsbMouse(private val context: Context, private val listener: Listener) {
     }
 
     private inner class Grab(
-        private val device: UsbDevice,
+        val device: UsbDevice,
         private val mouse: UsbInterface,
         private val endpoint: UsbEndpoint,
         private val previous: Thread?,
