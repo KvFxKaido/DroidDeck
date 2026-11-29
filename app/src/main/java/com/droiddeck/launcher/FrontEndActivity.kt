@@ -2488,6 +2488,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     override fun onResume() {
         super.onResume()
         inFront = true
+        com.droiddeck.launcher.ui.CompanionQuit.clear()
         com.droiddeck.launcher.power.PowerManager.syncGameSpaceFan(this)
         if (!homeChoiceOpen) {
             HomeApp.releaseUnusedHomeEntry(this)
@@ -2751,6 +2752,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         val open = {
             try {
                 HomeApp.launch(this, app, displayId)
+                if (TvOutput.panelOnPhone(this, display?.displayId ?: Display.DEFAULT_DISPLAY)) com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label)
             } catch (_: Exception) {
                 com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(taskId, false)
                 val label = secondScreenDisplays.firstOrNull { it.id == displayId }?.label
@@ -2798,6 +2800,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             runCatching { grantUriPermission(launch.packageName, tree.first, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION) }
             if (!SessionPrefs.soundtracksIngame(this)) com.droiddeck.launcher.playback.SoundtrackController.pause(this)
             startActivity(intent)
+            if (TvOutput.panelOnPhone(this, display?.displayId ?: Display.DEFAULT_DISPLAY)) com.droiddeck.launcher.ui.CompanionQuit.launched(this, launch.packageName, target.label)
         } catch (e: Exception) {
             android.util.Log.w("AndroidRoms", "${launch.packageName}/${launch.activity}: $e")
             android.widget.Toast.makeText(this, getString(R.string.library_rom_open_failed, target.label), android.widget.Toast.LENGTH_LONG).show()

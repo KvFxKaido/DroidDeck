@@ -5028,4 +5028,20 @@
     <string name="power_sleep">Save power while the screen is off</string>
     <string name="power_sleep_hint">With the screen off during a session, clocks drop to their lowest and the fan goes quiet. Everything comes back when you wake the device.</string>
     <string name="power_sleep_active">Screen off</string>
+    <string name="companion_pick">Pick a game on the TV</string>
+    <string name="companion_play">Play</string>
+    <string name="companion_options">Options</string>
+    <string name="companion_last_played">Last played: %1$s</string>
+    <string name="companion_dim">Dim: %1$s</string>
+    <string name="companion_dim_off">off</string>
+    <string name="companion_quit">Quit</string>
+    <string name="companion_quit_title">Quit %1$s?</string>
+    <string name="companion_quit_body">%1$s stops now. Anything it has not saved is lost.</string>
+    <string name="companion_quit_body_background">Without Wireless debugging paired, DroidDeck can only bring itself back to the TV and ask Android to close %1$s in the background, which Android may not do. Pair Wireless debugging in DroidDeck\'s setup to stop apps fully.</string>
+    <string name="companion_quit_game_body">The game stops now. Anything it has not saved is lost.</string>
+    <string name="companion_quit_game_name">the game</string>
+    <string name="companion_quit_confirm">Quit</string>
+    <string name="companion_quit_background_done">%1$s was sent to the background and closed if Android allowed it</string>
+    <string name="companion_quit_failed">Could not quit %1$s: %2$s</string>
+    <string name="companion_quit_no_game">No game is running</string>
 </resources>
