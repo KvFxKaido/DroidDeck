@@ -679,6 +679,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     private var glassesOutputActive by mutableStateOf(false)
     private var bottomGame: com.droiddeck.launcher.ui.BottomGameScreen? = null
     private var bottomOutputActive by mutableStateOf(false)
+    private var keptOnTv = false
     private val topDesktopKeys = mutableSetOf<Pair<Int, Int>>()
     private var bottomRecoveries = 0
     private var gameOnBottom by mutableStateOf(SessionState.gameOnBottom)
@@ -6525,6 +6526,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         super.onStart()
         if (runtimeRemovalBlocked) return
         started = true
+        keptOnTv = false
         if (::hud.isInitialized) hud.setBackgrounded(false)
         refreshActivityDisplayId()
         displayManager.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
@@ -6554,6 +6556,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
 
     override fun onStop() {
         if (runtimeRemovalBlocked) { super.onStop(); return }
+        keptOnTv = TvOutput.keepOnTv(this) && bottomOutputActive && SessionState.running && !ended
+        if (keptOnTv) Log.i(TAG, "game screen: kept on display ${bottomGame?.display?.displayId} while another app covers the session")
         started = false
         if (::hud.isInitialized) hud.setBackgrounded(true)
         updateHandCamera()
@@ -6571,7 +6575,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         startedScreens = (startedScreens - 1).coerceAtLeast(0)
         updateGlassesScreen()
         updateBottomGame()
-        if (startedScreens == 0) SessionService.setActivityVisible(this, false, sessionActivityDisplayId)
+        if (startedScreens == 0 && !keptOnTv) SessionService.setActivityVisible(this, false, sessionActivityDisplayId)
         super.onStop()
     }
 
@@ -7005,7 +7009,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         val target = bottomGameDisplay()
         val want = com.droiddeck.launcher.ui.GameScreenSwap.wanted(
             requested = gameOnBottom,
-            activityStarted = started && !runtimeRemovalBlocked,
+            activityStarted = (started || keptOnTv) && !runtimeRemovalBlocked,
             sessionEnded = ended,
             inPip = pipUi || isInPictureInPictureMode,
             glassesOutput = glassesScreen != null,
