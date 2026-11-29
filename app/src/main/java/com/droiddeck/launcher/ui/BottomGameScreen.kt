@@ -46,6 +46,32 @@ class BottomGameScreen(
             or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
         surfaceView.setOnTouchListener { _, event -> onTouch(event) }
         surfaceView.holder.addCallback(callback)
+        applyTvMode()
+    }
+
+    private val tvModeListener: () -> Unit = { applyTvMode() }
+
+    override fun onStart() {
+        super.onStart()
+        com.droiddeck.launcher.TvOutput.watchMode(tvModeListener)
+    }
+
+    override fun onStop() {
+        com.droiddeck.launcher.TvOutput.unwatchMode(tvModeListener)
+        super.onStop()
+    }
+
+    /** Spike: on a docked TV the game asks for the owner's mode choice and the TV's game mode (HDMI ALLM) where it has one. */
+    private fun applyTvMode() {
+        val tv = com.droiddeck.launcher.TvOutput
+        if (!tv.isTv(context, display.displayId)) return
+        val w = window ?: return
+        if (android.os.Build.VERSION.SDK_INT >= 30) w.setPreferMinimalPostProcessing(true)
+        val mode = tv.preferredModeId(context, display)
+        if (w.attributes.preferredDisplayModeId != mode) {
+            w.attributes = w.attributes.apply { preferredDisplayModeId = mode }
+            tv.log(context, "session on the TV ${display.displayId}: preferred mode $mode")
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
