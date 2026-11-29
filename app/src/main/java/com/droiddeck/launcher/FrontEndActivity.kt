@@ -839,6 +839,13 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         return ++tvReclaims <= 3
     }
 
+    /** Spike: an Android app the front end opened on the TV covers it; without the panel the phone would fall to recents. */
+    private fun tvPanelStays(): Boolean {
+        if (isFinishing || isChangingConfigurations) return false
+        val own = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
+        return TvOutput.panelOnPhone(this, own) && com.droiddeck.launcher.ui.DualScreenPanel.focusTask(true) != taskId
+    }
+
     private val tvReclaim = Runnable {
         if (launcherStarted || isFinishing || isDestroyed) return@Runnable
         android.util.Log.i("TvOutput", "front end hidden on the TV; bringing it back")
@@ -2671,6 +2678,8 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         if (tvReclaimWanted()) {
             ui.postDelayed(tvReclaim, 350)
             ui.postDelayed(tvReclaimGiveUp, 2500)
+        } else if (tvPanelStays()) {
+            android.util.Log.i("TvOutput", "an app covers the front end on the TV; the phone keeps its panel")
         } else com.droiddeck.launcher.ui.DualScreenPanel.hide(taskId)
         flood = null
         returning = null
