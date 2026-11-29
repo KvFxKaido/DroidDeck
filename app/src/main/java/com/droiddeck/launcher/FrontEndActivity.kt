@@ -827,6 +827,8 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     private val tvReclaim = Runnable {
         if (launcherStarted || isFinishing || isDestroyed) return@Runnable
         android.util.Log.i("TvOutput", "front end hidden on the TV; bringing it back")
+        // What covered it was a Home press, so land where Home lands.
+        com.droiddeck.launcher.core.AppUiPrefs.homePage(this).takeIf { it != com.droiddeck.launcher.core.AppUiPrefs.HOME_PAGE_STEAM }?.let { navRequest = it }
         runCatching { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).moveTaskToFront(taskId, 0) }
     }
 
