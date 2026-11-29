@@ -2840,6 +2840,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         })
         displayManager.registerDisplayListener(secondScreenDisplayListener, ui)
         com.droiddeck.launcher.input.DualScreen.watchTaken(bottomScreenListener)
+        TvOutput.watchMode(bottomScreenListener)
         getSystemService(android.hardware.input.InputManager::class.java)?.registerInputDeviceListener(secondScreenTouchListener, ui)
         launcherStarted = true
         refreshSecondScreenDisplays()
@@ -2956,6 +2957,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         if (com.droiddeck.launcher.stores.battlenet.BattleNetClient.opener === battleNetHook) com.droiddeck.launcher.stores.battlenet.BattleNetClient.opener = null
         displayManager.unregisterDisplayListener(secondScreenDisplayListener)
         com.droiddeck.launcher.input.DualScreen.unwatchTaken(bottomScreenListener)
+        TvOutput.unwatchMode(bottomScreenListener)
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(secondScreenTouchListener)
         launcherStarted = false
         if (tvReclaimWanted()) {
@@ -3008,7 +3010,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         val target = if (onTv) displayManager.getDisplay(Display.DEFAULT_DISPLAY)
             else com.droiddeck.launcher.input.DualScreen.display(this, displayManager, ownDisplayId)
         if (onTv) {
-            val mode = displayManager.getDisplay(ownDisplayId)?.let(TvOutput::preferredModeId) ?: 0
+            val mode = displayManager.getDisplay(ownDisplayId)?.let { TvOutput.preferredModeId(this, it) } ?: 0
             if (window.attributes.preferredDisplayModeId != mode) {
                 window.attributes = window.attributes.apply { preferredDisplayModeId = mode }
                 TvOutput.log(this, "front end on TV $ownDisplayId, panel on the phone, preferred mode $mode")

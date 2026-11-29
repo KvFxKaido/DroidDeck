@@ -251,6 +251,28 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
     val tileFocus = remember { FocusRequester() }
     val dockFocus = remember { FocusRequester() }
     val start = entries.indexOfFirst { it.key == ShelfState.lastFocused }.coerceAtLeast(0)
+    var companionKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(focusedKey) { if (focusedKey != null) companionKey = focusedKey }
+    val companion = entries.firstOrNull { it.key == companionKey } ?: entries.getOrNull(start)
+    val companionArt = companion?.let { ShelfArt.square(ctx, it.key) }
+    LaunchedEffect(companion?.key, companion?.title, companionArt, companion?.game?.lastPlayed) {
+        ShelfCompanion.focused = companion?.let { e ->
+            CompanionTile(e.key, e.title, engineOf(e), companionArt ?: entryArt(ctx, e, tall = true), e.game?.lastPlayed, { open(e) }, { itemMenu = e })
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        ShelfCompanion.shown = true
+        onDispose { ShelfCompanion.shown = false; ShelfCompanion.focused = null }
+    }
+    if (s.dualScreen) {
+        val keys = navigationKeys(s)
+        val model = DualPanelModel(
+            keys, "", keys.filter { railBadge(s, it) }.toSet(), s.storeDownloadsActive, s.running, s.theme, s.appScale,
+            { key -> ShelfState.leave(key) }, a.onResume, AppUiPrefs.HOME_PAGE_SHELF, railCount(s, NavTabs.MORE),
+        )
+        androidx.compose.runtime.SideEffect { DualScreenPanel.model = model }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DualScreenPanel.model = null } }
+    }
     LaunchedEffect(entries.isEmpty()) {
         if (entries.isNotEmpty()) grid.scrollToItem(start)
         repeat(30) {
