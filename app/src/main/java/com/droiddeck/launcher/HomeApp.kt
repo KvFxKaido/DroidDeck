@@ -280,12 +280,12 @@ object HomeApp {
         }
     }
 
-    fun showFrontEnd(context: Context, intent: Intent = Intent(context, FrontEndActivity::class.java)) {
+    fun showFrontEnd(context: Context, intent: Intent = Intent(context, FrontEndActivity::class.java), options: android.os.Bundle? = TvOutput.options(context)) {
         val own = frontEndTask(context, onTop = true)
         val launch = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (own != null && runCatching { own.startActivity(context, launch, null) }.isSuccess) return
+        if (own != null && runCatching { own.startActivity(context, launch, options) }.isSuccess) return
         // The session task shares the front end's affinity, so without MULTIPLE_TASK the front end lands inside the session's PiP window.
-        context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
+        context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK), options)
     }
 
     fun openSystemHomeSettings(context: Context) {
