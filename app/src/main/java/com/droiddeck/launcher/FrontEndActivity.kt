@@ -809,6 +809,12 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                 return
             }
         }
+        if (intent?.component?.className == SessionActivity::class.java.name && sessionOpensOnPhone()) {
+            android.util.Log.i("TvOutput", "front end on the TV: starting the session on the phone screen")
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            super.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle())
+            return
+        }
         super.startActivity(intent)
         if (intent?.component?.className == SessionActivity::class.java.name) {
             sessionLaunches++
@@ -816,6 +822,13 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             if (intent.getBooleanExtra(SessionService.EXTRA_RESTORE_SNAPSHOT, false)) overridePendingTransition(0, 0)
             else overridePendingTransition(R.anim.session_rise, R.anim.session_hold)
         }
+    }
+
+    /** Spike: with the front end on the TV, a swapped session needs its own screen to be the phone's. */
+    private fun sessionOpensOnPhone(): Boolean {
+        val own = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
+        return TvOutput.panelOnPhone(this, own) &&
+            SessionPrefs.dualScreenSessionMode(this) == com.droiddeck.launcher.input.DualScreen.MODE_SWAPPED
     }
 
     private fun launchFlooded(f: PendingFlood) {
