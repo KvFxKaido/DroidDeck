@@ -2585,7 +2585,16 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         dualScreenSessions = SessionPrefs.dualScreenSessionMode(this)
         dualScreenControls = SessionPrefs.dualScreenSessionControls(this)
         androidTextFieldKeyboard = SessionPrefs.androidTextFieldKeyboard(this)
-        val target = com.droiddeck.launcher.input.DualScreen.display(this, displayManager, ownDisplayId)
+        val onTv = TvOutput.panelOnPhone(this, ownDisplayId)
+        val target = if (onTv) displayManager.getDisplay(Display.DEFAULT_DISPLAY)
+            else com.droiddeck.launcher.input.DualScreen.display(this, displayManager, ownDisplayId)
+        if (onTv) {
+            val mode = displayManager.getDisplay(ownDisplayId)?.let(TvOutput::preferredModeId) ?: 0
+            if (window.attributes.preferredDisplayModeId != mode) {
+                window.attributes = window.attributes.apply { preferredDisplayModeId = mode }
+                TvOutput.log(this, "front end on TV $ownDisplayId, panel on the phone, preferred mode $mode")
+            }
+        }
         dualDisplayId = target?.displayId ?: -1
         syncDualPanel()
     }
