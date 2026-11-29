@@ -32,12 +32,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -74,14 +76,18 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.app_name), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.signal)
             Spacer(Modifier.weight(1f))
-            if (dim != null) CompanionChip("Dim: ${PhoneDim.label(dim.seconds)}", "companion-dim") { dim.cycle() }
+            CompanionQuitChip(model)
+            if (dim != null) {
+                val delay = if (dim.seconds <= 0) stringResource(R.string.companion_dim_off) else PhoneDim.label(dim.seconds)
+                CompanionChip(stringResource(R.string.companion_dim, delay), "companion-dim") { dim.cycle() }
+            }
             PanelClock()
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val wide = maxWidth > maxHeight * 1.3f
             if (tile == null) {
                 Text(
-                    "Pick a game on the TV", fontSize = 18.sp, color = colors.onSurfaceVariant,
+                    stringResource(R.string.companion_pick), fontSize = 18.sp, color = colors.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.Center),
                 )
             } else if (wide) {
@@ -150,7 +156,7 @@ private fun CompanionInfo(tile: CompanionTile, modifier: Modifier) {
         tile.engine?.let { ShelfEngineChip(it, 260.dp) }
         tile.lastPlayed?.let { played ->
             Text(
-                playedSpan(played)?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.games_never_played),
+                playedSpan(played)?.let { stringResource(R.string.companion_last_played, it) } ?: stringResource(R.string.games_never_played),
                 fontSize = 15.sp, color = colors.onSurfaceVariant,
             )
         }
@@ -160,15 +166,52 @@ private fun CompanionInfo(tile: CompanionTile, modifier: Modifier) {
                 Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.signal)
                     .clickable(role = Role.Button, onClick = tile.onPlay).testTag("companion-play"),
                 contentAlignment = Alignment.Center,
-            ) { Text("Play", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = pal.onSignal) }
+            ) { Text(stringResource(R.string.companion_play), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = pal.onSignal) }
             Box(
                 Modifier.height(56.dp).clip(RoundedCornerShape(16.dp)).background(colors.surface)
                     .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
                     .clickable(role = Role.Button, onClick = tile.onOptions).testTag("companion-options").padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("Options", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground) }
+            ) { Text(stringResource(R.string.companion_options), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground) }
         }
     }
+}
+
+@Composable
+private fun CompanionQuitChip(model: DualPanelModel) {
+    val context = LocalContext.current
+    val app = CompanionQuit.app
+    val game = app == null && model.running != null && com.droiddeck.launcher.HomeApp.isActiveSteamSession()
+    if (app == null && !game) return
+    var asking by remember { mutableStateOf(false) }
+    val busy = CompanionQuit.busy
+    Text(
+        stringResource(R.string.companion_quit), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFB3261E).copy(alpha = if (busy) 0.5f else 1f))
+            .clickable(enabled = !busy, role = Role.Button) { asking = true }
+            .testTag("companion-quit").padding(horizontal = 12.dp, vertical = 5.dp),
+    )
+    if (!asking) return
+    val name = app?.label ?: stringResource(R.string.companion_quit_game_name)
+    val body = when {
+        app == null -> stringResource(R.string.companion_quit_game_body)
+        CompanionQuit.canStopFully(context) -> stringResource(R.string.companion_quit_body, app.label)
+        else -> stringResource(R.string.companion_quit_body_background, app.label)
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(stringResource(R.string.companion_quit_title, name)) },
+        text = { Text(body) },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                asking = false
+                if (app != null) CompanionQuit.quitApp(context, app) else CompanionQuit.quitGame(context)
+            }, modifier = Modifier.testTag("companion-quit-confirm")) { Text(stringResource(R.string.companion_quit_confirm)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = { asking = false }) { Text(stringResource(android.R.string.cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -248,7 +291,7 @@ internal class PhoneDim(private val activity: Activity) {
             context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getInt(KEY, 30).takeIf { it in STEPS } ?: 30
 
         fun label(seconds: Int): String = when {
-            seconds <= 0 -> "off"
+            seconds <= 0 -> ""
             seconds < 60 -> "${seconds}s"
             else -> "${seconds / 60}m"
         }
