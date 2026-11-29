@@ -17,6 +17,10 @@ object TvOutput {
     /** REDMAGIC's Game Space mirror; while it exists Game Space owns the TV and the two would fight. */
     private const val GAME_SPACE_MIRROR = "NubiaAppMirrorDisplay"
 
+    /** Spike: a swapped session keeps its picture on the second screen while another app covers it. `app-ui` / `spike-keep-on-tv`. */
+    fun keepOnTv(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("spike-keep-on-tv", false)
+
     fun enabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
 
