@@ -3534,6 +3534,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         applyNotchInset()
         applyUnfoldedControls()
         resizeOutputForWindow(surfaceW, surfaceH)
+        updateDesktopKeyboardButton()
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -6591,9 +6592,11 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         updateDesktopKeyboardButton()
     }
 
+    /** A connected hardware keyboard types into the field, so the on-screen keyboard's button is not offered. */
     private fun updateDesktopKeyboardButton() {
         val button = desktopKeyboardButton ?: return
         val show = desktopTextInput() && AgentGuest.desktopTextField && !pcKeyboardOpen &&
+            resources.configuration.hardKeyboardHidden != android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO &&
             !(keyboard?.let { it.shown && (Build.VERSION.SDK_INT < 30 || it.imeShowing) } ?: false)
         val visibility = if (show) View.VISIBLE else View.GONE
         if (button.visibility == visibility) return
