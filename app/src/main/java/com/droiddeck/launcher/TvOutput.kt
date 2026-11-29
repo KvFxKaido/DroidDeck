@@ -28,6 +28,13 @@ object TvOutput {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
     }
 
+    /** The spike is on and a TV it would use is connected (not while Game Space mirrors). */
+    fun docked(context: Context): Boolean {
+        if (!enabled(context)) return false
+        val manager = context.getSystemService(DisplayManager::class.java) ?: return false
+        return select(manager.displays.map { Candidate(it.displayId, it.name.orEmpty(), it.flags) }) != null
+    }
+
     fun displayId(context: Context): Int? {
         if (!enabled(context)) return null
         val manager = context.getSystemService(DisplayManager::class.java) ?: return null
