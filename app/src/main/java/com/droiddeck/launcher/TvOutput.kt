@@ -6,6 +6,8 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.util.Log
 import android.view.Display
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.droiddeck.launcher.glasses.Glasses
 
 /** Spike: keeps the front end on a docked TV. Turned on with `droiddeckctl prefs set app-ui spike-tv-output true --type bool`. */
@@ -61,9 +63,38 @@ object TvOutput {
         return select(manager.displays.map { Candidate(it.displayId, it.name.orEmpty(), it.flags) }) == ownDisplayId
     }
 
-    /** The largest mode the TV offers, highest refresh rate first among equals; the owner prefers 4K60 to 1080p120. */
-    fun preferredModeId(display: Display): Int =
-        display.supportedModes.maxWithOrNull(compareBy<Display.Mode>({ it.physicalWidth * it.physicalHeight }, { it.refreshRate }))?.modeId ?: 0
+    /** Bumped when the TV mode choice changes, so composables reading it redraw and windows on the TV re-pick their mode. */
+    var modeVersion by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    private val modeListeners = mutableSetOf<() -> Unit>()
+
+    fun prefersRefresh(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("tv-mode", "resolution") == "refresh"
+
+    fun setPrefersRefresh(context: Context, refresh: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("tv-mode", if (refresh) "refresh" else "resolution").apply()
+        log(context, "TV mode choice: ${if (refresh) "refresh (1080p120)" else "resolution (4K60)"}")
+        modeVersion++
+        modeListeners.toList().forEach { it() }
+    }
+
+    fun watchMode(listener: () -> Unit) { modeListeners += listener }
+    fun unwatchMode(listener: () -> Unit) { modeListeners -= listener }
+
+    /** The TV's mode for the owner's choice: most pixels then highest refresh (4K60), or highest refresh then most pixels (1080p120). */
+    fun preferredModeId(context: Context, display: Display): Int = pickMode(
+        display.supportedModes.map { ModeChoice(it.modeId, it.physicalWidth * it.physicalHeight, it.refreshRate) }, prefersRefresh(context),
+    )
+
+    internal data class ModeChoice(val id: Int, val pixels: Int, val hz: Float)
+
+    internal fun pickMode(modes: List<ModeChoice>, refresh: Boolean): Int {
+        val order = if (refresh) compareBy<ModeChoice>({ Math.round(it.hz) }, { it.pixels }) else compareBy<ModeChoice>({ it.pixels }, { it.hz })
+        return modes.maxWithOrNull(order)?.id ?: 0
+    }
+
+    /** Whether [displayId] is the TV this spike would use. */
+    fun isTv(context: Context, displayId: Int): Boolean = docked(context) && panelOnPhone(context, displayId)
 
     fun options(context: Context): Bundle? =
         displayId(context)?.let { ActivityOptions.makeBasic().setLaunchDisplayId(it).toBundle() }

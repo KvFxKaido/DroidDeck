@@ -1234,6 +1234,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                     cursorImage, cursorHotX, cursorHotY, cursorImageScale)
                 if (memoryHud.text.isNotEmpty()) HudText(memoryHud.text, hudColor, hudOpacity)
                 if (bottomOutputActive && !loading.visible) SwappedTopPanel()
+                androidx.compose.runtime.LaunchedEffect(bottomOutputActive) { refreshPhoneDim() }
+                com.droiddeck.launcher.ui.PhoneDimCover(phoneDim)
                 val phonePanel = glassesOutputActive && !loading.visible && !drawerOpen && !pcKeyboardOpen
                 if (phonePanel) GlassesPhonePanel(glasses, steamVrStatus == SteamVr.Status.RUNNING, headTracking)
                 if (trackingRecovery != null && !drawerOpen && !pcKeyboardOpen && !loading.visible) {
@@ -3913,8 +3915,15 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             unfoldedColumn?.getChildAt(0)?.let { takes(it) { _, _ -> true } } == true
     }
 
+    private val phoneDim by lazy { com.droiddeck.launcher.ui.PhoneDim(this) }
+
+    private fun refreshPhoneDim() {
+        if (bottomOutputActive && TvOutput.docked(this)) phoneDim.start() else phoneDim.stop()
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (pipUi) return true
+        if (phoneDim.onTouch(event)) return true
         notePress(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN &&
             (event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) || PenStream.penIndex(event) >= 0)) {
@@ -6343,6 +6352,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     }
 
     override fun onStop() {
+        phoneDim.stop()
         if (runtimeRemovalBlocked) { super.onStop(); return }
         keptOnTv = TvOutput.keepOnTv(this) && bottomOutputActive && SessionState.running && !ended
         if (keptOnTv) Log.i(TAG, "game screen: kept on display ${bottomGame?.display?.displayId} while another app covers the session")
@@ -6388,6 +6398,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
 
     override fun onResume() {
         super.onResume()
+        refreshPhoneDim()
         drawerGameInventoryRevision++
         com.droiddeck.launcher.input.SystemKeyCapture.attach(this, { hasWindowFocus() && !appUiOwnsPointer() && CompositorHost.isStarted }) { event ->
             com.droiddeck.launcher.input.GuestKeys.send(event) { code, down -> sendGuestKey(code, down, 8) }
