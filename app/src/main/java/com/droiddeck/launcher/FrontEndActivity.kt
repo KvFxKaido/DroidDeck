@@ -825,6 +825,32 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         }
     }
 
+    private var tvReclaims = 0
+    private var tvReclaimWindowStart = 0L
+
+    /** Spike: Home pressed on the TV puts Android's own secondary home over the front end; come back unless something of ours covers it. */
+    private fun tvReclaimWanted(): Boolean {
+        if (isFinishing || isChangingConfigurations) return false
+        val own = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
+        if (!TvOutput.panelOnPhone(this, own)) return false
+        if (com.droiddeck.launcher.ui.DualScreenPanel.focusTask(true) != taskId) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - tvReclaimWindowStart > 15_000) { tvReclaimWindowStart = now; tvReclaims = 0 }
+        return ++tvReclaims <= 3
+    }
+
+    private val tvReclaim = Runnable {
+        if (launcherStarted || isFinishing || isDestroyed) return@Runnable
+        android.util.Log.i("TvOutput", "front end hidden on the TV; bringing it back")
+        runCatching { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).moveTaskToFront(taskId, 0) }
+    }
+
+    private val tvReclaimGiveUp = Runnable {
+        if (launcherStarted || isFinishing || isDestroyed) return@Runnable
+        android.util.Log.i("TvOutput", "front end still hidden on the TV; closing the phone panel")
+        com.droiddeck.launcher.ui.DualScreenPanel.hide(taskId)
+    }
+
     /** Spike: with the front end on the TV, a swapped session needs its own screen to be the phone's. */
     private fun sessionOpensOnPhone(): Boolean {
         val own = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
@@ -2532,6 +2558,8 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
 
     override fun onStart() {
         super.onStart()
+        ui.removeCallbacks(tvReclaim)
+        ui.removeCallbacks(tvReclaimGiveUp)
         registerReceiver(wifiLocationReceiver, android.content.IntentFilter(android.location.LocationManager.MODE_CHANGED_ACTION))
         registerReceiver(dateReceiver, android.content.IntentFilter(Intent.ACTION_DATE_CHANGED))
         registerReceiver(mediaReceiver, android.content.IntentFilter().apply {
@@ -2636,7 +2664,10 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         com.droiddeck.launcher.input.DualScreen.unwatchTaken(bottomScreenListener)
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(secondScreenTouchListener)
         launcherStarted = false
-        com.droiddeck.launcher.ui.DualScreenPanel.hide(taskId)
+        if (tvReclaimWanted()) {
+            ui.postDelayed(tvReclaim, 350)
+            ui.postDelayed(tvReclaimGiveUp, 2500)
+        } else com.droiddeck.launcher.ui.DualScreenPanel.hide(taskId)
         flood = null
         returning = null
         floodProgress = 0f
