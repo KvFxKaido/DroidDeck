@@ -497,12 +497,14 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         }
     })
     private var pointerCaptureRefused = false
+    /** Vendor and product ID of the hardware mouse that last sent Android an event, for picking which USB mouse to read. */
+    private var lastMouseIds: Pair<Int, Int>? = null
     // Android grants capture on the focused display, which the phone's own screen is; only sessions shown on
     // another display, like REDMAGIC's cast-mode virtual display, are refused, so only they ask for the USB mouse.
     private val usbMouseFallback = Runnable {
         if (window.decorView.hasPointerCapture() || window.decorView.display?.displayId == android.view.Display.DEFAULT_DISPLAY) return@Runnable
         pointerCaptureRefused = true
-        if (usbMouse.grab()) Log.i(TAG, "pointer capture refused; reading the USB mouse directly")
+        if (usbMouse.grab(lastMouseIds)) Log.i(TAG, "pointer capture refused; reading the USB mouse directly")
     }
     private var drawerDirectionKey = KeyEvent.KEYCODE_UNKNOWN
     private var drawerDirectionDownTime = 0L
@@ -5600,6 +5602,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     }
 
     private fun onMouse(event: MotionEvent): Boolean {
+        noteMouseUsed(event.device)
         when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_HOVER_ENTER ->
                 if (evdevMouseActive) sendMouseDelta(event.x, event.y) else movePointer(event.x, event.y, fromMouse = true)
@@ -5615,6 +5618,24 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             else -> return false
         }
         return true
+    }
+
+    /**
+     * A mouse that Android still delivers while another is read over USB is the one in use, as when the USB mouse picked
+     * was a keyboard receiver's mouse interface; its clicks would otherwise reach a mirrored display only as left clicks.
+     */
+    private fun noteMouseUsed(device: InputDevice?) {
+        if (device == null || !isHardwareMouse(device) || device.vendorId == 0) return
+        val ids = device.vendorId to device.productId
+        lastMouseIds = ids
+        val read = usbMouse.ids ?: return
+        if (read == ids) return
+        Log.i(TAG, String.format(java.util.Locale.ROOT, "mouse %04x:%04x used while reading %04x:%04x over USB; switching",
+            ids.first, ids.second, read.first, read.second))
+        usbMouse.release()
+        usbMenuHold.reset()
+        heldButtons.release(8)
+        usbMouse.grab(ids)
     }
 
     private fun isHardwareMouse(d: InputDevice?): Boolean =
