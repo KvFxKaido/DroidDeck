@@ -21,4 +21,10 @@
     <string name="redmagic_live_hint_default">No game is running, so this changes the default for every game. Applies now.</string>
     <string name="redmagic_live_diablo">Diablo is on for DroidDeck, so the mode is set in the REDMAGIC overlay.</string>
     <string name="redmagic_live_not_listed">REDMAGIC has no mode listed for DroidDeck, so there is nothing to change.</string>
+    <string name="companion_perf">Perf: %1$s</string>
+    <string name="companion_perf_reading">…</string>
+    <string name="companion_perf_unpaired">needs pairing</string>
+    <string name="companion_perf_not_listed">not listed</string>
+    <string name="companion_perf_diablo">Diablo</string>
+    <string name="companion_perf_failed">unreadable</string>
 </resources>
