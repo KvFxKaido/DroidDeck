@@ -76,6 +76,7 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.app_name), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.signal)
             Spacer(Modifier.weight(1f))
+            CompanionPerfChip(model)
             CompanionQuitChip(model)
             if (dim != null) {
                 val delay = if (dim.seconds <= 0) stringResource(R.string.companion_dim_off) else PhoneDim.label(dim.seconds)
