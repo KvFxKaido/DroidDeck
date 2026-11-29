@@ -1376,6 +1376,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         pip = com.droiddeck.launcher.session.SessionPipController(this, ::pipBounds, ::showPipUi) {
             intent.getBooleanExtra(EXTRA_RETURN_HOME, false)
         }
+        pip.blockAuto = { TvOutput.keepOnTv(this) && bottomOutputActive }
         surfaceView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> pip.refresh() }
         pip.refresh()
         handleHomeGuideIntent(intent)
@@ -7849,6 +7850,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         if (holder !== outputHolder()) return
         glassesOutputActive = glassesScreen?.holder === holder
         bottomOutputActive = bottomGame?.holder === holder
+        if (::pip.isInitialized) pip.refresh()
         updateOnScreenPad()
         updatePointerCapture()
         if (bottomOutputActive) bottomRecoveries = 0
