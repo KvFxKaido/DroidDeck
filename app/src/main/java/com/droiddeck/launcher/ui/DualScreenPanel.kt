@@ -315,7 +315,9 @@ class DualScreenActivity : ComponentActivity() {
             DroidDeckTheme(model?.theme, appScale = model?.appScale ?: com.droiddeck.launcher.core.AppUiPrefs.DEFAULT_SCALE) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     if (request != null && typingOn) TypingPanel(request) { if (DualScreenPanel.typing === request) DualScreenPanel.finishTyping() }
+                    else if (model != null && ShelfCompanion.shown) ShelfCompanionPanel(model, ShelfCompanion.focused, dim.takeIf { dimming })
                     else if (model != null) DualPanelContent(model)
+                    PhoneDimCover(dim)
                 }
             }
         }
@@ -342,9 +344,19 @@ class DualScreenActivity : ComponentActivity() {
         unfocusPending = false
     }
 
+    private val dim by lazy { PhoneDim(this) }
+    private var dimming by mutableStateOf(false)
+
     override fun onResume() {
         super.onResume()
+        dimming = com.droiddeck.launcher.TvOutput.docked(this)
+        if (dimming) dim.start() else dim.stop()
         if (!DualScreenPanel.typingShown) DualScreenPanel.returnFocus(this)
+    }
+
+    override fun onStop() {
+        dim.stop()
+        super.onStop()
     }
 
     private var topResumed = false
@@ -356,6 +368,7 @@ class DualScreenActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (dim.onTouch(event)) return true
         if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN && topResumed && !DualScreenPanel.typingShown) {
             DualScreenPanel.returnFocus(this, fromPanel = true)
         }
@@ -471,7 +484,7 @@ private fun PanelTile(key: String, current: Boolean, badge: Boolean, count: Int,
 }
 
 @Composable
-private fun PanelClock() {
+internal fun PanelClock() {
     val context = LocalContext.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
