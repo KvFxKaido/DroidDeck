@@ -22,6 +22,7 @@ class SessionPipController(
     var transitioning = false
         private set
     private var suppressAuto = false
+    var blockAuto: () -> Boolean = { false }
     private var visit = false
     private var requested = false
     private var lastParams = ""
@@ -31,7 +32,7 @@ class SessionPipController(
         PipPolicy.eligible(SessionState.running, SessionState.firstFrameSeen, SessionState.phase,
             SessionState.suspended, automatic)
 
-    fun automatic() = !suppressAuto && PipPolicy.autoEnter(SessionPrefs.pipAutoEnter(activity), launchedByAnotherApp(), gameOnMonitor()) &&
+    fun automatic() = !suppressAuto && !blockAuto() && PipPolicy.autoEnter(SessionPrefs.pipAutoEnter(activity), launchedByAnotherApp(), gameOnMonitor()) &&
         eligible(true)
 
     fun refresh(force: Boolean = false) {
