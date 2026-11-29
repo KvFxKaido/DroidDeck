@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.droiddeck.launcher.R
-import com.droiddeck.launcher.TvOutput
 
 /** The Shelf tile in focus on the top screen, as the phone-side companion shows it. */
 internal class CompanionTile(
@@ -77,7 +75,6 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
             Text(stringResource(R.string.app_name), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.signal)
             Spacer(Modifier.weight(1f))
             if (dim != null) CompanionChip("Dim: ${PhoneDim.label(dim.seconds)}", "companion-dim") { dim.cycle() }
-            CompanionTvModeChip()
             PanelClock()
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -182,13 +179,6 @@ private fun CompanionChip(label: String, tag: String, onClick: () -> Unit) {
         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(colors.surface).clickable(role = Role.Button, onClick = onClick)
             .testTag(tag).padding(horizontal = 10.dp, vertical = 5.dp),
     )
-}
-
-@Composable
-private fun CompanionTvModeChip() {
-    val context = LocalContext.current
-    val refresh = TvOutput.modeVersion.let { _ -> TvOutput.prefersRefresh(context) }
-    CompanionChip(if (refresh) "TV: 1080p120" else "TV: 4K60", "companion-tv-mode") { TvOutput.setPrefersRefresh(context, !refresh) }
 }
 
 /**
