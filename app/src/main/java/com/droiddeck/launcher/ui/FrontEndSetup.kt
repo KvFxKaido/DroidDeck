@@ -603,6 +603,16 @@ internal fun SetupPanel(
                                     stringResource(R.string.setup_controller_haptics_hint),
                                     s.controllerHaptics,
                                 ) { a.onControllerHaptics(it) }
+                                ToggleRow(
+                                    host, "docked-tv", stringResource(R.string.setup_docked_tv), stringResource(R.string.setup_docked_tv_hint),
+                                    com.droiddeck.launcher.TvOutput.setting ?: com.droiddeck.launcher.TvOutput.enabled(ctx),
+                                ) { on ->
+                                    com.droiddeck.launcher.TvOutput.setEnabled(ctx, on) { failure ->
+                                        if (failure != null) android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                            android.widget.Toast.makeText(ctx, ctx.getString(R.string.setup_docked_tv_desktop_failed, failure), android.widget.Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
                                 if (s.dualScreenDevice) {
                                     val dualModes = listOf(
                                         com.droiddeck.launcher.input.DualScreen.MODE_AUTO to stringResource(R.string.setup_dual_screen_auto),
