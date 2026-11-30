@@ -809,14 +809,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                 return
             }
         }
-        if (intent?.component?.className == SessionActivity::class.java.name && sessionOpensOnPhone()) {
-            TvOutput.log(this, "front end on the TV: starting the session on the phone screen")
-            tvSessionStartedAt = android.os.SystemClock.uptimeMillis()
-            // Its own task must not stay in recents: reopened from there it would start a new session.
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
-            super.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle())
-            return
-        }
+        if (intent != null && startSessionOnPhone(intent)) return
         super.startActivity(intent)
         if (intent?.component?.className == SessionActivity::class.java.name) {
             sessionLaunches++
@@ -868,11 +861,28 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         com.droiddeck.launcher.ui.DualScreenPanel.hide(taskId)
     }
 
-    /** Spike: with the front end on the TV, a swapped session needs its own screen to be the phone's. */
+    /** Docked, the front end is on the TV and a session is swapped whatever the saved mode says: its own screen is the phone's. */
     private fun sessionOpensOnPhone(): Boolean {
         val own = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
-        return TvOutput.panelOnPhone(this, own) &&
-            SessionPrefs.dualScreenSessionMode(this) == com.droiddeck.launcher.input.DualScreen.MODE_SWAPPED
+        return TvOutput.panelOnPhone(this, own)
+    }
+
+    /**
+     * Starts a session on the phone screen when docked; false leaves the launch to the caller. Every session launch
+     * goes through here, the flood-animated one included, or the session opens on the TV inside the front end's task.
+     */
+    private fun startSessionOnPhone(intent: Intent): Boolean {
+        if (intent.component?.className != SessionActivity::class.java.name || !sessionOpensOnPhone()) return false
+        TvOutput.log(this, "front end on the TV: starting the session on the phone screen")
+        tvSessionStartedAt = android.os.SystemClock.uptimeMillis()
+        // The front end stays visible under the session's picture on the TV, so onStop never clears a launch flood; a leftover one would block the next launch.
+        flood = null
+        floodProgress = 0f
+        com.droiddeck.launcher.ui.LaunchOrigin.flooding = null
+        // Its own task must not stay in recents: reopened from there it would start a new session.
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+        super.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle())
+        return true
     }
 
     private fun launchFlooded(f: PendingFlood) {
@@ -889,7 +899,9 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             return
         }
         val signal = com.droiddeck.launcher.ui.Themes.byId(theme).signal
-        super.startActivity(f.intent.putExtra(com.droiddeck.launcher.ui.EXTRA_FLOOD, signal.toArgb()))
+        val launch = f.intent.putExtra(com.droiddeck.launcher.ui.EXTRA_FLOOD, signal.toArgb())
+        if (startSessionOnPhone(launch)) return
+        super.startActivity(launch)
         overridePendingTransition(0, 0)
     }
 
