@@ -161,7 +161,8 @@ private val SHELF_RING = Color(0xFFF2F2F2)
 @Composable
 internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
     val ctx = LocalContext.current
-    ShelfWallpaper()
+    val onTv = rememberShelfOnTv()
+    if (!onTv) ShelfWallpaper()
     LaunchedEffect(s.navigate) {
         when (s.navigate) {
             null -> Unit
@@ -281,7 +282,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         }
     }
     BoxWithConstraints(
-        Modifier.fillMaxSize().drawBehind { drawRect(Color.Transparent, blendMode = BlendMode.Clear) }
+        Modifier.fillMaxSize().drawBehind { if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear) }
             .onPreviewKeyEvent { event ->
                 val start = event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BUTTON_START
                 if (start && event.type == KeyEventType.KeyUp) options = true
@@ -854,6 +855,14 @@ private fun DrawScope.drawGlyph(glyph: DockGlyph, color: Color) {
             circle(12f, 34f, 5f)
         }
     }
+}
+
+/** On a docked TV Android shows only a static image for the phone's live wallpaper, so the Shelf stays plain black there. */
+@Composable
+private fun rememberShelfOnTv(): Boolean {
+    val context = LocalContext.current
+    val displayId = LocalView.current.display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
+    return remember(displayId) { com.droiddeck.launcher.TvOutput.panelOnPhone(context, displayId) }
 }
 
 @Composable

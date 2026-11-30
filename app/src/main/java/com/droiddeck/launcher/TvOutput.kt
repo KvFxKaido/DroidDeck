@@ -124,6 +124,26 @@ object TvOutput {
         return modes.maxWithOrNull(order)?.id ?: 0
     }
 
+    @Volatile private var inputLoggedAt = 0L
+
+    /**
+     * Writes Android's focused display and mouse pointer display to the log, over the Wireless debugging pairing.
+     * The pointer has been seen to stay on the phone after a TV replug; this shows where focus was when it did.
+     */
+    fun logInputState(context: Context, reason: String) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - inputLoggedAt < 5_000) return
+        inputLoggedAt = now
+        val app = context.applicationContext
+        Thread({
+            val state = runCatching {
+                com.droiddeck.launcher.core.WirelessAdbFix.shell(app, "dumpsys input | grep -E 'FocusedDisplayId|Pointer Display ID|DefaultMouseDisplayId|TopFocusedDisplayId' | head -6")
+                    .lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("; ")
+            }.getOrElse { "unreadable: ${it.message ?: it.javaClass.simpleName}" }
+            log(app, "input after $reason: $state")
+        }, "docked-tv-input").start()
+    }
+
     /** Whether [displayId] is the TV that "Docked to a TV" uses. */
     fun isTv(context: Context, displayId: Int): Boolean = docked(context) && panelOnPhone(context, displayId)
 

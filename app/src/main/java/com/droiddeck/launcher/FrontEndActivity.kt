@@ -796,7 +796,8 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             }
         }
         if (intent?.component?.className == SessionActivity::class.java.name && sessionOpensOnPhone()) {
-            android.util.Log.i("TvOutput", "front end on the TV: starting the session on the phone screen")
+            TvOutput.log(this, "front end on the TV: starting the session on the phone screen")
+            tvSessionStartedAt = android.os.SystemClock.uptimeMillis()
             // Its own task must not stay in recents: reopened from there it would start a new session.
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
             super.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle())
@@ -808,6 +809,11 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
 
     private var tvReclaims = 0
     private var tvReclaimWindowStart = 0L
+    private var tvSessionStartedAt = 0L
+
+    /** A session we just started or resumed covering the front end is not the secondary home: it owns the phone now, so no reclaim and no panel. */
+    private fun tvSessionCovers(): Boolean =
+        tvSessionStartedAt > 0 && android.os.SystemClock.uptimeMillis() - tvSessionStartedAt < 15_000
 
     /** Spike: Home pressed on the TV puts Android's own secondary home over the front end; come back unless something of ours covers it. */
     private fun tvReclaimWanted(): Boolean {
@@ -815,6 +821,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         val own = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
         if (!TvOutput.panelOnPhone(this, own)) return false
         if (com.droiddeck.launcher.ui.DualScreenPanel.focusTask(true) != taskId) return false
+        if (tvSessionCovers()) return false
         val now = android.os.SystemClock.uptimeMillis()
         if (now - tvReclaimWindowStart > 15_000) { tvReclaimWindowStart = now; tvReclaims = 0 }
         return ++tvReclaims <= 3
@@ -824,12 +831,13 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     private fun tvPanelStays(): Boolean {
         if (isFinishing || isChangingConfigurations) return false
         val own = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
-        return TvOutput.panelOnPhone(this, own) && com.droiddeck.launcher.ui.DualScreenPanel.focusTask(true) != taskId
+        return TvOutput.panelOnPhone(this, own) && com.droiddeck.launcher.ui.DualScreenPanel.focusTask(true) != taskId && !tvSessionCovers()
     }
 
     private val tvReclaim = Runnable {
         if (launcherStarted || isFinishing || isDestroyed) return@Runnable
-        android.util.Log.i("TvOutput", "front end hidden on the TV; bringing it back")
+        if (tvSessionCovers()) return@Runnable
+        TvOutput.log(this, "front end hidden on the TV; bringing it back")
         // What covered it was a Home press, so land where Home lands.
         com.droiddeck.launcher.core.AppUiPrefs.homePage(this).takeIf { it != com.droiddeck.launcher.core.AppUiPrefs.HOME_PAGE_STEAM }?.let { navRequest = it }
         runCatching { (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager).moveTaskToFront(taskId, 0) }
@@ -2597,11 +2605,15 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         getSystemService(android.hardware.input.InputManager::class.java)?.unregisterInputDeviceListener(secondScreenTouchListener)
         launcherStarted = false
         if (tvReclaimWanted()) {
+            TvOutput.log(this, "front end covered on the TV; bringing it back in 350 ms")
             ui.postDelayed(tvReclaim, 350)
             ui.postDelayed(tvReclaimGiveUp, 2500)
         } else if (tvPanelStays()) {
-            android.util.Log.i("TvOutput", "an app covers the front end on the TV; the phone keeps its panel")
-        } else com.droiddeck.launcher.ui.DualScreenPanel.hide(taskId)
+            TvOutput.log(this, "an app covers the front end on the TV; the phone keeps its panel")
+        } else {
+            if (tvSessionCovers()) TvOutput.log(this, "a session covers the front end on the TV; the phone panel closes for its controls")
+            com.droiddeck.launcher.ui.DualScreenPanel.hide(taskId)
+        }
         flood = null
         returning = null
         floodProgress = 0f
@@ -2652,6 +2664,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             if (window.attributes.preferredDisplayModeId != mode) {
                 window.attributes = window.attributes.apply { preferredDisplayModeId = mode }
                 TvOutput.log(this, "front end on TV $ownDisplayId, panel on the phone, preferred mode $mode")
+                ui.postDelayed({ TvOutput.logInputState(this, "the front end landed on TV $ownDisplayId") }, 1500)
             }
         }
         dualDisplayId = target?.displayId ?: -1
