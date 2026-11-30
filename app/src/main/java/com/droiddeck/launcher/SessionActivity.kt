@@ -6264,10 +6264,26 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         resumed && !drawerOpen && !pcKeyboardOpen && !achievementsOpen && !inputSettingsOpen &&
             !pipUi && !bottomOutputActive && !touchEditorOpen && !wowChatOnTop
 
+    /**
+     * Docked to a TV the game is on the TV while this activity holds focus on the phone, and Android keeps the mouse
+     * pointer on the focused display. Capturing it here sends the mouse to the guest, whose cursor the compositor draws
+     * on the TV. The phone's own panels are touch, so only the drawer and settings get the pointer back.
+     */
+    private fun dockedMouseGoesToTv() =
+        bottomOutputActive && TvOutput.docked(this) && resumed && !drawerOpen && !achievementsOpen && !inputSettingsOpen &&
+            !pipUi && !touchEditorOpen && !wowChatOnTop
+
+    private var dockedMouseCaptured = false
+
     private fun updatePointerCapture() {
         if (!::surfaceView.isInitialized) return
         val view = window.decorView
-        val want = (pointerLocked || relativeMouseAttached()) && sessionOwnsInput() && hasWindowFocus() && pointerAttached()
+        val docked = dockedMouseGoesToTv()
+        val want = (pointerLocked || relativeMouseAttached()) && (sessionOwnsInput() || docked) && hasWindowFocus() && pointerAttached()
+        if ((want && docked) != dockedMouseCaptured) {
+            dockedMouseCaptured = want && docked
+            TvOutput.log(this, if (dockedMouseCaptured) "docked: capturing the mouse on the phone for the game on the TV" else "docked: mouse released to Android's pointer")
+        }
         releaseDesktopMouseGrab()
         updateUsbMouse(want)
         if (want == view.hasPointerCapture()) return
