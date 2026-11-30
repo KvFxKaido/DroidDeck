@@ -121,7 +121,17 @@ object DualScreenPanel {
         if (request.value != value) request.value = value
     }
 
+    private var appContext: Context? = null
+
+    /** Docked only: the panel's moves, for the handheld to read in files/tv-output.log. */
+    private fun dockLog(what: String) {
+        val context = appContext ?: return
+        if (com.droiddeck.launcher.TvOutput.enabled(context)) com.droiddeck.launcher.TvOutput.log(context, "phone panel: $what")
+    }
+
     fun show(context: Context, display: Int, task: Int) {
+        appContext = context.applicationContext
+        if (shownOn != display) dockLog("show on display $display for task $task")
         if (shownOn == display) { ownerTask = task; return }
         hide()
         displayId = display
@@ -202,6 +212,7 @@ object DualScreenPanel {
     private const val APP_WAIT_MS = 2000
 
     fun hide() {
+        if (presentation != null || activity != null || launching) dockLog("hide (display $displayId)")
         dropLaunches()
         stopTyping()
         launching = false
@@ -217,7 +228,11 @@ object DualScreenPanel {
     }
 
     internal fun attach(host: DualScreenActivity): Boolean {
-        if (!launching && activity == null) return false
+        if (!launching && activity == null) {
+            dockLog("an unexpected panel activity closes itself (task ${host.taskId})")
+            return false
+        }
+        dockLog("panel activity attached (task ${host.taskId})")
         presentation?.dismiss()
         presentation = null
         if (activity !== host) activity?.finishAndRemoveTask()
@@ -246,11 +261,13 @@ object DualScreenPanel {
 
     internal fun returnFocus(context: Context, fromPanel: Boolean = false) {
         val task = focusTask(fromPanel) ?: return
+        dockLog("moves task $task to the front (returnFocus)")
         runCatching { (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).moveTaskToFront(task, 0) }
     }
 
     internal fun reclaimFocus(context: Context) {
         val task = focusTask(true) ?: return
+        dockLog("moves task $task to the front (reclaimFocus)")
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         runCatching {
             manager.appTasks.firstOrNull {
@@ -375,6 +392,7 @@ class DualScreenActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (com.droiddeck.launcher.TvOutput.enabled(this)) com.droiddeck.launcher.TvOutput.log(this, "phone panel: activity destroyed (task $taskId, finishing $isFinishing)")
         DualScreenPanel.detach(this)
         super.onDestroy()
     }

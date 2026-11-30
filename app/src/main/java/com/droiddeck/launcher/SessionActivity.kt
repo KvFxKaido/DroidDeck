@@ -2127,7 +2127,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             },
             unfoldedControlsWithController = unfoldedControlsWithController,
             onUnfoldedControlsWithController = ::chooseUnfoldedControlsWithController,
-            onBackground = { drawerOpen = false; pip.background(); moveTaskToBack(true) },
+            onBackground = { drawerOpen = false; pip.background(); dockLog("moved its task to the back"); moveTaskToBack(true) },
             onShareLogs = { drawerOpen = false; shareCurrentSessionLogs() },
             onStop = {
                 if (drawerXr) leaveXrMenu() else {
@@ -4135,6 +4135,11 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     }
 
     private val phoneDim by lazy { com.droiddeck.launcher.ui.PhoneDim(this) }
+
+    /** Docked only: what the session's own activity does, for the handheld to read in files/tv-output.log. */
+    private fun dockLog(what: String) {
+        if (TvOutput.enabled(this)) TvOutput.log(this, "session activity $what (display ${display?.displayId}, task $taskId, game on TV ${bottomOutputActive})")
+    }
 
     private fun refreshPhoneDim() {
         if (bottomOutputActive && TvOutput.docked(this)) phoneDim.start() else phoneDim.stop()
@@ -6565,6 +6570,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     }
 
     override fun onStop() {
+        dockLog("stopped${if (isFinishing) ", finishing" else ""}")
         phoneDim.stop()
         if (runtimeRemovalBlocked) { super.onStop(); return }
         keptOnTv = TvOutput.keepOnTv(this) && bottomOutputActive && SessionState.running && !ended
@@ -6619,7 +6625,13 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     override fun onResume() {
         super.onResume()
         com.droiddeck.launcher.agent.AgentAttachments.picking = false
+        dockLog("resumed")
         refreshPhoneDim()
+        // Docked, the owner comes back to a session to play it; an explicit pause still waits for Play.
+        if (TvOutput.docked(this) && SessionState.suspended && !SessionState.manualPause) {
+            TvOutput.log(this, "docked: resuming the suspended session")
+            SessionService.resume(this)
+        }
         drawerGameInventoryRevision++
         com.droiddeck.launcher.input.SystemKeyCapture.attach(this, { hasWindowFocus() && !appUiOwnsPointer() && CompositorHost.isStarted }) { event ->
             com.droiddeck.launcher.input.GuestKeys.send(event) { code, down -> sendGuestKey(code, down, 8) }
@@ -6692,6 +6704,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     }
 
     override fun onPause() {
+        dockLog("paused")
         uiHandler.removeCallbacks(questSteamVrRequest)
         departureCleanup()
         super.onPause()
@@ -7470,6 +7483,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             com.droiddeck.launcher.ui.QuitFlood.take()
             com.droiddeck.launcher.ui.LaunchOrigin.flooding = null
             closeLinkTasks()
+            dockLog("finishing and removing its task")
             if (!isTaskRoot) moveTaskToBack(true)
             super.finishAndRemoveTask()
         } else super.finish()
