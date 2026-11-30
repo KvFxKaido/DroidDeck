@@ -77,6 +77,7 @@ class BottomGameScreen(
             w.attributes = w.attributes.apply { preferredDisplayModeId = mode }
             tv.log(context, "session on the TV ${display.displayId}: preferred mode $mode")
         }
+        surfaceView.postDelayed({ tv.logInputState(context, "a session opened on the TV ${display.displayId}") }, 1500)
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean = touchFilter(event)
