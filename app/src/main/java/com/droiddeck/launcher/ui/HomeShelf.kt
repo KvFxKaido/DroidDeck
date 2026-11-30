@@ -555,7 +555,7 @@ private fun ShelfTile(e: LibraryEntry, size: Dp, focus: Modifier, engine: ShelfE
     }
 }
 
-private enum class DockGlyph { LIBRARY, STORES, APPS, SETTINGS, STEAM, TERMINAL, MENU }
+private enum class DockGlyph { LIBRARY, STORES, APPS, SETTINGS, STEAM, DESKTOP, TERMINAL, MENU }
 
 // A page with no glyph is not shown or offered: Dev Harness follows its rail tab, so switching the tab off
 // hides it from the dock and pop-outs without forgetting where it was.
@@ -565,6 +565,7 @@ private fun dockPageGlyph(page: String): DockGlyph? = when (page) {
     AppUiPrefs.HOME_PAGE_APPS -> DockGlyph.APPS
     "setup" -> DockGlyph.SETTINGS
     "steam" -> DockGlyph.STEAM
+    DockPrefs.DESKTOP -> DockGlyph.DESKTOP
     DockPrefs.AGENT -> DockGlyph.TERMINAL.takeIf { com.droiddeck.launcher.agent.AgentTab.shown }
     else -> null
 }
@@ -575,6 +576,7 @@ private fun dockPageLabel(page: String): Int = when (page) {
     AppUiPrefs.HOME_PAGE_APPS -> R.string.rail_apps
     "setup" -> R.string.rail_setup
     DockPrefs.AGENT -> R.string.rail_agent
+    DockPrefs.DESKTOP -> R.string.rail_desktop
     else -> R.string.rail_steam
 }
 
@@ -628,6 +630,7 @@ private fun ShelfDock(
         when {
             app != null -> a.onAndroidApp(app, null)
             slot.id == "page:steam" -> if (s.ready) a.onPlay() else ShelfState.leave("steam")
+            slot.id == "page:${DockPrefs.DESKTOP}" -> a.onDesktop()
             else -> ShelfState.leave(dockPage(slot.id))
         }
     }
@@ -847,6 +850,11 @@ private fun DrawScope.drawGlyph(glyph: DockGlyph, color: Color) {
             drawRoundRect(color, p(6f, 9f), Size(36f * u, 30f * u), CornerRadius(6f * u), style = stroke)
             line(13f, 18f, 19f, 24f); line(19f, 24f, 13f, 30f)
             line(23f, 31f, 33f, 31f)
+        }
+        DockGlyph.DESKTOP -> {
+            drawRoundRect(color, p(6f, 8f), Size(36f * u, 24f * u), CornerRadius(4f * u), style = stroke)
+            line(24f, 32f, 24f, 38f)
+            line(16f, 40f, 32f, 40f)
         }
         DockGlyph.STEAM -> {
             line(10f, 34f, 22f, 26f)
