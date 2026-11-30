@@ -579,8 +579,10 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     private var lastMouseIds: Pair<Int, Int>? = null
     // Android grants capture on the focused display, which the phone's own screen is; only sessions shown on
     // another display, like REDMAGIC's cast-mode virtual display, are refused, so only they ask for the USB mouse.
+    // Docked to a TV the mouse has nowhere else to go, so a refusal there falls back too.
     private val usbMouseFallback = Runnable {
-        if (window.decorView.hasPointerCapture() || window.decorView.display?.displayId == android.view.Display.DEFAULT_DISPLAY) return@Runnable
+        if (window.decorView.hasPointerCapture()) return@Runnable
+        if (window.decorView.display?.displayId == android.view.Display.DEFAULT_DISPLAY && !dockedMouseGoesToTv()) return@Runnable
         pointerCaptureRefused = true
         if (usbMouse.grab(lastMouseIds)) Log.i(TAG, "pointer capture refused; reading the USB mouse directly")
     }
@@ -1048,6 +1050,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             refreshSecondScreenDisplays()
             updateBottomGame()
             updateOnScreenControls()
+            updatePointerCapture()
         }
         override fun onDisplayRemoved(displayId: Int) {
             seenRotations.delete(displayId)
@@ -1057,6 +1060,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             updateBottomGame()
             refreshSecondScreenDisplays()
             updateOnScreenControls()
+            updatePointerCapture()
         }
         override fun onDisplayChanged(displayId: Int) {
             noteDisplayRotation(displayId)
@@ -1259,7 +1263,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                 Log.i(TAG, "pointer capture " + if (hasCapture) "on" else "off")
                 if (hasCapture) {
                     pointerCaptureRefused = false
-                    if (usbMouse.active) updatePointerCapture()
+                    // The drawer may have opened between the request and this grant.
+                    uiHandler.post(::updatePointerCapture)
                 } else {
                     releaseHeldInputOnCaptureLoss()
                     uiHandler.postDelayed(::updatePointerCapture, 250)
@@ -7175,7 +7180,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
      * on the TV. The phone's own panels are touch, so only the drawer and settings get the pointer back.
      */
     private fun dockedMouseGoesToTv() =
-        bottomOutputActive && TvOutput.docked(this) && resumed && !drawerOpen && !achievementsOpen && !inputSettingsOpen &&
+        bottomOutputActive && bottomGame?.display?.displayId?.let { TvOutput.isTv(this, it) } == true && resumed && !drawerOpen && !achievementsOpen && !inputSettingsOpen &&
             !pipUi && !touchEditorOpen && !wowChatOnTop
 
     private var dockedMouseCaptured = false
