@@ -149,6 +149,7 @@ internal object SettingsIndex {
         s(SettingsSection.LAUNCHER, R.string.setup_session_fullscreen, "status bar", "navigation bar", "portrait"),
         s(SettingsSection.LAUNCHER, R.string.setup_page_swipe, "gesture"),
         s(SettingsSection.LAUNCHER, R.string.setup_controller_haptics, "vibration", "rumble"),
+        s(SettingsSection.LAUNCHER, R.string.setup_docked_tv, "tv", "hdmi", "dock", "external display", "game space"),
         s(SettingsSection.LAUNCHER, R.string.setup_dual_screen_launcher, "thor", "second screen", "bottom screen"),
         s(SettingsSection.LAUNCHER, R.string.setup_android_app_display, "android apps", "primary screen", "secondary screen", "ask", "launch"),
         s(SettingsSection.LAUNCHER, R.string.setup_low_storage_warning),

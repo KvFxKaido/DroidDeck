@@ -10,27 +10,58 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.droiddeck.launcher.glasses.Glasses
 
-/** Spike: keeps the front end on a docked TV. Turned on with `droiddeckctl prefs set app-ui spike-tv-output true --type bool`. */
+/**
+ * "Docked to a TV" (Settings › Launcher): with a TV connected the front end goes to it, the phone becomes its second
+ * screen, and a swapped session keeps its picture on the TV while a phone app covers the session.
+ */
 object TvOutput {
     private const val TAG = "TvOutput"
     private const val PREFS = "app-ui"
-    private const val KEY = "spike-tv-output"
+    private const val KEY = "docked-tv"
+    private val SPIKE_KEYS = listOf("spike-tv-output", "spike-keep-on-tv")
+    private const val DESKTOP_MODE = "force_desktop_mode_on_external_displays"
 
     /** REDMAGIC's Game Space mirror; while it exists Game Space owns the TV and the two would fight. */
     private const val GAME_SPACE_MIRROR = "NubiaAppMirrorDisplay"
 
-    /** Spike: a swapped session keeps its picture on the second screen while another app covers it. `app-ui` / `spike-keep-on-tv`. */
-    fun keepOnTv(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("spike-keep-on-tv", false)
+    /** The setting, for the settings row to redraw from; null until first read. */
+    var setting by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+        private set
 
-    fun enabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+    /** A swapped session keeps its picture on the TV while another app covers it. Part of the one setting now. */
+    fun keepOnTv(context: Context): Boolean = enabled(context)
 
-    fun setEnabled(context: Context, on: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+    fun enabled(context: Context): Boolean {
+        setting?.let { return it }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // The spike's two adb-set switches carry over, so an owner who had them on stays docked.
+        val on = if (prefs.contains(KEY)) prefs.getBoolean(KEY, false) else SPIKE_KEYS.any { prefs.getBoolean(it, false) }
+        setting = on
+        return on
     }
 
-    /** The spike is on and a TV it would use is connected (not while Game Space mirrors). */
+    /**
+     * Also sets Android's desktop mode for external displays over the Wireless debugging pairing: without it the mouse
+     * pointer stays on the phone. Android applies it when the TV next connects. [done] gets null or why it failed,
+     * on a background thread.
+     */
+    fun setEnabled(context: Context, on: Boolean, done: (String?) -> Unit = {}) {
+        val app = context.applicationContext
+        val editor = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on)
+        SPIKE_KEYS.forEach { editor.remove(it) }
+        editor.apply()
+        setting = on
+        log(app, "Docked to a TV: ${if (on) "on" else "off"}")
+        Thread({
+            val failure = runCatching {
+                com.droiddeck.launcher.core.WirelessAdbFix.shell(app, if (on) "settings put global $DESKTOP_MODE 1" else "settings delete global $DESKTOP_MODE")
+            }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+            log(app, "desktop mode for external displays ${if (on) "on" else "off"}: ${failure ?: "done"}")
+            done(failure)
+        }, "docked-tv").start()
+    }
+
+    /** The setting is on and a TV it would use is connected (not while Game Space mirrors). */
     fun docked(context: Context): Boolean {
         if (!enabled(context)) return false
         val manager = context.getSystemService(DisplayManager::class.java) ?: return false
@@ -93,7 +124,7 @@ object TvOutput {
         return modes.maxWithOrNull(order)?.id ?: 0
     }
 
-    /** Whether [displayId] is the TV this spike would use. */
+    /** Whether [displayId] is the TV that "Docked to a TV" uses. */
     fun isTv(context: Context, displayId: Int): Boolean = docked(context) && panelOnPhone(context, displayId)
 
     fun options(context: Context): Bundle? =
