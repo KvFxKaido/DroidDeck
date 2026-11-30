@@ -12,8 +12,9 @@ internal object DockPrefs {
     const val LIBRARY = "page:games"
     // Dev Harness ("agent") is offered only while its rail tab is switched on; the shelf checks that when it draws.
     const val AGENT = "agent"
-    val PAGES = listOf("games", "stores", AppUiPrefs.HOME_PAGE_APPS, "setup", "steam", AGENT)
-    val DEFAULT = (PAGES - AGENT).map { "page:$it" }
+    const val DESKTOP = "desktop"
+    val PAGES = listOf("games", "stores", AppUiPrefs.HOME_PAGE_APPS, "setup", "steam", DESKTOP, AGENT)
+    val DEFAULT = (PAGES - AGENT - DESKTOP).map { "page:$it" }
 
     private const val POPOUT = "popout:"
     private const val NAME = "name:"
