@@ -52,6 +52,7 @@ object TvOutput {
         editor.apply()
         setting = on
         log(app, "Docked to a TV: ${if (on) "on" else "off"}")
+        if (!on) TvMouse.clear(app)
         Thread({
             val failure = runCatching {
                 com.droiddeck.launcher.core.WirelessAdbFix.shell(app, if (on) "settings put global $DESKTOP_MODE 1" else "settings delete global $DESKTOP_MODE")
