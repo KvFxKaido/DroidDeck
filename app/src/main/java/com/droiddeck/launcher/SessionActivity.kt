@@ -4147,7 +4147,11 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     }
 
     private fun refreshPhoneDim() {
-        if (bottomOutputActive && TvOutput.docked(this)) phoneDim.start() else phoneDim.stop()
+        if (bottomOutputActive && TvOutput.docked(this)) {
+            phoneDim.start()
+            // A mouse pinned to the TV sends its events there, past the pointer capture this activity holds on the phone.
+            TvMouse.clear(this)
+        } else phoneDim.stop()
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -7422,6 +7426,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     override fun onDestroy() {
         com.droiddeck.launcher.session.xr.XrPanels.clearMenuHost(this)
         if (drawerXr) com.droiddeck.launcher.session.xr.XrPanels.hideMenu()
+        // The Shelf is in front on the TV again and wants the mouse pinned there.
+        if (isFinishing && TvOutput.enabled(this)) TvOutput.displayId(applicationContext)?.let { TvMouse.sync(applicationContext, it) }
         uiHandler.removeCallbacks(panelHeldCheck)
         uiHandler.removeCallbacks(panelHeldRetry)
         synchronized(frameGenGlobalLock) {
