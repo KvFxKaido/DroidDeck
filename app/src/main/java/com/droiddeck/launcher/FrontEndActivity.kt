@@ -2692,6 +2692,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         dualScreenControls = SessionPrefs.dualScreenSessionControls(this)
         androidTextFieldKeyboard = SessionPrefs.androidTextFieldKeyboard(this)
         val onTv = TvOutput.panelOnPhone(this, ownDisplayId)
+        if (onTv) TvMouse.sync(this, ownDisplayId) else if (!TvOutput.docked(this)) TvMouse.clear(this)
         val target = if (onTv) displayManager.getDisplay(Display.DEFAULT_DISPLAY)
             else com.droiddeck.launcher.input.DualScreen.display(this, displayManager, ownDisplayId)
         if (onTv) {
