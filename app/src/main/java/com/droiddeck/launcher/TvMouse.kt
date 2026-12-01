@@ -10,7 +10,8 @@ import java.util.concurrent.Executors
  * Docked to a TV, Android creates the mouse pointer on the phone's screen even while the TV has focus. The adb shell
  * user may associate an input device's port with a display's physical port (ASSOCIATE_INPUT_DEVICE_TO_DISPLAY), which
  * puts the pointer on the TV. This sends a small helper (tools/tv-mouse) over the Wireless debugging pairing and runs
- * it for every mouse. Associations end at a reboot; they are removed when the TV goes or the setting is turned off.
+ * it for every mouse. Associations end at a reboot; they are removed when the TV goes or the setting is turned off,
+ * and while a session runs: it captures the mouse through its window on the phone, which a pinned mouse bypasses.
  */
 object TvMouse {
     private const val PREFS = "app-ui"
