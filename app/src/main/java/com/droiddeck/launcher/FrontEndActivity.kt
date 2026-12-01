@@ -819,6 +819,27 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         }
     }
 
+    /** A TV connected while docked: go to it, landing where Home lands, or say in the log why not. */
+    internal fun followTv(added: Int) {
+        if (isFinishing || isDestroyed) return
+        val own = if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
+        val tv = TvOutput.displayId(this)
+        when {
+            tv == null -> TvOutput.log(this, "display $added added, but there is no TV to use (Game Space mirror, glasses, or more than one external display)")
+            own == tv -> TvOutput.log(this, "display $added added; the front end is already on TV $tv")
+            SessionState.running -> TvOutput.log(this, "display $added added during a session; the front end stays on display $own until Home")
+            else -> {
+                TvOutput.log(this, "TV $tv connected: moving the front end there from display $own (started=$launcherStarted)")
+                val intent = Intent(this, FrontEndActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                val page = com.droiddeck.launcher.core.AppUiPrefs.homePage(this)
+                if (page != com.droiddeck.launcher.core.AppUiPrefs.HOME_PAGE_STEAM) intent.putExtra(com.droiddeck.launcher.stores.download.StoreDownloadService.EXTRA_NAV, page)
+                runCatching { HomeApp.showFrontEnd(this, intent, ActivityOptions.makeBasic().setLaunchDisplayId(tv).toBundle()) }
+                    .onFailure { TvOutput.log(this, "could not move the front end to TV $tv: $it") }
+            }
+        }
+    }
+
     private var tvReclaims = 0
     private var tvReclaimWindowStart = 0L
     private var tvSessionStartedAt = 0L
@@ -1427,6 +1448,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TvOutput.attach(this)
         drivers.restartBlocked = ::runtimeChangesBlocked
         drivers.loadTpUbwcMode()
         // Frozen sessions of another app build cannot be thawed; without this they would sit unseen and keep their space.
@@ -2664,6 +2686,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     }
 
     override fun onDestroy() {
+        TvOutput.detach(this)
         // The queued launch was saved before this; a restored activity keeps its copy, and this one must not start it too.
         if (com.droiddeck.launcher.session.Onboarding.onFirstRunReady === firstRunReady) com.droiddeck.launcher.session.Onboarding.onFirstRunReady = null
         queuedLaunchRunner.destroy()
