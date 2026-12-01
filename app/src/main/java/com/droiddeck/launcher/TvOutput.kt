@@ -150,6 +150,44 @@ object TvOutput {
     fun options(context: Context): Bundle? =
         displayId(context)?.let { ActivityOptions.makeBasic().setLaunchDisplayId(it).toBundle() }
 
+    /** The front end, for moving it when a TV connects. Weak, so a destroyed activity is not kept. */
+    private var frontEnd = java.lang.ref.WeakReference<FrontEndActivity>(null)
+    private var watching = false
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * Until now only a Home press moved the front end to the TV, so a link that dropped and came back under a new
+     * display id left it on the phone. This listener lives with the process, not with a started activity, and waits a
+     * moment before acting so a flapping link is not chased.
+     */
+    fun attach(activity: FrontEndActivity) {
+        frontEnd = java.lang.ref.WeakReference(activity)
+        if (watching) return
+        watching = true
+        val app = activity.applicationContext
+        app.getSystemService(DisplayManager::class.java)?.registerDisplayListener(object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {
+                if (!enabled(app)) return
+                log(app, "display $displayId added")
+                main.postDelayed({
+                    val target = frontEnd.get()
+                    if (target == null || target.isDestroyed) log(app, "display $displayId added, but no front end is alive to move; Home will put it on the TV")
+                    else target.followTv(displayId)
+                }, SETTLE_MS)
+            }
+            override fun onDisplayRemoved(displayId: Int) {
+                if (enabled(app)) log(app, "display $displayId removed")
+            }
+            override fun onDisplayChanged(displayId: Int) = Unit
+        }, main)
+    }
+
+    fun detach(activity: FrontEndActivity) {
+        if (frontEnd.get() === activity) frontEnd.clear()
+    }
+
+    private const val SETTLE_MS = 800L
+
     internal data class Candidate(val id: Int, val name: String, val flags: Int)
 
     internal fun select(displays: List<Candidate>): Int? {
