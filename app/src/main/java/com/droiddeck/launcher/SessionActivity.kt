@@ -4945,7 +4945,9 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             SessionState.secondScreenAutoOpened = false
             return
         }
-        selectedSecondScreenDisplay = SecondScreenDisplays.selection(selectedSecondScreenDisplay, candidates.map { it.id }, gameOnBottom) {
+        // A replugged TV gets a new display id, so docked the screen that went away never comes back.
+        val waitForSelected = gameOnBottom && !TvOutput.docked(this)
+        selectedSecondScreenDisplay = SecondScreenDisplays.selection(selectedSecondScreenDisplay, candidates.map { it.id }, waitForSelected) {
             SessionState.secondScreenDisplay = it
         }
         if (selectedSecondScreenDisplay != oldSelectedDisplay) {
