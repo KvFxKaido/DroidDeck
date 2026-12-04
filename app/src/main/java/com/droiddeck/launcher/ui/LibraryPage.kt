@@ -439,10 +439,12 @@ internal fun LibraryPage(
         if (soundMode) s.soundtracks.map { LibraryEntry("sound:${it.appId}", it.source, it.name, it, null, true) } +
             (if (s.soundtracks.isEmpty() && savedSnapshot.favorites.isEmpty() && savedSnapshot.collections.isEmpty()) emptyList() else SoundtrackCollections.games(ctx, favoritesLabel, skipEmptyFavorites = true))
                 .map { LibraryEntry("sound:${it.appId}", it.source, it.name, it, null, true) }
-        else renamedEntries((libraryEntries(s.steamGames + cloudRows + if (s.soundtracksEnabled) emptyList() else s.soundtracks.filter { it.library != Library.ADDED }, owned, installedStore) +
-            androidEntries(androidApps, androidAdded, androidRemoved, androidEmulators))
-            .let { rows -> if (preview == LibraryPreview.NOTHING_INSTALLED) rows.map { LibraryEntry(it.key, it.source, it.title, it.game, it.item, false, it.app) } else rows } +
-            emulationEntries(roms, androidReady, s.emulators), entryNames)
+        else renamedEntries(
+            (libraryEntries(s.steamGames + cloudRows + if (s.soundtracksEnabled) emptyList() else s.soundtracks.filter { it.library != Library.ADDED }, owned, installedStore) +
+                androidEntries(androidApps, androidAdded, androidRemoved, androidEmulators) + emulationEntries(roms, androidReady, s.emulators))
+                .let { rows -> if (preview == LibraryPreview.NOTHING_INSTALLED) rows.map { LibraryEntry(it.key, it.source, it.title, it.game, it.item, false, it.app, it.rom, it.deck) } else rows },
+            entryNames,
+        )
     }
     val romCoversSettled = AndroidRoms.coversSettled
     val artWanted = remember(all, romCoversSettled) { libraryArtWanted(all, romCoversSettled) }
@@ -756,7 +758,7 @@ internal fun LibraryPage(
             a.onAndroidRom(game, target)
         }) { choosingRom = null }
     }
-    romMenu?.let { game ->
+    romMenu?.takeIf { preview == LibraryPreview.OFF }?.let { game ->
         RomGameDialog(
             game, AndroidRoms.installed[game.system.id].orEmpty(), AndroidRoms.gameChosen[game.file.path],
             onPick = { target -> romMenu = null; AndroidRoms.chooseForGame(ctx, game, target.packageName) },
