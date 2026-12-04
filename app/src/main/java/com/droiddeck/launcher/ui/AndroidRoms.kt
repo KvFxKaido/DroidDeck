@@ -126,7 +126,7 @@ internal fun RomEmulatorDialog(system: String, candidates: List<AndroidEmulators
 @Composable
 internal fun RomGameDialog(
     game: AndroidEmulators.Game, candidates: List<AndroidEmulators.Installed>, forGame: String?,
-    onPick: (AndroidEmulators.Installed) -> Unit, onClear: () -> Unit, onSystemDefault: () -> Unit, onArt: () -> Unit, onPerformance: (() -> Unit)? = null, onDismiss: () -> Unit,
+    onPick: (AndroidEmulators.Installed) -> Unit, onClear: () -> Unit, onSystemDefault: () -> Unit, onArt: () -> Unit, onPerformance: (() -> Unit)? = null, hidden: Boolean = false, onHide: (() -> Unit)? = null, onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -144,6 +144,7 @@ internal fun RomGameDialog(
                 }
                 TextButton(onClick = onArt, modifier = Modifier.focusGlide(CircleShape)) { Text(stringResource(R.string.library_art_change)) }
                 if (onPerformance != null) TextButton(onClick = onPerformance, modifier = Modifier.focusGlide(CircleShape)) { Text(stringResource(R.string.redmagic_perf_title)) }
+                if (onHide != null) TextButton(onClick = onHide, modifier = Modifier.focusGlide(CircleShape)) { Text(stringResource(if (hidden) R.string.game_unhide else R.string.common_hide)) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.focusGlide(CircleShape)) { Text(stringResource(R.string.common_cancel)) } },
