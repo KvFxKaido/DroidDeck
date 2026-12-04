@@ -418,9 +418,12 @@ internal fun LibraryPage(
         if (soundMode) s.soundtracks.map { LibraryEntry("sound:${it.appId}", it.source, it.name, it, null, true) } +
             (if (s.soundtracks.isEmpty() && savedSnapshot.favorites.isEmpty() && savedSnapshot.collections.isEmpty()) emptyList() else SoundtrackCollections.games(ctx, favoritesLabel, skipEmptyFavorites = true))
                 .map { LibraryEntry("sound:${it.appId}", it.source, it.name, it, null, true) }
-        else renamedEntries(libraryEntries(s.steamGames + cloudRows + if (s.soundtracksEnabled) emptyList() else s.soundtracks.filter { it.library != Library.ADDED }, owned, installedStore)
-            .let { rows -> if (preview == LibraryPreview.NOTHING_INSTALLED) rows.map { LibraryEntry(it.key, it.source, it.title, it.game, it.item, false) } else rows } +
-            androidEntries(androidApps, androidAdded, androidRemoved, androidEmulators) + emulationEntries(roms, androidReady, s.emulators), entryNames)
+        else renamedEntries(
+            (libraryEntries(s.steamGames + cloudRows + if (s.soundtracksEnabled) emptyList() else s.soundtracks.filter { it.library != Library.ADDED }, owned, installedStore) +
+                androidEntries(androidApps, androidAdded, androidRemoved, androidEmulators) + emulationEntries(roms, androidReady, s.emulators))
+                .let { rows -> if (preview == LibraryPreview.NOTHING_INSTALLED) rows.map { LibraryEntry(it.key, it.source, it.title, it.game, it.item, false, it.app, it.rom, it.deck) } else rows },
+            entryNames,
+        )
     }
     val romCoversSettled = AndroidRoms.coversSettled
     val artWanted = remember(all, romCoversSettled) { libraryArtWanted(all, romCoversSettled) }
@@ -646,7 +649,9 @@ internal fun LibraryPage(
                 onFocus = {},
                 onMenu = { e ->
                     val game = e.rom
-                    if (e.app != null || e.deck != null) appMenu = e
+                    // Its Favorites and Remove would change the real Library behind the pretend one.
+                    if (preview != LibraryPreview.OFF) android.widget.Toast.makeText(ctx, R.string.dev_preview_read_only, android.widget.Toast.LENGTH_SHORT).show()
+                    else if (e.app != null || e.deck != null) appMenu = e
                     else if (game != null) {
                         if (AndroidRoms.installed[game.system.id].isNullOrEmpty()) android.widget.Toast.makeText(ctx, ctx.getString(R.string.library_rom_no_emulator, game.system.name), android.widget.Toast.LENGTH_LONG).show()
                         else romMenu = game
@@ -679,7 +684,7 @@ internal fun LibraryPage(
         }) { choosingRom = null }
     }
     artFor?.let { request -> LibraryArtChooser(request, s.storesView) { artFor = null } }
-    appMenu?.let { entry ->
+    appMenu?.takeIf { preview == LibraryPreview.OFF }?.let { entry ->
         val app = entry.app
         if (app != null) AndroidEntryDialog(
             app, favorite = entry.favoriteKey in LibraryFavorites.keys,
@@ -699,7 +704,7 @@ internal fun LibraryPage(
             } else null,
         ) { appMenu = null }
     }
-    romMenu?.let { game ->
+    romMenu?.takeIf { preview == LibraryPreview.OFF }?.let { game ->
         RomGameDialog(
             game, AndroidRoms.installed[game.system.id].orEmpty(), AndroidRoms.gameChosen[game.file.path],
             onPick = { target -> romMenu = null; AndroidRoms.chooseForGame(ctx, game, target.packageName) },
