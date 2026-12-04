@@ -793,7 +793,7 @@ private fun AppMenu(
                 onDismiss()
                 HomeHidden.set(ctx, app.key, !isHidden)
             }
-            MenuItem(stringResource(if (inLibrary) R.string.library_android_remove else R.string.library_android_add), checked = false) {
+            MenuItem(stringResource(if (inLibrary) R.string.library_remove else R.string.library_add), checked = false) {
                 onDismiss()
                 HomeLibrary.set(ctx, app, !inLibrary)
             }
