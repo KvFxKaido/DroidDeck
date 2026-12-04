@@ -76,6 +76,11 @@ class LibraryAndroidTest {
         assertEquals(listOf("steam"), librarySources(listOf(steam), emptyList()))
     }
 
+    @Test fun aLibraryOfOnlyAndroidGamesStillHasItsSource() {
+        val android = androidEntries(listOf(app("a.game", game = true)), emptySet(), emptySet())
+        assertEquals(listOf("android"), librarySources(android, emptyList()))
+    }
+
     @Test fun aFavoritedAndroidEntryShowsUnderFavoritesAndItsOwnSource() {
         val entry = androidEntries(listOf(app("a.game", game = true)), emptySet(), emptySet()).single()
         val favorites = setOf(entry.favoriteKey)
