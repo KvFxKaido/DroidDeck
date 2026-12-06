@@ -5095,4 +5095,18 @@
     <string name="comp_games_none">Zatím žádná hra nemá vlastní nastavení.</string>
     <string name="comp_games_add">Přidat hru</string>
     <string name="comp_auto_other_protons">Auto má sestavení pro %1$s</string>
+    <string name="redmagic_perf_title">Režim RedMagic</string>
+    <string name="redmagic_perf_leave">Ponechat na RedMagic</string>
+    <string name="redmagic_perf_default">Použít výchozí (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (vybráno)</string>
+    <string name="redmagic_perf_hint">Režim výkonu RedMagic, dokud běží hra. Po skončení relace se vrátí zpět. Diablo zůstává v překryvné vrstvě RedMagic.</string>
+    <string name="redmagic_perf_unpaired">Vyžaduje spárované bezdrátové ladění. Do té doby je režim ponechán na RedMagic.</string>
+    <string name="redmagic_app_reading">Načítání režimu RedMagic…</string>
+    <string name="redmagic_app_held">RedMagic má: %1$s</string>
+    <string name="redmagic_app_other">Vlastní hodnota RedMagic (%1$s)</string>
+    <string name="redmagic_app_failed">Režim RedMagic se nepodařilo načíst ani nastavit: %1$s</string>
+    <string name="redmagic_live_hint_game">Uloženo pro tuto hru, takže se změní i její nastavení spuštění. Použije se hned a po skončení relace se vrátí zpět.</string>
+    <string name="redmagic_live_hint_default">Neběží žádná hra, takže se tím mění výchozí hodnota pro všechny hry. Použije se hned.</string>
+    <string name="redmagic_live_diablo">Pro DroidDeck je zapnutý režim Diablo, takže se režim nastavuje v překryvné vrstvě RedMagic.</string>
+    <string name="redmagic_live_not_listed">RedMagic nemá pro DroidDeck uveden žádný režim, takže není co měnit.</string>
 </resources>

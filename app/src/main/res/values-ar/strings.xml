@@ -5177,4 +5177,18 @@
     <string name="comp_games_none">لا توجد لعبة بإعدادات خاصة بعد.</string>
     <string name="comp_games_add">إضافة لعبة</string>
     <string name="comp_auto_other_protons">للوضع التلقائي إصدارات لـ %1$s</string>
+    <string name="redmagic_perf_title">وضع RedMagic</string>
+    <string name="redmagic_perf_leave">ترك الأمر لـ RedMagic</string>
+    <string name="redmagic_perf_default">استخدام الافتراضي (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (محدد)</string>
+    <string name="redmagic_perf_hint">وضع الأداء من RedMagic أثناء تشغيل اللعبة. يُعاد عند انتهاء الجلسة. يبقى Diablo في واجهة RedMagic العائمة.</string>
+    <string name="redmagic_perf_unpaired">يتطلب إقران تصحيح الأخطاء اللاسلكي. حتى ذلك الحين يُترك الوضع لـ RedMagic.</string>
+    <string name="redmagic_app_reading">جارٍ قراءة وضع RedMagic…</string>
+    <string name="redmagic_app_held">لدى RedMagic: %1$s</string>
+    <string name="redmagic_app_other">قيمة RedMagic الخاصة (%1$s)</string>
+    <string name="redmagic_app_failed">تعذّرت قراءة وضع RedMagic أو ضبطه: %1$s</string>
+    <string name="redmagic_live_hint_game">محفوظ لهذه اللعبة، لذا يتغير إعداد تشغيلها أيضًا. يُطبَّق الآن ويُعاد عند انتهاء الجلسة.</string>
+    <string name="redmagic_live_hint_default">لا توجد لعبة قيد التشغيل، لذا يغيّر هذا الإعداد الافتراضي لكل الألعاب. يُطبَّق الآن.</string>
+    <string name="redmagic_live_diablo">Diablo مفعّل لـ DroidDeck، لذا يُضبط الوضع من واجهة RedMagic العائمة.</string>
+    <string name="redmagic_live_not_listed">لا يوجد وضع مُدرج لـ DroidDeck لدى RedMagic، لذا لا يوجد ما يمكن تغييره.</string>
 </resources>

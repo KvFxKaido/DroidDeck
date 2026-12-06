@@ -5013,4 +5013,18 @@
     <string name="comp_games_none">Intet spil har egne indstillinger endnu.</string>
     <string name="comp_games_add">Tilføj et spil</string>
     <string name="comp_auto_other_protons">Auto har builds til %1$s</string>
+    <string name="redmagic_perf_title">RedMagic-tilstand</string>
+    <string name="redmagic_perf_leave">Overlad til RedMagic</string>
+    <string name="redmagic_perf_default">Brug standarden (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (valgt)</string>
+    <string name="redmagic_perf_hint">RedMagics ydelsestilstand, mens et spil kører. Sættes tilbage, når sessionen slutter. Diablo forbliver i RedMagic-overlayet.</string>
+    <string name="redmagic_perf_unpaired">Kræver, at Trådløs fejlretning er parret. Indtil da overlades tilstanden til RedMagic.</string>
+    <string name="redmagic_app_reading">Læser RedMagics tilstand…</string>
+    <string name="redmagic_app_held">RedMagic har: %1$s</string>
+    <string name="redmagic_app_other">RedMagics egen værdi (%1$s)</string>
+    <string name="redmagic_app_failed">Kunne ikke læse eller indstille RedMagics tilstand: %1$s</string>
+    <string name="redmagic_live_hint_game">Gemt for dette spil, så dets startindstilling ændres også. Gælder nu og sættes tilbage, når sessionen slutter.</string>
+    <string name="redmagic_live_hint_default">Der kører ikke noget spil, så dette ændrer standarden for alle spil. Gælder nu.</string>
+    <string name="redmagic_live_diablo">Diablo er slået til for DroidDeck, så tilstanden indstilles i RedMagic-overlayet.</string>
+    <string name="redmagic_live_not_listed">RedMagic har ingen tilstand angivet for DroidDeck, så der er intet at ændre.</string>
 </resources>

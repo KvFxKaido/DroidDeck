@@ -5013,4 +5013,18 @@
     <string name="comp_games_none">Yhdelläkään pelillä ei ole vielä omia asetuksia.</string>
     <string name="comp_games_add">Lisää peli</string>
     <string name="comp_auto_other_protons">Automaattitilassa on versioita seuraaville: %1$s</string>
+    <string name="redmagic_perf_title">RedMagic-tila</string>
+    <string name="redmagic_perf_leave">Jätä RedMagicille</string>
+    <string name="redmagic_perf_default">Käytä oletusta (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (valittu)</string>
+    <string name="redmagic_perf_hint">RedMagicin suorituskykytila pelin ollessa käynnissä. Palautetaan, kun istunto päättyy. Diablo pysyy RedMagicin peittonäkymässä.</string>
+    <string name="redmagic_perf_unpaired">Vaatii, että langaton virheenkorjaus on paritettu. Siihen asti tila jätetään RedMagicille.</string>
+    <string name="redmagic_app_reading">Luetaan RedMagicin tilaa…</string>
+    <string name="redmagic_app_held">RedMagicilla on: %1$s</string>
+    <string name="redmagic_app_other">RedMagicin oma arvo (%1$s)</string>
+    <string name="redmagic_app_failed">RedMagicin tilaa ei voitu lukea tai asettaa: %1$s</string>
+    <string name="redmagic_live_hint_game">Tallennetaan tälle pelille, joten myös sen käynnistysasetus muuttuu. Tulee voimaan heti ja palautetaan, kun istunto päättyy.</string>
+    <string name="redmagic_live_hint_default">Mikään peli ei ole käynnissä, joten tämä muuttaa kaikkien pelien oletusta. Tulee voimaan heti.</string>
+    <string name="redmagic_live_diablo">Diablo on päällä DroidDeckille, joten tila asetetaan RedMagicin peittonäkymässä.</string>
+    <string name="redmagic_live_not_listed">RedMagicilla ei ole DroidDeckille listattua tilaa, joten muutettavaa ei ole.</string>
 </resources>
