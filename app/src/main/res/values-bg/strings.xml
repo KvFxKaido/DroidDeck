@@ -4248,4 +4248,18 @@
     <string name="display_upscale_order_rule_after">С филтъра и генерирането на кадри от настройките по подразбиране „Автоматично“ мащабира след генерирането на кадри, а преди него, когато е включен ефект на екрана, картината на играта е HDR или е включен изглед за VR, 3D един до друг или виртуален екран.</string>
     <string name="display_upscale_order_rule_before">С филтъра и генерирането на кадри от настройките по подразбиране „Автоматично“ мащабира преди генерирането на кадри.</string>
     <string name="display_upscale_order_note">„Преди“ мащабира всеки кадър от играта веднъж, преди генерирането на кадри. „След“ изпълнява генерирането на кадри в резолюцията на играта и мащабира всеки изходен кадър. Игнорира се, когато са активни ефекти на екрана за последваща обработка, картината на играта е HDR или е включен изглед за VR, 3D един до друг или виртуален екран.</string>
+    <string name="redmagic_perf_title">Режим RedMagic</string>
+    <string name="redmagic_perf_leave">Оставяне на RedMagic</string>
+    <string name="redmagic_perf_default">Използване на стандартния (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (избран)</string>
+    <string name="redmagic_perf_hint">Режимът на производителност на RedMagic, докато работи игра. Връща се, когато сесията приключи. Diablo остава в наслагването на RedMagic.</string>
+    <string name="redmagic_perf_unpaired">Изисква сдвояване на безжичното отстраняване на грешки. Дотогава режимът се оставя на RedMagic.</string>
+    <string name="redmagic_app_reading">Четене на режима на RedMagic…</string>
+    <string name="redmagic_app_held">RedMagic има: %1$s</string>
+    <string name="redmagic_app_other">Собствена стойност на RedMagic (%1$s)</string>
+    <string name="redmagic_app_failed">Режимът на RedMagic не можа да бъде прочетен или зададен: %1$s</string>
+    <string name="redmagic_live_hint_game">Запазва се за тази игра, така че се променя и настройката ѝ за стартиране. Прилага се сега и се връща, когато сесията приключи.</string>
+    <string name="redmagic_live_hint_default">Няма работеща игра, така че това променя стандартната стойност за всички игри. Прилага се сега.</string>
+    <string name="redmagic_live_diablo">Diablo е включен за DroidDeck, така че режимът се задава в наслагването на RedMagic.</string>
+    <string name="redmagic_live_not_listed">RedMagic няма посочен режим за DroidDeck, така че няма какво да се променя.</string>
 </resources>

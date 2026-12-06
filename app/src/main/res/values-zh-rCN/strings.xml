@@ -4218,4 +4218,18 @@
     <string name="display_upscale_order_rule_after">使用默认的滤镜和帧生成时，“自动”会在帧生成后放大；开启屏幕效果、游戏画面为 HDR，或画面以 VR、左右分屏 3D 或虚拟屏幕方式显示时，则在帧生成前放大。</string>
     <string name="display_upscale_order_rule_before">使用默认的滤镜和帧生成时，“自动”会在帧生成前放大。</string>
     <string name="display_upscale_order_note">“帧生成前”会在帧生成之前将每个游戏帧放大一次。“帧生成后”会以游戏分辨率运行帧生成，再放大每个输出帧。后处理屏幕效果生效、游戏画面为 HDR，或画面以 VR、左右分屏 3D 或虚拟屏幕方式显示时，此设置会被忽略。</string>
+    <string name="redmagic_perf_title">红魔模式</string>
+    <string name="redmagic_perf_leave">交给红魔</string>
+    <string name="redmagic_perf_default">使用默认值（%1$s）</string>
+    <string name="redmagic_perf_selected">%1$s（已选）</string>
+    <string name="redmagic_perf_hint">游戏运行时使用的红魔性能模式。会话结束后恢复。Diablo 仍在红魔悬浮窗中设置。</string>
+    <string name="redmagic_perf_unpaired">需要先完成无线调试配对。在此之前，模式交由红魔决定。</string>
+    <string name="redmagic_app_reading">正在读取红魔的模式…</string>
+    <string name="redmagic_app_held">红魔当前为：%1$s</string>
+    <string name="redmagic_app_other">红魔自己的值（%1$s）</string>
+    <string name="redmagic_app_failed">无法读取或设置红魔的模式：%1$s</string>
+    <string name="redmagic_live_hint_game">已为此游戏保存，因此其启动设置也会改变。立即生效，会话结束后恢复。</string>
+    <string name="redmagic_live_hint_default">当前没有游戏在运行，因此这会更改所有游戏的默认值。立即生效。</string>
+    <string name="redmagic_live_diablo">DroidDeck 已开启 Diablo，因此模式需在红魔悬浮窗中设置。</string>
+    <string name="redmagic_live_not_listed">红魔没有为 DroidDeck 列出模式，因此没有可更改的内容。</string>
 </resources>

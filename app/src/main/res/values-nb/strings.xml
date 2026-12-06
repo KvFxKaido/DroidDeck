@@ -4248,4 +4248,18 @@
     <string name="display_upscale_order_rule_after">Med filteret og bildegenereringen fra standardinnstillingene oppskalerer Auto etter bildegenerering, og før den når en skjermeffekt er på, spillets bilde er HDR eller en visning i VR, i side-ved-side-3D eller på en virtuell skjerm er på.</string>
     <string name="display_upscale_order_rule_before">Med filteret og bildegenereringen fra standardinnstillingene oppskalerer Auto før bildegenerering.</string>
     <string name="display_upscale_order_note">Før: oppskalerer hvert spillbilde én gang før bildegenerering. Etter: kjører bildegenerering i spilloppløsning og oppskalerer hvert utgangsbilde. Ignoreres når skjermeffekter for etterbehandling er aktive, spillets bilde er HDR eller en visning i VR, i side-ved-side-3D eller på en virtuell skjerm er på.</string>
+    <string name="redmagic_perf_title">RedMagic-modus</string>
+    <string name="redmagic_perf_leave">Overlat til RedMagic</string>
+    <string name="redmagic_perf_default">Bruk standarden (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (valgt)</string>
+    <string name="redmagic_perf_hint">RedMagics ytelsesmodus mens et spill kjører. Tilbakestilles når økten avsluttes. Diablo blir værende i RedMagic-overlegget.</string>
+    <string name="redmagic_perf_unpaired">Krever at trådløs feilsøking er sammenkoblet. Inntil da overlates modusen til RedMagic.</string>
+    <string name="redmagic_app_reading">Leser RedMagics modus…</string>
+    <string name="redmagic_app_held">RedMagic har: %1$s</string>
+    <string name="redmagic_app_other">RedMagics egen verdi (%1$s)</string>
+    <string name="redmagic_app_failed">Kunne ikke lese eller angi RedMagics modus: %1$s</string>
+    <string name="redmagic_live_hint_game">Lagret for dette spillet, så startinnstillingen endres også. Gjelder nå og tilbakestilles når økten avsluttes.</string>
+    <string name="redmagic_live_hint_default">Ingen spill kjører, så dette endrer standarden for alle spill. Gjelder nå.</string>
+    <string name="redmagic_live_diablo">Diablo er på for DroidDeck, så modusen angis i RedMagic-overlegget.</string>
+    <string name="redmagic_live_not_listed">RedMagic har ingen modus oppført for DroidDeck, så det er ingenting å endre.</string>
 </resources>

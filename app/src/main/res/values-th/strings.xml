@@ -4218,4 +4218,18 @@
     <string name="display_upscale_order_rule_after">เมื่อใช้ตัวกรองและการสร้างเฟรมตามค่าเริ่มต้น “อัตโนมัติ” จะขยายภาพหลังการสร้างเฟรม และจะขยายก่อนการสร้างเฟรมเมื่อเปิดเอฟเฟกต์หน้าจออยู่ ภาพของเกมเป็น HDR หรือเปิดมุมมอง VR, 3D แบบเคียงข้าง หรือหน้าจอเสมือนอยู่</string>
     <string name="display_upscale_order_rule_before">เมื่อใช้ตัวกรองและการสร้างเฟรมตามค่าเริ่มต้น “อัตโนมัติ” จะขยายภาพก่อนการสร้างเฟรม</string>
     <string name="display_upscale_order_note">ก่อน: ขยายภาพแต่ละเฟรมของเกมหนึ่งครั้งก่อนการสร้างเฟรม หลัง: เรียกใช้การสร้างเฟรมที่ความละเอียดของเกม แล้วขยายภาพแต่ละเฟรมเอาต์พุต การตั้งค่านี้จะถูกข้ามเมื่อเอฟเฟกต์หน้าจอแบบโพสต์โปรเซสซิงทำงานอยู่ ภาพของเกมเป็น HDR หรือเปิดมุมมอง VR, 3D แบบเคียงข้าง หรือหน้าจอเสมือนอยู่</string>
+    <string name="redmagic_perf_title">โหมด RedMagic</string>
+    <string name="redmagic_perf_leave">ปล่อยให้ RedMagic จัดการ</string>
+    <string name="redmagic_perf_default">ใช้ค่าเริ่มต้น (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (เลือกอยู่)</string>
+    <string name="redmagic_perf_hint">โหมดประสิทธิภาพของ RedMagic ขณะเกมทำงาน คืนค่าเดิมเมื่อเซสชันจบ ส่วน Diablo ยังอยู่ในโอเวอร์เลย์ของ RedMagic</string>
+    <string name="redmagic_perf_unpaired">ต้องจับคู่ Wireless debugging ก่อน ระหว่างนี้จะปล่อยให้ RedMagic จัดการโหมด</string>
+    <string name="redmagic_app_reading">กำลังอ่านโหมดของ RedMagic…</string>
+    <string name="redmagic_app_held">RedMagic ตั้งไว้: %1$s</string>
+    <string name="redmagic_app_other">ค่าของ RedMagic เอง (%1$s)</string>
+    <string name="redmagic_app_failed">อ่านหรือตั้งค่าโหมดของ RedMagic ไม่ได้: %1$s</string>
+    <string name="redmagic_live_hint_game">บันทึกไว้สำหรับเกมนี้ การตั้งค่าตอนเปิดเกมจึงเปลี่ยนด้วย มีผลทันทีและคืนค่าเดิมเมื่อเซสชันจบ</string>
+    <string name="redmagic_live_hint_default">ไม่มีเกมกำลังทำงาน จึงเป็นการเปลี่ยนค่าเริ่มต้นของทุกเกม มีผลทันที</string>
+    <string name="redmagic_live_diablo">Diablo เปิดอยู่สำหรับ DroidDeck จึงต้องตั้งโหมดในโอเวอร์เลย์ของ RedMagic</string>
+    <string name="redmagic_live_not_listed">RedMagic ไม่มีโหมดที่ระบุไว้สำหรับ DroidDeck จึงไม่มีอะไรให้เปลี่ยน</string>
 </resources>

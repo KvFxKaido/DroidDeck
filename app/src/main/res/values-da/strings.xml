@@ -4248,4 +4248,18 @@
     <string name="display_upscale_order_rule_after">Med filteret og billedgenereringen fra standardindstillingerne opskalerer Auto efter billedgenerering, og før den, når en skærmeffekt er til, spillets billede er HDR, eller en visning i VR, i side-by-side-3D eller på en virtuel skærm er til.</string>
     <string name="display_upscale_order_rule_before">Med filteret og billedgenereringen fra standardindstillingerne opskalerer Auto før billedgenerering.</string>
     <string name="display_upscale_order_note">Før: opskalerer hvert spilbillede én gang før billedgenerering. Efter: kører billedgenerering i spilopløsning og opskalerer hvert outputbillede. Ignoreres, når skærmeffekter til efterbehandling er aktive, spillets billede er HDR, eller en visning i VR, i side-by-side-3D eller på en virtuel skærm er til.</string>
+    <string name="redmagic_perf_title">RedMagic-tilstand</string>
+    <string name="redmagic_perf_leave">Overlad til RedMagic</string>
+    <string name="redmagic_perf_default">Brug standarden (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (valgt)</string>
+    <string name="redmagic_perf_hint">RedMagics ydelsestilstand, mens et spil kører. Sættes tilbage, når sessionen slutter. Diablo forbliver i RedMagic-overlayet.</string>
+    <string name="redmagic_perf_unpaired">Kræver, at Trådløs fejlretning er parret. Indtil da overlades tilstanden til RedMagic.</string>
+    <string name="redmagic_app_reading">Læser RedMagics tilstand…</string>
+    <string name="redmagic_app_held">RedMagic har: %1$s</string>
+    <string name="redmagic_app_other">RedMagics egen værdi (%1$s)</string>
+    <string name="redmagic_app_failed">Kunne ikke læse eller indstille RedMagics tilstand: %1$s</string>
+    <string name="redmagic_live_hint_game">Gemt for dette spil, så dets startindstilling ændres også. Gælder nu og sættes tilbage, når sessionen slutter.</string>
+    <string name="redmagic_live_hint_default">Der kører ikke noget spil, så dette ændrer standarden for alle spil. Gælder nu.</string>
+    <string name="redmagic_live_diablo">Diablo er slået til for DroidDeck, så tilstanden indstilles i RedMagic-overlayet.</string>
+    <string name="redmagic_live_not_listed">RedMagic har ingen tilstand angivet for DroidDeck, så der er intet at ændre.</string>
 </resources>

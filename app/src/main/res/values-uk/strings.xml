@@ -4328,4 +4328,18 @@
     <string name="display_upscale_order_rule_after">З фільтром і генерацією кадрів із типових налаштувань «Авто» масштабує після генерації кадрів, а до неї, якщо увімкнено ефект екрана, зображення гри в HDR або увімкнено показ у VR, у стереопарі 3D чи на віртуальному екрані.</string>
     <string name="display_upscale_order_rule_before">З фільтром і генерацією кадрів із типових налаштувань «Авто» масштабує до генерації кадрів.</string>
     <string name="display_upscale_order_note">«До» масштабує кожен кадр гри один раз, до генерації кадрів. «Після» виконує генерацію кадрів у роздільній здатності гри й масштабує кожен вихідний кадр. Ігнорується, якщо активні ефекти постобробки екрана, зображення гри в HDR або увімкнено показ у VR, у стереопарі 3D чи на віртуальному екрані.</string>
+    <string name="redmagic_perf_title">Режим RedMagic</string>
+    <string name="redmagic_perf_leave">Залишити RedMagic</string>
+    <string name="redmagic_perf_default">Використовувати типовий (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (вибрано)</string>
+    <string name="redmagic_perf_hint">Режим продуктивності RedMagic, поки запущена гра. Повертається після завершення сеансу. Diablo залишається в оверлеї RedMagic.</string>
+    <string name="redmagic_perf_unpaired">Потрібне сполучення бездротового налагодження. До того часу режим залишається за RedMagic.</string>
+    <string name="redmagic_app_reading">Читання режиму RedMagic…</string>
+    <string name="redmagic_app_held">У RedMagic: %1$s</string>
+    <string name="redmagic_app_other">Власне значення RedMagic (%1$s)</string>
+    <string name="redmagic_app_failed">Не вдалося прочитати або задати режим RedMagic: %1$s</string>
+    <string name="redmagic_live_hint_game">Зберігається для цієї гри, тож змінюється і її налаштування запуску. Застосовується одразу й повертається після завершення сеансу.</string>
+    <string name="redmagic_live_hint_default">Жодна гра не запущена, тож це змінює типове значення для всіх ігор. Застосовується одразу.</string>
+    <string name="redmagic_live_diablo">Для DroidDeck увімкнено Diablo, тож режим задається в оверлеї RedMagic.</string>
+    <string name="redmagic_live_not_listed">У RedMagic немає режиму для DroidDeck, тож змінювати нічого.</string>
 </resources>

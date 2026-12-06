@@ -5048,4 +5048,21 @@
     <string name="setup_docked_tv">Docked to a TV</string>
     <string name="setup_docked_tv_hint">With a TV connected and REDMAGIC\'s Game Space off, Home puts DroidDeck on the TV and the phone becomes its second screen. A game keeps playing on the TV while an app is open on the phone. Also turns on Android\'s desktop mode for external displays so the mouse reaches the TV (needs Wireless debugging paired); replug the TV after changing this.</string>
     <string name="setup_docked_tv_desktop_failed">Docked to a TV is set, but Android\'s desktop mode for the TV could not be changed: %1$s</string>
+    <string name="redmagic_perf_title">RedMagic mode</string>
+    <string name="redmagic_perf_leave">Leave to RedMagic</string>
+    <string name="redmagic_perf_eco" translatable="false">Eco (60 Hz)</string>
+    <string name="redmagic_perf_balance" translatable="false">Balance</string>
+    <string name="redmagic_perf_rise" translatable="false">Rise</string>
+    <string name="redmagic_perf_default">Use the default (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (selected)</string>
+    <string name="redmagic_perf_hint">RedMagic\'s performance mode while a game runs. It is put back when the session ends. Diablo stays in the RedMagic overlay.</string>
+    <string name="redmagic_perf_unpaired">Needs Wireless debugging to be paired. Until then the mode is left to RedMagic.</string>
+    <string name="redmagic_app_reading">Reading RedMagic\'s mode…</string>
+    <string name="redmagic_app_held">RedMagic has: %1$s</string>
+    <string name="redmagic_app_other">RedMagic\'s own value (%1$s)</string>
+    <string name="redmagic_app_failed">Couldn\'t read or set RedMagic\'s mode: %1$s</string>
+    <string name="redmagic_live_hint_game">Saved for this game, so its launch setting changes too. Applies now and is put back when the session ends.</string>
+    <string name="redmagic_live_hint_default">No game is running, so this changes the default for every game. Applies now.</string>
+    <string name="redmagic_live_diablo">Diablo is on for DroidDeck, so the mode is set in the RedMagic overlay.</string>
+    <string name="redmagic_live_not_listed">RedMagic has no mode listed for DroidDeck, so there is nothing to change.</string>
 </resources>

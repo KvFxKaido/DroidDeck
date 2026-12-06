@@ -4248,4 +4248,18 @@
     <string name="display_upscale_order_rule_after">Oletusasetusten suodattimella ja kehysten generoinnilla Automaattinen-asetus skaalaa kehysten generoinnin jälkeen, ja ennen sitä, kun jokin näyttötehoste on päällä, pelin kuva on HDR tai VR-näkymä, rinnakkais-3D-näkymä tai virtuaalisen näytön näkymä on päällä.</string>
     <string name="display_upscale_order_rule_before">Oletusasetusten suodattimella ja kehysten generoinnilla Automaattinen-asetus skaalaa ennen kehysten generointia.</string>
     <string name="display_upscale_order_note">Ennen: skaalaa jokaisen pelin kehyksen kerran ennen kehysten generointia. Jälkeen: suorittaa kehysten generoinnin pelin resoluutiolla ja skaalaa jokaisen lähtökehyksen. Asetus ohitetaan, kun jälkikäsittelyn näyttötehosteet ovat käytössä, pelin kuva on HDR tai VR-näkymä, rinnakkais-3D-näkymä tai virtuaalisen näytön näkymä on päällä.</string>
+    <string name="redmagic_perf_title">RedMagic-tila</string>
+    <string name="redmagic_perf_leave">Jätä RedMagicille</string>
+    <string name="redmagic_perf_default">Käytä oletusta (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (valittu)</string>
+    <string name="redmagic_perf_hint">RedMagicin suorituskykytila pelin ollessa käynnissä. Palautetaan, kun istunto päättyy. Diablo pysyy RedMagicin peittonäkymässä.</string>
+    <string name="redmagic_perf_unpaired">Vaatii, että langaton virheenkorjaus on paritettu. Siihen asti tila jätetään RedMagicille.</string>
+    <string name="redmagic_app_reading">Luetaan RedMagicin tilaa…</string>
+    <string name="redmagic_app_held">RedMagicilla on: %1$s</string>
+    <string name="redmagic_app_other">RedMagicin oma arvo (%1$s)</string>
+    <string name="redmagic_app_failed">RedMagicin tilaa ei voitu lukea tai asettaa: %1$s</string>
+    <string name="redmagic_live_hint_game">Tallennetaan tälle pelille, joten myös sen käynnistysasetus muuttuu. Tulee voimaan heti ja palautetaan, kun istunto päättyy.</string>
+    <string name="redmagic_live_hint_default">Mikään peli ei ole käynnissä, joten tämä muuttaa kaikkien pelien oletusta. Tulee voimaan heti.</string>
+    <string name="redmagic_live_diablo">Diablo on päällä DroidDeckille, joten tila asetetaan RedMagicin peittonäkymässä.</string>
+    <string name="redmagic_live_not_listed">RedMagicilla ei ole DroidDeckille listattua tilaa, joten muutettavaa ei ole.</string>
 </resources>

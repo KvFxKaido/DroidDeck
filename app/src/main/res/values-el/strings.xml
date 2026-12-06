@@ -4248,4 +4248,18 @@
     <string name="display_upscale_order_rule_after">Με το προεπιλεγμένο φίλτρο και την προεπιλεγμένη δημιουργία καρέ, το Αυτόματο εφαρμόζει την κλιμάκωση μετά τη δημιουργία καρέ, και πριν από αυτήν όταν είναι ενεργό κάποιο εφέ οθόνης, η εικόνα του παιχνιδιού είναι HDR ή είναι ενεργή προβολή VR, 3D δίπλα-δίπλα ή εικονικής οθόνης.</string>
     <string name="display_upscale_order_rule_before">Με το προεπιλεγμένο φίλτρο και την προεπιλεγμένη δημιουργία καρέ, το Αυτόματο εφαρμόζει την κλιμάκωση πριν από τη δημιουργία καρέ.</string>
     <string name="display_upscale_order_note">Πριν: η κλιμάκωση εφαρμόζεται μία φορά σε κάθε καρέ του παιχνιδιού, πριν από τη δημιουργία καρέ. Μετά: η δημιουργία καρέ εκτελείται στην ανάλυση του παιχνιδιού και η κλιμάκωση εφαρμόζεται σε κάθε καρέ εξόδου. Αγνοείται όταν είναι ενεργά εφέ οθόνης μετεπεξεργασίας, η εικόνα του παιχνιδιού είναι HDR ή είναι ενεργή προβολή VR, 3D δίπλα-δίπλα ή εικονικής οθόνης.</string>
+    <string name="redmagic_perf_title">Λειτουργία RedMagic</string>
+    <string name="redmagic_perf_leave">Να το ορίζει το RedMagic</string>
+    <string name="redmagic_perf_default">Χρήση της προεπιλογής (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (επιλεγμένο)</string>
+    <string name="redmagic_perf_hint">Η λειτουργία απόδοσης του RedMagic όσο εκτελείται ένα παιχνίδι. Επαναφέρεται όταν τελειώσει η συνεδρία. Το Diablo παραμένει στην επικάλυψη του RedMagic.</string>
+    <string name="redmagic_perf_unpaired">Απαιτεί σύζευξη του ασύρματου εντοπισμού σφαλμάτων. Μέχρι τότε, η λειτουργία αφήνεται στο RedMagic.</string>
+    <string name="redmagic_app_reading">Ανάγνωση της λειτουργίας του RedMagic…</string>
+    <string name="redmagic_app_held">Το RedMagic έχει: %1$s</string>
+    <string name="redmagic_app_other">Τιμή του ίδιου του RedMagic (%1$s)</string>
+    <string name="redmagic_app_failed">Δεν ήταν δυνατή η ανάγνωση ή η ρύθμιση της λειτουργίας του RedMagic: %1$s</string>
+    <string name="redmagic_live_hint_game">Αποθηκεύεται για αυτό το παιχνίδι, οπότε αλλάζει και η ρύθμιση εκκίνησής του. Εφαρμόζεται τώρα και επαναφέρεται όταν τελειώσει η συνεδρία.</string>
+    <string name="redmagic_live_hint_default">Δεν εκτελείται κανένα παιχνίδι, οπότε αυτό αλλάζει την προεπιλογή για όλα τα παιχνίδια. Εφαρμόζεται τώρα.</string>
+    <string name="redmagic_live_diablo">Το Diablo είναι ενεργό για το DroidDeck, οπότε η λειτουργία ορίζεται στην επικάλυψη του RedMagic.</string>
+    <string name="redmagic_live_not_listed">Το RedMagic δεν έχει καταχωρισμένη λειτουργία για το DroidDeck, οπότε δεν υπάρχει τίποτα για αλλαγή.</string>
 </resources>

@@ -4248,4 +4248,18 @@
     <string name="display_upscale_order_rule_after">Az alapértelmezett szűrővel és képkocka-generálással az Automatikus a képkocka-generálás után skáláz fel, előtte pedig akkor, ha be van kapcsolva egy képernyőeffekt, a játék képe HDR, vagy aktív egy VR-, egymás melletti 3D- vagy virtuális képernyős nézet.</string>
     <string name="display_upscale_order_rule_before">Az alapértelmezett szűrővel és képkocka-generálással az Automatikus a képkocka-generálás előtt skáláz fel.</string>
     <string name="display_upscale_order_note">Előtt: a játék minden képkockáját egyszer skálázza fel, a képkocka-generálás előtt. Után: a képkocka-generálást a játék felbontásán futtatja, és minden kimeneti képkockát felskáláz. A beállítás figyelmen kívül marad, ha utófeldolgozó képernyőeffektek aktívak, a játék képe HDR, vagy aktív egy VR-, egymás melletti 3D- vagy virtuális képernyős nézet.</string>
+    <string name="redmagic_perf_title">RedMagic mód</string>
+    <string name="redmagic_perf_leave">A RedMagicre bízva</string>
+    <string name="redmagic_perf_default">Alapértelmezett használata (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (kiválasztva)</string>
+    <string name="redmagic_perf_hint">A RedMagic teljesítménymódja, amíg egy játék fut. A munkamenet végén visszaáll. A Diablo a RedMagic átfedő felületén marad.</string>
+    <string name="redmagic_perf_unpaired">Ehhez párosított vezeték nélküli hibakeresés szükséges. Addig a mód a RedMagicre marad.</string>
+    <string name="redmagic_app_reading">A RedMagic módjának beolvasása…</string>
+    <string name="redmagic_app_held">A RedMagicnél: %1$s</string>
+    <string name="redmagic_app_other">A RedMagic saját értéke (%1$s)</string>
+    <string name="redmagic_app_failed">Nem sikerült beolvasni vagy beállítani a RedMagic módját: %1$s</string>
+    <string name="redmagic_live_hint_game">Ehhez a játékhoz mentve, így az indítási beállítása is megváltozik. Azonnal érvénybe lép, a munkamenet végén pedig visszaáll.</string>
+    <string name="redmagic_live_hint_default">Nem fut játék, ezért ez az összes játék alapértelmezését módosítja. Azonnal érvénybe lép.</string>
+    <string name="redmagic_live_diablo">A Diablo be van kapcsolva a DroidDeckhez, ezért a mód a RedMagic átfedő felületén állítható.</string>
+    <string name="redmagic_live_not_listed">A RedMagic nem tart nyilván módot a DroidDeckhez, így nincs mit módosítani.</string>
 </resources>

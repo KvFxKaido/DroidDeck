@@ -4248,4 +4248,18 @@
     <string name="display_upscale_order_rule_after">Mit Filter und Frame-Generierung aus den Standardeinstellungen skaliert Auto nach der Frame-Generierung hoch, und davor, wenn ein Bildschirmeffekt aktiv ist, das Spielbild HDR ist oder eine Ansicht in VR, in Side-by-Side-3D oder auf einem virtuellen Bildschirm aktiv ist.</string>
     <string name="display_upscale_order_rule_before">Mit Filter und Frame-Generierung aus den Standardeinstellungen skaliert Auto vor der Frame-Generierung hoch.</string>
     <string name="display_upscale_order_note">„Vor“ skaliert jeden Spielframe einmal vor der Frame-Generierung hoch. „Nach“ führt die Frame-Generierung in Spielauflösung aus und skaliert jeden Ausgabeframe hoch. Wird ignoriert, wenn Bildschirmeffekte zur Nachbearbeitung aktiv sind, das Spielbild HDR ist oder eine Ansicht in VR, in Side-by-Side-3D oder auf einem virtuellen Bildschirm aktiv ist.</string>
+    <string name="redmagic_perf_title">RedMagic-Modus</string>
+    <string name="redmagic_perf_leave">RedMagic überlassen</string>
+    <string name="redmagic_perf_default">Standard verwenden (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (ausgewählt)</string>
+    <string name="redmagic_perf_hint">Der Leistungsmodus von RedMagic, solange ein Spiel läuft. Wird beim Ende der Sitzung zurückgestellt. Diablo bleibt im RedMagic-Overlay.</string>
+    <string name="redmagic_perf_unpaired">Dafür muss „Debugging über WLAN“ gekoppelt sein. Bis dahin bleibt der Modus RedMagic überlassen.</string>
+    <string name="redmagic_app_reading">RedMagic-Modus wird gelesen…</string>
+    <string name="redmagic_app_held">RedMagic hat: %1$s</string>
+    <string name="redmagic_app_other">Eigener Wert von RedMagic (%1$s)</string>
+    <string name="redmagic_app_failed">Der RedMagic-Modus konnte nicht gelesen oder gesetzt werden: %1$s</string>
+    <string name="redmagic_live_hint_game">Für dieses Spiel gespeichert, daher ändert sich auch seine Starteinstellung. Gilt sofort und wird beim Ende der Sitzung zurückgestellt.</string>
+    <string name="redmagic_live_hint_default">Es läuft kein Spiel, daher ändert dies den Standard für alle Spiele. Gilt sofort.</string>
+    <string name="redmagic_live_diablo">Diablo ist für DroidDeck aktiv, daher wird der Modus im RedMagic-Overlay eingestellt.</string>
+    <string name="redmagic_live_not_listed">RedMagic führt für DroidDeck keinen Modus, daher gibt es nichts zu ändern.</string>
 </resources>

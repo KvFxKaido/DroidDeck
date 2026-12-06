@@ -4287,4 +4287,18 @@
     <string name="display_upscale_order_rule_after">Avec le filtre et la génération d\'images par défaut, Auto met à l\'échelle après la génération d\'images, et avant celle-ci lorsqu\'un effet d\'écran est actif, que l\'image du jeu est en HDR ou qu\'une vue VR, 3D côte à côte ou écran virtuel est active.</string>
     <string name="display_upscale_order_rule_before">Avec le filtre et la génération d\'images par défaut, Auto met à l\'échelle avant la génération d\'images.</string>
     <string name="display_upscale_order_note">« Avant » met à l\'échelle chaque image du jeu une fois, avant la génération d\'images. « Après » exécute la génération d\'images à la résolution du jeu, puis met à l\'échelle chaque image de sortie. Ignoré lorsque des effets d\'écran de post-traitement sont actifs, que l\'image du jeu est en HDR ou qu\'une vue VR, 3D côte à côte ou écran virtuel est active.</string>
+    <string name="redmagic_perf_title">Mode RedMagic</string>
+    <string name="redmagic_perf_leave">Laisser faire RedMagic</string>
+    <string name="redmagic_perf_default">Utiliser la valeur par défaut (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (sélectionné)</string>
+    <string name="redmagic_perf_hint">Le mode de performance de RedMagic pendant qu\'un jeu tourne. Il est rétabli à la fin de la session. Diablo reste dans la surcouche RedMagic.</string>
+    <string name="redmagic_perf_unpaired">Nécessite que le débogage sans fil soit appairé. D\'ici là, le mode est laissé à RedMagic.</string>
+    <string name="redmagic_app_reading">Lecture du mode de RedMagic…</string>
+    <string name="redmagic_app_held">RedMagic a : %1$s</string>
+    <string name="redmagic_app_other">Valeur propre à RedMagic (%1$s)</string>
+    <string name="redmagic_app_failed">Impossible de lire ou de définir le mode de RedMagic : %1$s</string>
+    <string name="redmagic_live_hint_game">Enregistré pour ce jeu, donc son réglage de lancement change aussi. S\'applique maintenant et est rétabli à la fin de la session.</string>
+    <string name="redmagic_live_hint_default">Aucun jeu n\'est en cours, donc ceci change la valeur par défaut de tous les jeux. S\'applique maintenant.</string>
+    <string name="redmagic_live_diablo">Diablo est activé pour DroidDeck, donc le mode se règle dans la surcouche RedMagic.</string>
+    <string name="redmagic_live_not_listed">RedMagic ne répertorie aucun mode pour DroidDeck, il n\'y a donc rien à changer.</string>
 </resources>

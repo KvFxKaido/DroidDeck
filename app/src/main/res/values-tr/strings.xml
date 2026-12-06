@@ -4248,4 +4248,18 @@
     <string name="display_upscale_order_rule_after">Varsayılan filtre ve varsayılan kare oluşturma ile Otomatik seçeneği kare oluşturmadan sonra ölçekler; bir ekran efekti açıkken, oyun görüntüsü HDR iken veya bir VR, yan yana 3D ya da sanal ekran görünümü açıkken ise kare oluşturmadan önce ölçekler.</string>
     <string name="display_upscale_order_rule_before">Varsayılan filtre ve varsayılan kare oluşturma ile Otomatik seçeneği kare oluşturmadan önce ölçekler.</string>
     <string name="display_upscale_order_note">Önce: her oyun karesini kare oluşturmadan önce bir kez ölçekler. Sonra: kare oluşturmayı oyun çözünürlüğünde çalıştırır ve her çıkış karesini ölçekler. Son işlem ekran efektleri etkinken, oyun görüntüsü HDR iken veya bir VR, yan yana 3D ya da sanal ekran görünümü açıkken yok sayılır.</string>
+    <string name="redmagic_perf_title">RedMagic modu</string>
+    <string name="redmagic_perf_leave">RedMagic\'e bırak</string>
+    <string name="redmagic_perf_default">Varsayılanı kullan (%1$s)</string>
+    <string name="redmagic_perf_selected">%1$s (seçili)</string>
+    <string name="redmagic_perf_hint">Bir oyun çalışırken RedMagic\'in performans modu. Oturum bitince eski haline döner. Diablo, RedMagic katmanında kalır.</string>
+    <string name="redmagic_perf_unpaired">Kablosuz hata ayıklamanın eşlenmiş olması gerekir. O zamana kadar mod RedMagic\'e bırakılır.</string>
+    <string name="redmagic_app_reading">RedMagic\'in modu okunuyor…</string>
+    <string name="redmagic_app_held">RedMagic\'te: %1$s</string>
+    <string name="redmagic_app_other">RedMagic\'in kendi değeri (%1$s)</string>
+    <string name="redmagic_app_failed">RedMagic\'in modu okunamadı veya ayarlanamadı: %1$s</string>
+    <string name="redmagic_live_hint_game">Bu oyun için kaydedilir, bu yüzden başlatma ayarı da değişir. Şimdi uygulanır ve oturum bitince eski haline döner.</string>
+    <string name="redmagic_live_hint_default">Çalışan bir oyun yok, bu yüzden bu, tüm oyunların varsayılanını değiştirir. Şimdi uygulanır.</string>
+    <string name="redmagic_live_diablo">Diablo, DroidDeck için açık; bu yüzden mod RedMagic katmanından ayarlanır.</string>
+    <string name="redmagic_live_not_listed">RedMagic\'te DroidDeck için listelenmiş bir mod yok, bu yüzden değiştirilecek bir şey yok.</string>
 </resources>
