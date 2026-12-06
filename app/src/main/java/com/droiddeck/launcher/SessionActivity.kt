@@ -3718,7 +3718,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                 SessionState.gameId?.takeIf { it.toLongOrNull() != null }
                     ?: intent.getStringExtra(SessionService.EXTRA_GAME_ID)
             )?.toLongOrNull()
-            com.droiddeck.launcher.core.RedmagicPerformance.onActiveGame(this, activeAppId?.toString() ?: intent.getStringExtra(com.droiddeck.launcher.core.RedmagicPerformance.EXTRA_GAME))
+            if (SessionState.running) com.droiddeck.launcher.core.RedmagicPerformance.onActiveGame(this, activeAppId?.toString() ?: intent.getStringExtra(com.droiddeck.launcher.core.RedmagicPerformance.EXTRA_GAME))
             return FrameGen.mode(this, activeAppId?.toString())
         }
 
@@ -3827,7 +3827,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         val activeAppId = AgentGuest.activeSteamAppId(
             this, cachedIds + (ids ?: emptySet())
         )
-        com.droiddeck.launcher.core.RedmagicPerformance.onActiveGame(this, activeAppId?.toString())
+        if (SessionState.running) com.droiddeck.launcher.core.RedmagicPerformance.onActiveGame(this, activeAppId?.toString())
         if (activeAppId == null) {
             val focusedAppId = AgentGuest.focus(this)?.optLong("focusedApp", 0L) ?: 0L
             val rescan = !scannedNow && focusedAppId > 0 && synchronized(frameGenInventoryLock) {
