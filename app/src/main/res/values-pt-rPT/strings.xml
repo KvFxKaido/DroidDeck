@@ -5184,6 +5184,7 @@
     <string name="npu_reset_body">A ampliação deste jogo será desativada.</string>
     <string name="npu_recheck">Verificar a NPU novamente</string>
     <string name="redmagic_perf_title">Modo RedMagic</string>
+    <string name="redmagic_perf_title">Modo de desempenho</string>
     <string name="redmagic_perf_leave">Deixar ao RedMagic</string>
     <string name="redmagic_perf_default">Usar a predefinição (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (selecionado)</string>

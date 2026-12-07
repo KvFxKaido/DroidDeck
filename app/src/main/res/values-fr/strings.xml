@@ -5184,6 +5184,7 @@
     <string name="npu_reset_body">La mise à l’échelle de ce jeu sera désactivée.</string>
     <string name="npu_recheck">Vérifier à nouveau le NPU</string>
     <string name="redmagic_perf_title">Mode RedMagic</string>
+    <string name="redmagic_perf_title">Mode de performance</string>
     <string name="redmagic_perf_leave">Laisser faire RedMagic</string>
     <string name="redmagic_perf_default">Utiliser la valeur par défaut (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (sélectionné)</string>

@@ -5114,6 +5114,7 @@
     <string name="npu_reset_body">Peningkatan skala untuk permainan ini akan dimatikan.</string>
     <string name="npu_recheck">Semak NPU sekali lagi</string>
     <string name="redmagic_perf_title">Mod RedMagic</string>
+    <string name="redmagic_perf_title">Mod prestasi</string>
     <string name="redmagic_perf_leave">Serahkan kepada RedMagic</string>
     <string name="redmagic_perf_default">Guna lalai (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (dipilih)</string>

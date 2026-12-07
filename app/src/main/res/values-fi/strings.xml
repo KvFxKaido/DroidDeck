@@ -5145,6 +5145,7 @@
     <string name="npu_reset_body">Tämän pelin skaalain kytketään pois päältä.</string>
     <string name="npu_recheck">Tarkista NPU uudelleen</string>
     <string name="redmagic_perf_title">RedMagic-tila</string>
+    <string name="redmagic_perf_title">Suorituskykytila</string>
     <string name="redmagic_perf_leave">Jätä RedMagicille</string>
     <string name="redmagic_perf_default">Käytä oletusta (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (valittu)</string>

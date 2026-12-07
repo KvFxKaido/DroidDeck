@@ -5145,6 +5145,7 @@
     <string name="npu_reset_body">Η κλιμάκωση για αυτό το παιχνίδι θα απενεργοποιηθεί.</string>
     <string name="npu_recheck">Νέος έλεγχος NPU</string>
     <string name="redmagic_perf_title">Λειτουργία RedMagic</string>
+    <string name="redmagic_perf_title">Λειτουργία απόδοσης</string>
     <string name="redmagic_perf_leave">Να το ορίζει το RedMagic</string>
     <string name="redmagic_perf_default">Χρήση της προεπιλογής (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (επιλεγμένο)</string>

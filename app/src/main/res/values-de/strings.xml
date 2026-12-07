@@ -5145,6 +5145,7 @@
     <string name="npu_reset_body">Die Hochskalierung für dieses Spiel wird ausgeschaltet.</string>
     <string name="npu_recheck">NPU erneut prüfen</string>
     <string name="redmagic_perf_title">RedMagic-Modus</string>
+    <string name="redmagic_perf_title">Leistungsmodus</string>
     <string name="redmagic_perf_leave">RedMagic überlassen</string>
     <string name="redmagic_perf_default">Standard verwenden (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (ausgewählt)</string>

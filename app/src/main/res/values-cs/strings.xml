@@ -5227,6 +5227,7 @@
     <string name="npu_reset_body">Škálování pro tuto hru bude vypnuto.</string>
     <string name="npu_recheck">Znovu zkontrolovat NPU</string>
     <string name="redmagic_perf_title">Režim RedMagic</string>
+    <string name="redmagic_perf_title">Režim výkonu</string>
     <string name="redmagic_perf_leave">Ponechat na RedMagic</string>
     <string name="redmagic_perf_default">Použít výchozí (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (vybráno)</string>

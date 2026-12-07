@@ -5114,6 +5114,7 @@
     <string name="npu_reset_body">このゲームのアップスケーラーはオフになります。</string>
     <string name="npu_recheck">NPU を再確認</string>
     <string name="redmagic_perf_title">RedMagic モード</string>
+    <string name="redmagic_perf_title">パフォーマンスモード</string>
     <string name="redmagic_perf_leave">RedMagic に任せる</string>
     <string name="redmagic_perf_default">既定値を使用（%1$s）</string>
     <string name="redmagic_perf_selected">%1$s（選択中）</string>

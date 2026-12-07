@@ -5145,6 +5145,7 @@
     <string name="npu_reset_body">Мащабирането за тази игра ще бъде изключено.</string>
     <string name="npu_recheck">Провери NPU отново</string>
     <string name="redmagic_perf_title">Режим RedMagic</string>
+    <string name="redmagic_perf_title">Режим на производителност</string>
     <string name="redmagic_perf_leave">Оставяне на RedMagic</string>
     <string name="redmagic_perf_default">Използване на стандартния (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (избран)</string>

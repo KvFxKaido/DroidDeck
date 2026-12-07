@@ -5227,6 +5227,7 @@
     <string name="npu_reset_body">Масштабирование для этой игры будет выключено.</string>
     <string name="npu_recheck">Проверить NPU ещё раз</string>
     <string name="redmagic_perf_title">Режим RedMagic</string>
+    <string name="redmagic_perf_title">Режим производительности</string>
     <string name="redmagic_perf_leave">Оставить RedMagic</string>
     <string name="redmagic_perf_default">Использовать по умолчанию (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (выбрано)</string>

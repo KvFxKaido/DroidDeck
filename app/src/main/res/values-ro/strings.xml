@@ -5186,6 +5186,7 @@
     <string name="npu_reset_body">Scalarea pentru acest joc va fi oprită.</string>
     <string name="npu_recheck">Verifică din nou NPU</string>
     <string name="redmagic_perf_title">Mod RedMagic</string>
+    <string name="redmagic_perf_title">Mod de performanță</string>
     <string name="redmagic_perf_leave">Lasă în seama RedMagic</string>
     <string name="redmagic_perf_default">Folosește valoarea implicită (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (selectat)</string>

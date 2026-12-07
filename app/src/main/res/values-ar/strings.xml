@@ -5309,6 +5309,7 @@
     <string name="npu_reset_body">سيتم إيقاف التكبير لهذه اللعبة.</string>
     <string name="npu_recheck">فحص NPU مرة أخرى</string>
     <string name="redmagic_perf_title">وضع RedMagic</string>
+    <string name="redmagic_perf_title">وضع الأداء</string>
     <string name="redmagic_perf_leave">ترك الأمر لـ RedMagic</string>
     <string name="redmagic_perf_default">استخدام الافتراضي (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (محدد)</string>

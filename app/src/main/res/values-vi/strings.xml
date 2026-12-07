@@ -5114,6 +5114,7 @@
     <string name="npu_reset_body">Bộ phóng to của game này sẽ bị tắt.</string>
     <string name="npu_recheck">Kiểm tra lại NPU</string>
     <string name="redmagic_perf_title">Chế độ RedMagic</string>
+    <string name="redmagic_perf_title">Chế độ hiệu năng</string>
     <string name="redmagic_perf_leave">Để RedMagic quyết định</string>
     <string name="redmagic_perf_default">Dùng mặc định (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (đã chọn)</string>
