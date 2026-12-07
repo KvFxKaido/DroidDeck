@@ -4982,7 +4982,7 @@
     <string name="comp_games_none">아직 자체 설정이 있는 게임이 없습니다.</string>
     <string name="comp_games_add">게임 추가</string>
     <string name="comp_auto_other_protons">자동 빌드가 있는 대상: %1$s</string>
-    <string name="redmagic_perf_title">RedMagic 모드</string>
+    <string name="redmagic_perf_title">성능 모드</string>
     <string name="redmagic_perf_leave">RedMagic에 맡기기</string>
     <string name="redmagic_perf_default">기본값 사용(%1$s)</string>
     <string name="redmagic_perf_selected">%1$s(선택됨)</string>

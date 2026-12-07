@@ -4982,7 +4982,7 @@
     <string name="comp_games_none">Chưa có trò chơi nào có cài đặt riêng.</string>
     <string name="comp_games_add">Thêm trò chơi</string>
     <string name="comp_auto_other_protons">Tự động có bản dựng cho %1$s</string>
-    <string name="redmagic_perf_title">Chế độ RedMagic</string>
+    <string name="redmagic_perf_title">Chế độ hiệu năng</string>
     <string name="redmagic_perf_leave">Để RedMagic quyết định</string>
     <string name="redmagic_perf_default">Dùng mặc định (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (đã chọn)</string>

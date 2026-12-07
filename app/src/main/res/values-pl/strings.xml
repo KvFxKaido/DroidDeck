@@ -5095,7 +5095,7 @@
     <string name="comp_games_none">Żadna gra nie ma jeszcze własnych ustawień.</string>
     <string name="comp_games_add">Dodaj grę</string>
     <string name="comp_auto_other_protons">Auto ma kompilacje dla %1$s</string>
-    <string name="redmagic_perf_title">Tryb RedMagic</string>
+    <string name="redmagic_perf_title">Tryb wydajności</string>
     <string name="redmagic_perf_leave">Pozostaw RedMagic</string>
     <string name="redmagic_perf_default">Użyj domyślnego (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (wybrano)</string>

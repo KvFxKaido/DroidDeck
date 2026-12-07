@@ -4983,7 +4983,7 @@
     <string name="comp_games_none">Belum ada game dengan pengaturan sendiri.</string>
     <string name="comp_games_add">Tambah game</string>
     <string name="comp_auto_other_protons">Auto punya build untuk %1$s</string>
-    <string name="redmagic_perf_title">Mode RedMagic</string>
+    <string name="redmagic_perf_title">Mode performa</string>
     <string name="redmagic_perf_leave">Serahkan ke RedMagic</string>
     <string name="redmagic_perf_default">Gunakan default (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (dipilih)</string>

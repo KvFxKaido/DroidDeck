@@ -5095,7 +5095,7 @@
     <string name="comp_games_none">Пока ни у одной игры нет своих настроек.</string>
     <string name="comp_games_add">Добавить игру</string>
     <string name="comp_auto_other_protons">У «Авто» есть сборки для %1$s</string>
-    <string name="redmagic_perf_title">Режим RedMagic</string>
+    <string name="redmagic_perf_title">Режим производительности</string>
     <string name="redmagic_perf_leave">Оставить RedMagic</string>
     <string name="redmagic_perf_default">Использовать по умолчанию (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (выбрано)</string>

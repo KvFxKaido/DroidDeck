@@ -5013,7 +5013,7 @@
     <string name="comp_games_none">Κανένα παιχνίδι δεν έχει ακόμη δικές του ρυθμίσεις.</string>
     <string name="comp_games_add">Προσθήκη παιχνιδιού</string>
     <string name="comp_auto_other_protons">Το Auto έχει εκδόσεις για %1$s</string>
-    <string name="redmagic_perf_title">Λειτουργία RedMagic</string>
+    <string name="redmagic_perf_title">Λειτουργία απόδοσης</string>
     <string name="redmagic_perf_leave">Να το ορίζει το RedMagic</string>
     <string name="redmagic_perf_default">Χρήση της προεπιλογής (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (επιλεγμένο)</string>

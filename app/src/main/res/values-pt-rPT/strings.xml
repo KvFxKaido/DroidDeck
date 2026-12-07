@@ -5052,7 +5052,7 @@
     <string name="comp_games_none">Ainda nenhum jogo tem definições próprias.</string>
     <string name="comp_games_add">Adicionar um jogo</string>
     <string name="comp_auto_other_protons">O Auto tem versões para %1$s</string>
-    <string name="redmagic_perf_title">Modo RedMagic</string>
+    <string name="redmagic_perf_title">Modo de desempenho</string>
     <string name="redmagic_perf_leave">Deixar ao RedMagic</string>
     <string name="redmagic_perf_default">Usar a predefinição (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (selecionado)</string>

@@ -5095,7 +5095,7 @@
     <string name="comp_games_none">Zatím žádná hra nemá vlastní nastavení.</string>
     <string name="comp_games_add">Přidat hru</string>
     <string name="comp_auto_other_protons">Auto má sestavení pro %1$s</string>
-    <string name="redmagic_perf_title">Režim RedMagic</string>
+    <string name="redmagic_perf_title">Režim výkonu</string>
     <string name="redmagic_perf_leave">Ponechat na RedMagic</string>
     <string name="redmagic_perf_default">Použít výchozí (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (vybráno)</string>

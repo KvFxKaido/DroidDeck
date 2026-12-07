@@ -5052,7 +5052,7 @@
     <string name="comp_games_none">Aucun jeu n\'a encore ses propres réglages.</string>
     <string name="comp_games_add">Ajouter un jeu</string>
     <string name="comp_auto_other_protons">Auto a des versions pour %1$s</string>
-    <string name="redmagic_perf_title">Mode RedMagic</string>
+    <string name="redmagic_perf_title">Mode de performance</string>
     <string name="redmagic_perf_leave">Laisser faire RedMagic</string>
     <string name="redmagic_perf_default">Utiliser la valeur par défaut (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (sélectionné)</string>

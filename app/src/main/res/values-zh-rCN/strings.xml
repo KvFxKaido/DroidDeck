@@ -4982,7 +4982,7 @@
     <string name="comp_games_none">还没有游戏有单独设置。</string>
     <string name="comp_games_add">添加游戏</string>
     <string name="comp_auto_other_protons">自动模式为 %1$s 提供版本</string>
-    <string name="redmagic_perf_title">红魔模式</string>
+    <string name="redmagic_perf_title">性能模式</string>
     <string name="redmagic_perf_leave">交给红魔</string>
     <string name="redmagic_perf_default">使用默认值（%1$s）</string>
     <string name="redmagic_perf_selected">%1$s（已选）</string>

@@ -5013,7 +5013,7 @@
     <string name="comp_games_none">Yhdelläkään pelillä ei ole vielä omia asetuksia.</string>
     <string name="comp_games_add">Lisää peli</string>
     <string name="comp_auto_other_protons">Automaattitilassa on versioita seuraaville: %1$s</string>
-    <string name="redmagic_perf_title">RedMagic-tila</string>
+    <string name="redmagic_perf_title">Suorituskykytila</string>
     <string name="redmagic_perf_leave">Jätä RedMagicille</string>
     <string name="redmagic_perf_default">Käytä oletusta (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (valittu)</string>

@@ -5054,7 +5054,7 @@
     <string name="comp_games_none">Nenhum jogo tem configurações próprias ainda.</string>
     <string name="comp_games_add">Adicionar um jogo</string>
     <string name="comp_auto_other_protons">O Auto tem builds para %1$s</string>
-    <string name="redmagic_perf_title">Modo RedMagic</string>
+    <string name="redmagic_perf_title">Modo de desempenho</string>
     <string name="redmagic_perf_leave">Deixar com o RedMagic</string>
     <string name="redmagic_perf_default">Usar o padrão (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (selecionado)</string>

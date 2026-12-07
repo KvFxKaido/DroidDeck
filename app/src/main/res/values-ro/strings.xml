@@ -5054,7 +5054,7 @@
     <string name="comp_games_none">Niciun joc nu are încă setări proprii.</string>
     <string name="comp_games_add">Adaugă un joc</string>
     <string name="comp_auto_other_protons">Auto are versiuni pentru %1$s</string>
-    <string name="redmagic_perf_title">Mod RedMagic</string>
+    <string name="redmagic_perf_title">Mod de performanță</string>
     <string name="redmagic_perf_leave">Lasă în seama RedMagic</string>
     <string name="redmagic_perf_default">Folosește valoarea implicită (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (selectat)</string>

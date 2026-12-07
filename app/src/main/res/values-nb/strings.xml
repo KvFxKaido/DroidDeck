@@ -5013,7 +5013,7 @@
     <string name="comp_games_none">Ingen spill har egne innstillinger ennå.</string>
     <string name="comp_games_add">Legg til et spill</string>
     <string name="comp_auto_other_protons">Auto har bygg for %1$s</string>
-    <string name="redmagic_perf_title">RedMagic-modus</string>
+    <string name="redmagic_perf_title">Ytelsesmodus</string>
     <string name="redmagic_perf_leave">Overlat til RedMagic</string>
     <string name="redmagic_perf_default">Bruk standarden (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (valgt)</string>

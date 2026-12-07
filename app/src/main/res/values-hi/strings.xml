@@ -5013,7 +5013,7 @@
     <string name="comp_games_none">अभी किसी गेम की अपनी सेटिंग्स नहीं हैं।</string>
     <string name="comp_games_add">गेम जोड़ें</string>
     <string name="comp_auto_other_protons">Auto के पास %1$s के लिए बिल्ड हैं</string>
-    <string name="redmagic_perf_title">RedMagic मोड</string>
+    <string name="redmagic_perf_title">परफ़ॉर्मेंस मोड</string>
     <string name="redmagic_perf_leave">RedMagic पर छोड़ें</string>
     <string name="redmagic_perf_default">डिफ़ॉल्ट का उपयोग करें (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (चुना गया)</string>

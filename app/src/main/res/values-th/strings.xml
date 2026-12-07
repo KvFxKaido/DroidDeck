@@ -4982,7 +4982,7 @@
     <string name="comp_games_none">ยังไม่มีเกมที่มีการตั้งค่าของตัวเอง</string>
     <string name="comp_games_add">เพิ่มเกม</string>
     <string name="comp_auto_other_protons">อัตโนมัติมีบิลด์สำหรับ %1$s</string>
-    <string name="redmagic_perf_title">โหมด RedMagic</string>
+    <string name="redmagic_perf_title">โหมดประสิทธิภาพ</string>
     <string name="redmagic_perf_leave">ปล่อยให้ RedMagic จัดการ</string>
     <string name="redmagic_perf_default">ใช้ค่าเริ่มต้น (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (เลือกอยู่)</string>
