@@ -5228,7 +5228,7 @@
     <string name="npu_recheck">Sprawdź NPU ponownie</string>
     <string name="redmagic_perf_title">Tryb RedMagic</string>
     <string name="redmagic_perf_title">Tryb wydajności</string>
-    <string name="redmagic_perf_leave">Pozostaw RedMagic</string>
+    <string name="redmagic_perf_leave">Pozwól RedMagic wybrać</string>
     <string name="redmagic_perf_default">Użyj domyślnego (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (wybrano)</string>
     <string name="redmagic_perf_hint">Tryb wydajności RedMagic na czas działania gry. Przywracany po zakończeniu sesji. Diablo pozostaje w nakładce RedMagic.</string>
