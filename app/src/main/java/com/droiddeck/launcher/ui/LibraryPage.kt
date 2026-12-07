@@ -147,6 +147,8 @@ internal class LibraryEntry(
     val app: HomeApp.LaunchableApp? = null, val rom: AndroidEmulators.Game? = null,
     // A game found by one of DroidDeck's own emulators (RPCS3, ARMSX2, Dolphin...), launched in a session.
     val deck: Library.Rom? = null,
+    // A game shortcut an emulator pinned to DroidDeck (Peanuts Native's "Add to home screen"), opened through LauncherApps.
+    val pin: com.droiddeck.launcher.HomePins.Pinned? = null,
 ) {
     val storeKey: String? get() = item?.key ?: game?.storeId?.let { "${game.source}:$it" }
     /** A Steam game keeps the key it has once the Steam client lists it, so favoriting it before the install carries over. */
@@ -183,6 +185,14 @@ internal fun androidEntries(apps: List<HomeApp.LaunchableApp>, added: Set<String
     apps.filter { HomeLibrary.includes(it, added, removed, emulators) }
         .map { LibraryEntry(ANDROID_ENTRY + it.key, Library.SOURCE_ANDROID, it.label, null, null, installed = true, app = it) }
 
+internal fun pinEntries(
+    pins: List<com.droiddeck.launcher.HomePins.Pinned>, apps: List<HomeApp.LaunchableApp>, emulators: Set<String>,
+): List<LibraryEntry> {
+    val games = apps.filter { it.game || it.packageName in emulators }.map { it.packageName }.toSet()
+    return pins.filter { it.info.`package` in games }
+        .map { LibraryEntry(it.key, Library.SOURCE_EMULATION, it.label, null, null, installed = true, pin = it) }
+}
+
 internal fun romEntries(games: List<AndroidEmulators.Game>): List<LibraryEntry> =
     games.map { LibraryEntry(it.key, Library.SOURCE_EMULATION, it.title, null, null, installed = true, rom = it) }
 
@@ -206,7 +216,7 @@ internal fun emulationEntries(
 }
 
 internal fun libraryArtWanted(entries: List<LibraryEntry>, romCoversSettled: Boolean): List<LibraryArt.Wanted> =
-    entries.filter { it.app != null || (romCoversSettled && it.rom != null && it.rom.art == null) || (it.deck != null && it.deck.art == null) }.map { LibraryArt.Wanted(it.key, it.title) }
+    entries.filter { it.app != null || it.pin != null || (romCoversSettled && it.rom != null && it.rom.art == null) || (it.deck != null && it.deck.art == null) }.map { LibraryArt.Wanted(it.key, it.title) }
 
 internal fun collectionEntries(all: List<LibraryEntry>, items: List<CatalogItem>, store: Store = Store.ITCH): List<LibraryEntry> {
     val keys = items.map { it.key }.toSet()
@@ -398,6 +408,7 @@ internal fun LibraryPage(
     val androidAdded = HomeLibrary.added
     val androidRemoved = HomeLibrary.removed
     val androidEmulators = HomeLibrary.emulators
+    val pins = com.droiddeck.launcher.HomePins.pinned
     val androidApps = if (s.shortcutPicker) emptyList() else s.androidApps
     LaunchedEffect(s.romsDir) { AndroidRoms.refresh(ctx, s.romsDir) }
     val roms = if (s.shortcutPicker) emptyList() else AndroidRoms.games
@@ -419,14 +430,15 @@ internal fun LibraryPage(
     remember { EntryNames.load(ctx) }
     val entryNames = EntryNames.names
     val androidReady = AndroidRoms.installed.filterValues { it.isNotEmpty() }.keys
-    val all = remember(soundMode, s.steamGames, s.soundtracks, s.soundtracksEnabled, cloudRows, owned, installedStore, savedSnapshot, favoritesLabel, preview, androidApps, androidAdded, androidRemoved, androidEmulators, roms, androidReady, s.emulators, entryNames) {
+    val all = remember(soundMode, s.steamGames, s.soundtracks, s.soundtracksEnabled, cloudRows, owned, installedStore, savedSnapshot, favoritesLabel, preview, androidApps, androidAdded, androidRemoved, androidEmulators, roms, androidReady, s.emulators, entryNames, pins) {
         if (soundMode) s.soundtracks.map { LibraryEntry("sound:${it.appId}", it.source, it.name, it, null, true) } +
             (if (s.soundtracks.isEmpty() && savedSnapshot.favorites.isEmpty() && savedSnapshot.collections.isEmpty()) emptyList() else SoundtrackCollections.games(ctx, favoritesLabel, skipEmptyFavorites = true))
                 .map { LibraryEntry("sound:${it.appId}", it.source, it.name, it, null, true) }
         else renamedEntries(
             (libraryEntries(s.steamGames + cloudRows + if (s.soundtracksEnabled) emptyList() else s.soundtracks.filter { it.library != Library.ADDED }, owned, installedStore) +
-                androidEntries(androidApps, androidAdded, androidRemoved, androidEmulators) + emulationEntries(roms, androidReady, s.emulators))
-                .let { rows -> if (preview == LibraryPreview.NOTHING_INSTALLED) rows.map { LibraryEntry(it.key, it.source, it.title, it.game, it.item, false, it.app, it.rom, it.deck) } else rows },
+                androidEntries(androidApps, androidAdded, androidRemoved, androidEmulators) + emulationEntries(roms, androidReady, s.emulators) +
+                pinEntries(pins, androidApps, androidEmulators))
+                .let { rows -> if (preview == LibraryPreview.NOTHING_INSTALLED) rows.map { LibraryEntry(it.key, it.source, it.title, it.game, it.item, false, it.app, it.rom, it.deck, it.pin) } else rows },
             entryNames,
         )
     }
@@ -640,11 +652,13 @@ internal fun LibraryPage(
                     val app = entry?.app
                     val rom = entry?.rom
                     val deck = entry?.deck
+                    val pin = entry?.pin
                     // A preview is read-only: a game's page would act on the real install behind the pretend one.
                     if (preview != LibraryPreview.OFF) android.widget.Toast.makeText(ctx, R.string.dev_preview_read_only, android.widget.Toast.LENGTH_SHORT).show()
                     else if (app != null) onAndroidApp(app)
                     else if (rom != null) openRom(rom)
                     else if (deck != null) a.onRom(deck)
+                    else if (pin != null) openPin(ctx, pin)
                     else {
                         focusManager.clearFocus(force = true)
                         onSelect(key)
@@ -656,7 +670,7 @@ internal fun LibraryPage(
                     val game = e.rom
                     // Its Favorites and Remove would change the real Library behind the pretend one.
                     if (preview != LibraryPreview.OFF) android.widget.Toast.makeText(ctx, R.string.dev_preview_read_only, android.widget.Toast.LENGTH_SHORT).show()
-                    else if (e.app != null || e.deck != null) appMenu = e
+                    else if (e.app != null || e.deck != null || e.pin != null) appMenu = e
                     else if (game != null) {
                         if (AndroidRoms.installed[game.system.id].isNullOrEmpty() && !LibraryHidden.isHidden(e)) android.widget.Toast.makeText(ctx, ctx.getString(R.string.library_rom_no_emulator, game.system.name), android.widget.Toast.LENGTH_LONG).show()
                         else romMenu = game
@@ -702,7 +716,7 @@ internal fun LibraryPage(
             hidden = LibraryHidden.isHidden(entry),
             onHide = { appMenu = null; LibraryHidden.set(ctx, entry.favoriteKey, null, !LibraryHidden.isHidden(entry)) },
         ) { appMenu = null }
-        else if (entry.deck != null) DeckRomDialog(
+        else if (entry.deck != null || entry.pin != null) DeckRomDialog(
             entry.title, favorite = entry.favoriteKey in LibraryFavorites.keys,
             onFavorite = { appMenu = null; LibraryFavorites.toggle(ctx, entry.favoriteKey) },
             onArt = { appMenu = null; artFor = LibraryArtRequest(entry.key, entry.title) },
@@ -855,7 +869,7 @@ private fun LibraryGrid(
         }
         val picker = s.shortcutPicker && e.game != null
         val choose = if (picker) ({ a.onSteamGame(e.game!!) }) else null
-        val menu: (() -> Unit)? = if (e.rom != null || e.app != null || e.deck != null) ({ onMenu(e) }) else null
+        val menu: (() -> Unit)? = if (e.rom != null || e.app != null || e.deck != null || e.pin != null) ({ onMenu(e) }) else null
         val enter = remember(source) {
             androidx.compose.animation.core.Animatable(if (Motion.scale == 0f || android.os.SystemClock.uptimeMillis() - switchedAt > 600) 1f else 0f)
         }
@@ -1222,10 +1236,17 @@ internal fun ManageStoresChip() {
     ) { Icon(Icons.Filled.Tune, label, tint = if (hot) colors.onBackground else colors.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
 }
 
+internal fun openPin(context: android.content.Context, pin: com.droiddeck.launcher.HomePins.Pinned) {
+    runCatching { HomeApp.startShortcut(context, pin.info) }.onFailure {
+        android.widget.Toast.makeText(context, context.getString(R.string.library_rom_open_failed, pin.appLabel), android.widget.Toast.LENGTH_LONG).show()
+    }
+}
+
 internal fun entryArt(context: android.content.Context, e: LibraryEntry, tall: Boolean): Any? {
     if (e.app != null) return LibraryArt.art(context, e.key, tall) ?: e.app.icon
     if (e.rom != null) return LibraryArt.art(context, e.key, tall) ?: e.rom.art
     if (e.deck != null) return LibraryArt.art(context, e.key, tall) ?: e.deck.art
+    if (e.pin != null) return LibraryArt.art(context, e.key, tall) ?: e.pin.icon
     val inst = e.storeKey?.let { k -> StoresState.installed.firstOrNull { it.key == k } }
     val wide: Any? = e.game?.hero ?: e.item?.imageUrl ?: inst?.sidecar?.hero ?: inst?.sidecar?.cover
     val portrait: Any? = e.game?.art ?: e.item?.tallImageUrl ?: inst?.sidecar?.cover
@@ -1249,7 +1270,7 @@ private fun LibraryTile(e: LibraryEntry, capsule: Boolean, first: Boolean, navig
     RequestSize(e)
     val open = {
         val art = if (capsule) tall else wide
-        if (e.app == null && e.rom == null && e.deck == null) placed[0]?.takeIf { it.isAttached }?.let {
+        if (e.app == null && e.rom == null && e.deck == null && e.pin == null) placed[0]?.takeIf { it.isAttached }?.let {
             StoresMotion.markCard(CardMark(e.key, it.boundsInRoot(), corner, (art as? java.io.File)?.path ?: art as? String, (wide as? java.io.File)?.path ?: wide as? String))
         }
         onOpen(e.key)
@@ -1403,7 +1424,7 @@ private fun LibraryRow(e: LibraryEntry, first: Boolean, navigation: Modifier, ch
     val corner = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
     val wide = entryArt(LocalContext.current, e, tall = false)
     val open = {
-        if (e.app == null && e.rom == null && e.deck == null) placed[0]?.takeIf { it.isAttached }?.let { StoresMotion.markCard(CardMark(e.key, it.boundsInRoot(), corner, (wide as? java.io.File)?.path ?: wide as? String)) }
+        if (e.app == null && e.rom == null && e.deck == null && e.pin == null) placed[0]?.takeIf { it.isAttached }?.let { StoresMotion.markCard(CardMark(e.key, it.boundsInRoot(), corner, (wide as? java.io.File)?.path ?: wide as? String)) }
         onOpen(e.key)
     }
     RequestSize(e)
