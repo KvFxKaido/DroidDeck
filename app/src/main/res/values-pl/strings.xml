@@ -5096,7 +5096,7 @@
     <string name="comp_games_add">Dodaj grę</string>
     <string name="comp_auto_other_protons">Auto ma kompilacje dla %1$s</string>
     <string name="redmagic_perf_title">Tryb wydajności</string>
-    <string name="redmagic_perf_leave">Pozostaw RedMagic</string>
+    <string name="redmagic_perf_leave">Pozwól RedMagic wybrać</string>
     <string name="redmagic_perf_default">Użyj domyślnego (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (wybrano)</string>
     <string name="redmagic_perf_hint">Tryb wydajności RedMagic na czas działania gry. Przywracany po zakończeniu sesji. Diablo pozostaje w nakładce RedMagic.</string>
