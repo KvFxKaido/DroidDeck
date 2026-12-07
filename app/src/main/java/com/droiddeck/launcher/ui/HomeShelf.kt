@@ -202,11 +202,12 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
     val hiddenKeys = LibraryHidden.keys
     val hiddenSteam = LibraryHidden.steam
     val androidReady = AndroidRoms.installed.filterValues { it.isNotEmpty() }.keys
-    val entries = remember(s.steamGames, cloudRows, owned, installedStore, s.androidApps, HomeLibrary.added, HomeLibrary.removed, HomeLibrary.emulators, AndroidRoms.games, androidReady, s.emulators, favorites, installedOnly, entryNames, hiddenKeys, hiddenSteam) {
+    val entries = remember(s.steamGames, cloudRows, owned, installedStore, s.androidApps, HomeLibrary.added, HomeLibrary.removed, HomeLibrary.emulators, AndroidRoms.games, androidReady, s.emulators, favorites, installedOnly, entryNames, hiddenKeys, hiddenSteam, com.droiddeck.launcher.HomePins.pinned) {
         shelfEntries(
             renamedEntries(
                 libraryEntries(s.steamGames + cloudRows, owned, installedStore) +
-                    androidEntries(s.androidApps, HomeLibrary.added, HomeLibrary.removed, HomeLibrary.emulators) + emulationEntries(AndroidRoms.games, androidReady, s.emulators),
+                    androidEntries(s.androidApps, HomeLibrary.added, HomeLibrary.removed, HomeLibrary.emulators) + emulationEntries(AndroidRoms.games, androidReady, s.emulators) +
+                    pinEntries(com.droiddeck.launcher.HomePins.pinned, s.androidApps, HomeLibrary.emulators),
                 entryNames,
             ),
             favorites, installedOnly, LibraryHidden::isHidden,
@@ -222,11 +223,13 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         val app = e.app
         val rom = e.rom
         val deck = e.deck
+        val pin = e.pin
         val game = e.game
         val item = e.item
         when {
             app != null -> a.onAndroidApp(app, null)
             deck != null -> a.onRom(deck)
+            pin != null -> openPin(ctx, pin)
             rom != null -> {
                 val candidates = AndroidRoms.installed[rom.system.id].orEmpty()
                 val target = AndroidEmulators.choose(candidates, AndroidRoms.gameChosen[rom.file.path], AndroidRoms.chosen[rom.system.id])
@@ -397,7 +400,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
                 ShelfMenuRow(stringResource(R.string.home_shelf_rename_item)) { itemMenu = null; renaming = e },
                 ShelfMenuRow(stringResource(if (favorite) R.string.fm_favorite_remove else R.string.fm_favorite_add)) { itemMenu = null; LibraryFavorites.toggle(ctx, e.favoriteKey) },
                 mode?.let { t -> ShelfMenuRow(stringResource(R.string.redmagic_perf_title)) { itemMenu = null; modeFor = t } },
-                ShelfMenuRow(stringResource(R.string.home_shelf_open_library)) { itemMenu = null; ShelfState.leave(if (e.app != null || e.rom != null || e.deck != null) "games" else e.key) },
+                ShelfMenuRow(stringResource(R.string.home_shelf_open_library)) { itemMenu = null; ShelfState.leave(if (e.app != null || e.rom != null || e.deck != null || e.pin != null) "games" else e.key) },
             ),
         ) { itemMenu = null }
     }
@@ -525,7 +528,7 @@ private fun ShelfTile(e: LibraryEntry, size: Dp, focus: Modifier, engine: ShelfE
     val ctx = LocalContext.current
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.08f else 1f, label = "shelfTile")
-    val cover = remember(e.key, e.app, e.rom, e.deck, e.game, e.item) { entryArt(ctx, e, tall = true) }
+    val cover = remember(e.key, e.app, e.rom, e.deck, e.pin, e.game, e.item) { entryArt(ctx, e, tall = true) }
     val art = ShelfArt.square(ctx, e.key) ?: cover
     val shape = RoundedCornerShape(size * 0.12f)
     Box(

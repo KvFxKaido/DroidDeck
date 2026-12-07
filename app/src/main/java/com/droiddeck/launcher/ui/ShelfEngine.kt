@@ -48,6 +48,7 @@ internal fun shelfEngine(
             AndroidEmulators.choose(androidEmulators[rom.system.id].orEmpty(), gameChosen[rom.file.path], systemChosen[rom.system.id])?.label ?: rom.system.name,
         )
         deck != null -> ShelfEngine(EngineKind.EMULATOR, deckNames[deck.emulatorId] ?: deck.emulatorId)
+        e.pin != null -> ShelfEngine(EngineKind.EMULATOR, e.pin.appLabel)
         game?.library == Library.XBOX_CLOUD -> ShelfEngine(EngineKind.CLOUD)
         // A Proton prefix exists once the game has run under Proton; before that, only "PC" is known for sure.
         game?.protonPrefix != null -> ShelfEngine(EngineKind.PROTON)
