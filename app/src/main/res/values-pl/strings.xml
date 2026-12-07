@@ -4329,7 +4329,7 @@
     <string name="display_upscale_order_rule_before">Przy domyślnym filtrze i domyślnym generowaniu klatek Auto skaluje przed generowaniem klatek.</string>
     <string name="display_upscale_order_note">„Przed” skaluje każdą klatkę gry raz, przed generowaniem klatek. „Po” uruchamia generowanie klatek w rozdzielczości gry i skaluje każdą klatkę wyjściową. Ignorowane, gdy aktywne są efekty ekranowe postprocessingu, obraz gry jest w HDR albo włączony jest widok VR, 3D obok siebie lub wirtualnego ekranu.</string>
     <string name="redmagic_perf_title">Tryb wydajności</string>
-    <string name="redmagic_perf_leave">Pozostaw RedMagic</string>
+    <string name="redmagic_perf_leave">Pozwól RedMagic wybrać</string>
     <string name="redmagic_perf_default">Użyj domyślnego (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (wybrano)</string>
     <string name="redmagic_perf_hint">Tryb wydajności RedMagic na czas działania gry. Przywracany po zakończeniu sesji. Diablo pozostaje w nakładce RedMagic.</string>
