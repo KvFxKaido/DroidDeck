@@ -4248,7 +4248,7 @@
     <string name="display_upscale_order_rule_after">Varsayılan filtre ve varsayılan kare oluşturma ile Otomatik seçeneği kare oluşturmadan sonra ölçekler; bir ekran efekti açıkken, oyun görüntüsü HDR iken veya bir VR, yan yana 3D ya da sanal ekran görünümü açıkken ise kare oluşturmadan önce ölçekler.</string>
     <string name="display_upscale_order_rule_before">Varsayılan filtre ve varsayılan kare oluşturma ile Otomatik seçeneği kare oluşturmadan önce ölçekler.</string>
     <string name="display_upscale_order_note">Önce: her oyun karesini kare oluşturmadan önce bir kez ölçekler. Sonra: kare oluşturmayı oyun çözünürlüğünde çalıştırır ve her çıkış karesini ölçekler. Son işlem ekran efektleri etkinken, oyun görüntüsü HDR iken veya bir VR, yan yana 3D ya da sanal ekran görünümü açıkken yok sayılır.</string>
-    <string name="redmagic_perf_title">RedMagic modu</string>
+    <string name="redmagic_perf_title">Performans modu</string>
     <string name="redmagic_perf_leave">RedMagic\'e bırak</string>
     <string name="redmagic_perf_default">Varsayılanı kullan (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (seçili)</string>

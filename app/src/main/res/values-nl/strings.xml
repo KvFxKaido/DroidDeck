@@ -4248,7 +4248,7 @@
     <string name="display_upscale_order_rule_after">Met het filter en de framegeneratie uit de standaardinstellingen wordt met Automatisch opgeschaald na framegeneratie, en ervoor als er een schermeffect aanstaat, het spelbeeld HDR is of een weergave in VR, in side-by-side 3D of op een virtueel scherm aanstaat.</string>
     <string name="display_upscale_order_rule_before">Met het filter en de framegeneratie uit de standaardinstellingen wordt met Automatisch opgeschaald vóór framegeneratie.</string>
     <string name="display_upscale_order_note">Vóór: schaalt elk gameframe één keer op, vóór framegeneratie. Na: voert framegeneratie uit op spelresolutie en schaalt elk uitvoerframe op. Wordt genegeerd als er schermeffecten voor nabewerking actief zijn, het spelbeeld HDR is of een weergave in VR, in side-by-side 3D of op een virtueel scherm aanstaat.</string>
-    <string name="redmagic_perf_title">RedMagic-modus</string>
+    <string name="redmagic_perf_title">Prestatiemodus</string>
     <string name="redmagic_perf_leave">Aan RedMagic overlaten</string>
     <string name="redmagic_perf_default">Standaard gebruiken (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (geselecteerd)</string>

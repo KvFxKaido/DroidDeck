@@ -4218,7 +4218,7 @@
     <string name="display_upscale_order_rule_after">デフォルトのフィルターとフレーム生成では、「自動」はフレーム生成の後にアップスケールします。画面エフェクトがオンのとき、ゲームの映像がHDRのとき、VR、サイドバイサイド3D、または仮想スクリーンの表示がオンのときは、フレーム生成の前にアップスケールします。</string>
     <string name="display_upscale_order_rule_before">デフォルトのフィルターとフレーム生成では、「自動」はフレーム生成の前にアップスケールします。</string>
     <string name="display_upscale_order_note">「フレーム生成の前」は、ゲームの各フレームを1回アップスケールしてからフレーム生成を行います。「フレーム生成の後」は、ゲームの解像度でフレーム生成を実行し、出力される各フレームをアップスケールします。ポストプロセスの画面エフェクトが有効なとき、ゲームの映像がHDRのとき、VR、サイドバイサイド3D、または仮想スクリーンの表示がオンのときは無視されます。</string>
-    <string name="redmagic_perf_title">RedMagic モード</string>
+    <string name="redmagic_perf_title">パフォーマンスモード</string>
     <string name="redmagic_perf_leave">RedMagic に任せる</string>
     <string name="redmagic_perf_default">既定値を使用（%1$s）</string>
     <string name="redmagic_perf_selected">%1$s（選択中）</string>

@@ -4408,7 +4408,7 @@
     <string name="display_upscale_order_rule_after">مع المرشِّح وتوليد الإطارات الافتراضيين، يُجري خيار «تلقائي» التكبير بعد توليد الإطارات، وقبله عند تفعيل أحد مؤثرات الشاشة، أو إذا كانت صورة اللعبة بتقنية HDR، أو عند تفعيل عرض VR أو 3D (جنبًا إلى جنب) أو «شاشة افتراضية».</string>
     <string name="display_upscale_order_rule_before">مع المرشِّح وتوليد الإطارات الافتراضيين، يُجري خيار «تلقائي» التكبير قبل توليد الإطارات.</string>
     <string name="display_upscale_order_note">«قبل» يكبّر كل إطار من إطارات اللعبة مرة واحدة قبل توليد الإطارات. «بعد» يشغّل توليد الإطارات بدقة اللعبة ثم يكبّر كل إطار في الإخراج. يُتجاهَل هذا الإعداد عند تفعيل مؤثرات الشاشة للمعالجة اللاحقة، أو إذا كانت صورة اللعبة بتقنية HDR، أو عند تفعيل عرض VR أو 3D (جنبًا إلى جنب) أو «شاشة افتراضية».</string>
-    <string name="redmagic_perf_title">وضع RedMagic</string>
+    <string name="redmagic_perf_title">وضع الأداء</string>
     <string name="redmagic_perf_leave">ترك الأمر لـ RedMagic</string>
     <string name="redmagic_perf_default">استخدام الافتراضي (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (محدد)</string>

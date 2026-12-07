@@ -4287,7 +4287,7 @@
     <string name="display_upscale_order_rule_after">Com o filtro e a geração de fotogramas predefinidos, no Automático a ampliação ocorre depois da geração de fotogramas, e antes dela quando há um efeito de ecrã ativo, a imagem do jogo está em HDR ou há uma vista de RV, de 3D lado a lado ou de ecrã virtual ativa.</string>
     <string name="display_upscale_order_rule_before">Com o filtro e a geração de fotogramas predefinidos, no Automático a ampliação ocorre antes da geração de fotogramas.</string>
     <string name="display_upscale_order_note">«Antes» amplia cada fotograma do jogo uma vez, antes da geração de fotogramas. «Depois» executa a geração de fotogramas à resolução do jogo e amplia cada fotograma de saída. Ignorado quando há efeitos de ecrã de pós-processamento ativos, a imagem do jogo está em HDR ou há uma vista de RV, de 3D lado a lado ou de ecrã virtual ativa.</string>
-    <string name="redmagic_perf_title">Modo RedMagic</string>
+    <string name="redmagic_perf_title">Modo de desempenho</string>
     <string name="redmagic_perf_leave">Deixar ao RedMagic</string>
     <string name="redmagic_perf_default">Usar a predefinição (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (selecionado)</string>

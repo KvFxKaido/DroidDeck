@@ -4248,7 +4248,7 @@
     <string name="display_upscale_order_rule_after">डिफ़ॉल्ट फ़िल्टर और डिफ़ॉल्ट फ़्रेम जनरेशन के साथ, ऑटो फ़्रेम जनरेशन के बाद अपस्केल करता है, और कोई स्क्रीन इफ़ेक्ट चालू होने पर, गेम की तस्वीर HDR होने पर, या VR, साइड-बाय-साइड 3D या वर्चुअल स्क्रीन का व्यू चालू होने पर उससे पहले।</string>
     <string name="display_upscale_order_rule_before">डिफ़ॉल्ट फ़िल्टर और डिफ़ॉल्ट फ़्रेम जनरेशन के साथ, ऑटो फ़्रेम जनरेशन से पहले अपस्केल करता है।</string>
     <string name="display_upscale_order_note">पहले: गेम के हर फ़्रेम को फ़्रेम जनरेशन से पहले एक बार अपस्केल करता है। बाद: फ़्रेम जनरेशन को गेम रिज़ॉल्यूशन पर चलाता है और हर आउटपुट फ़्रेम को अपस्केल करता है। पोस्ट-प्रोसेसिंग स्क्रीन इफ़ेक्ट चालू होने पर, गेम की तस्वीर HDR होने पर, या VR, साइड-बाय-साइड 3D या वर्चुअल स्क्रीन का व्यू चालू होने पर इसे अनदेखा किया जाता है।</string>
-    <string name="redmagic_perf_title">RedMagic मोड</string>
+    <string name="redmagic_perf_title">परफ़ॉर्मेंस मोड</string>
     <string name="redmagic_perf_leave">RedMagic पर छोड़ें</string>
     <string name="redmagic_perf_default">डिफ़ॉल्ट का उपयोग करें (%1$s)</string>
     <string name="redmagic_perf_selected">%1$s (चुना गया)</string>
