@@ -212,4 +212,15 @@ class AndroidEmulatorsTest {
         assertNull(AndroidEmulators.pick(listOf(a, b), "uninstalled.package"))
         assertNull(AndroidEmulators.pick(emptyList(), null))
     }
+
+    @Test fun armsx2AndItsNightlyGetTheGameAsIntentDataInMain() {
+        for (pkg in listOf("com.armsx2", "com.armsx2.nightly")) {
+            val launch = AndroidEmulators.launch(target("ps2", AndroidEmulators.recipes.first { it.packageName == pkg }.name, pkg), link, path)
+            assertEquals(pkg, launch.packageName)
+            assertEquals("com.armsx2.Main", launch.activity)
+            assertEquals(AndroidEmulators.ACTION_VIEW, launch.action)
+            assertEquals(link, launch.data)
+            assertTrue(launch.extras.isEmpty())
+        }
+    }
 }
