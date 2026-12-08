@@ -181,6 +181,9 @@ internal fun libraryEntries(
 
 internal const val ANDROID_ENTRY = "android:"
 
+/** The route of the page an emulator game, app or pinned shortcut opens on: "app:" keeps the Games rail and the page host. */
+internal const val LIB_DETAIL = "app:lib/"
+
 internal fun androidEntries(apps: List<HomeApp.LaunchableApp>, added: Set<String>, removed: Set<String>, emulators: Set<String> = emptySet()): List<LibraryEntry> =
     apps.filter { HomeLibrary.includes(it, added, removed, emulators) }
         .map { LibraryEntry(ANDROID_ENTRY + it.key, Library.SOURCE_ANDROID, it.label, null, null, installed = true, app = it) }
@@ -427,6 +430,13 @@ internal fun LibraryPage(
             else -> a.onAndroidRom(game, target)
         }
     }
+    val playEntry: (LibraryEntry) -> Unit = { e ->
+        val app = e.app; val rom = e.rom; val deck = e.deck; val pin = e.pin
+        if (app != null) onAndroidApp(app)
+        else if (rom != null) openRom(rom)
+        else if (deck != null) a.onRom(deck)
+        else if (pin != null) openPin(ctx, pin)
+    }
     remember { EntryNames.load(ctx) }
     val entryNames = EntryNames.names
     val androidReady = AndroidRoms.installed.filterValues { it.isNotEmpty() }.keys
@@ -600,7 +610,7 @@ internal fun LibraryPage(
             }
             return@LaunchedEffect
         }
-        val id = lastOpened?.let { "card:$it" }
+        val id = lastOpened?.let { "card:" + it.removePrefix(LIB_DETAIL) }
         repeat(45) {
             androidx.compose.runtime.withFrameNanos { }
             if (id != null && ff.last == id) return@LaunchedEffect
@@ -655,11 +665,10 @@ internal fun LibraryPage(
                     val pin = entry?.pin
                     // A preview is read-only: a game's page would act on the real install behind the pretend one.
                     if (preview != LibraryPreview.OFF) android.widget.Toast.makeText(ctx, R.string.dev_preview_read_only, android.widget.Toast.LENGTH_SHORT).show()
-                    else if (app != null) onAndroidApp(app)
-                    else if (rom != null) openRom(rom)
-                    else if (deck != null) a.onRom(deck)
-                    else if (pin != null) openPin(ctx, pin)
-                    else {
+                    else if (app != null || rom != null || deck != null || pin != null) {
+                        focusManager.clearFocus(force = true)
+                        onSelect(LIB_DETAIL + key)
+                    } else {
                         focusManager.clearFocus(force = true)
                         onSelect(key)
                     }
@@ -692,7 +701,26 @@ internal fun LibraryPage(
             ) }
         },
     ) { key ->
-        if (soundMode || (!s.soundtracksEnabled && s.soundtracks.any { GameRef.key(it) == key })) SoundtrackDetail(key, s, a, lead, backLabel, onBack = back)
+        if (key.startsWith(LIB_DETAIL)) {
+            val e = all.firstOrNull { it.key == key.removePrefix(LIB_DETAIL) }
+            if (e == null) LaunchedEffect(key) { back() }
+            else {
+                val deckNames = remember(s.emulators) { s.emulators.associate { it.id to it.name } }
+                val engine = shelfEngine(e, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen, deckNames)
+                val engineName = engine?.name ?: if (engine?.kind == EngineKind.ANDROID) stringResource(R.string.home_shelf_engine_android) else null
+                LibraryEntryDetail(
+                    e, engineName, lead, backLabel, LibraryHidden.isHidden(e), onBack = back,
+                    onPlay = { playEntry(e) },
+                    onEmulator = e.rom?.let { r -> { romMenu = r } },
+                    onPerformance = if (com.droiddeck.launcher.core.RedmagicPerformance.supported(ctx)) {
+                        modeTarget(e, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen)?.let { t -> { modeFor = t } }
+                    } else null,
+                    onArt = { artFor = LibraryArtRequest(e.key, e.title) },
+                    onHide = { LibraryHidden.set(ctx, e.favoriteKey, null, !LibraryHidden.isHidden(e)) },
+                    onOptions = if (e.rom == null) ({ appMenu = e }) else null,
+                )
+            }
+        } else if (soundMode || (!s.soundtracksEnabled && s.soundtracks.any { GameRef.key(it) == key })) SoundtrackDetail(key, s, a, lead, backLabel, onBack = back)
         else GameDetail(key, s, a, lead, backLabel, hopRail = "games", onBack = back)
     }
     choosingRom?.let { game ->
