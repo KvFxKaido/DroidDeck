@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_detail_emulator" translatable="false">Emulator</string>
+    <string name="lab_detail_emulator_named" translatable="false">Emulator: %1$s</string>
+    <string name="lab_detail_options" translatable="false">Options</string>
+</resources>
