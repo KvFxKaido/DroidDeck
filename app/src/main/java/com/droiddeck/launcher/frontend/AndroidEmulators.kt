@@ -51,6 +51,8 @@ object AndroidEmulators {
         Recipe("ps1", "DuckStation", DUCKSTATION, "$DUCKSTATION.EmulationActivity", ACTION_MAIN, extra = "bootPath"),
         Recipe("ps2", "AetherSX2", AETHER, "$AETHER.EmulationActivity", ACTION_MAIN, extra = "bootPath"),
         Recipe("ps2", "AetherSX2", "xyz.aethersx2.tturnip", "$AETHER.EmulationActivity", ACTION_MAIN, extra = "bootPath"),
+        Recipe("ps2", "ARMSX2", "com.armsx2", "com.armsx2.Main", ACTION_VIEW, data = true),
+        Recipe("ps2", "ARMSX2 Nightly", "com.armsx2.nightly", "com.armsx2.Main", ACTION_VIEW, data = true),
         Recipe("gc", "Dolphin", DOLPHIN, "$DOLPHIN.ui.main.MainActivity", ACTION_VIEW, extra = "AutoStartFile"),
         Recipe("wii", "Dolphin", DOLPHIN, "$DOLPHIN.ui.main.MainActivity", ACTION_VIEW, extra = "AutoStartFile"),
         Recipe("wiiu", "Cemu", "info.cemu.cemu", "info.cemu.cemu.emulation.EmulationActivity", ACTION_VIEW, data = true),
