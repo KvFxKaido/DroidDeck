@@ -32,16 +32,16 @@ internal sealed interface ModeTarget {
     data class Session(val key: String) : ModeTarget
 
     /** An Android app: REDMAGIC keeps its mode itself, so this edits that. [forRom] names the ROM it would open. */
-    data class App(val pkg: String, val label: String, val forRom: String? = null) : ModeTarget
+    data class App(val pkg: String, val label: String, val forRom: String? = null, val game: String? = null) : ModeTarget
 }
 
 internal fun modeTarget(e: LibraryEntry, installed: Map<String, List<AndroidEmulators.Installed>>, gameChosen: Map<String, String>, chosen: Map<String, String>): ModeTarget? {
     e.deck?.let { return ModeTarget.Session(e.key) }
     e.app?.let { return ModeTarget.App(it.packageName, it.label) }
-    e.pin?.let { return ModeTarget.App(it.info.`package`, it.appLabel, forRom = e.title) }
+    e.pin?.let { return ModeTarget.App(it.info.`package`, it.appLabel, forRom = e.title, game = e.key) }
     val rom = e.rom ?: return null
     val target = AndroidEmulators.choose(installed[rom.system.id].orEmpty(), gameChosen[rom.file.path], chosen[rom.system.id]) ?: return null
-    return ModeTarget.App(target.packageName, target.label, forRom = e.title)
+    return ModeTarget.App(target.packageName, target.label, forRom = e.title, game = e.key)
 }
 
 @Composable
@@ -59,7 +59,7 @@ internal fun RedmagicModeDialog(target: ModeTarget, paired: Boolean, onDismiss: 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 when (target) {
                     is ModeTarget.Session -> SessionChoices(target.key, paired, onDismiss)
-                    is ModeTarget.App -> AppChoices(target, paired)
+                    is ModeTarget.App -> if (target.game != null) GameInAppChoices(target, target.game, paired, onDismiss) else AppChoices(target, paired)
                 }
             }
         },
@@ -82,6 +82,24 @@ private fun SessionChoices(key: String, paired: Boolean, onDone: () -> Unit) {
         Text(if (own == null) stringResource(R.string.redmagic_perf_selected, label) else label)
     }
     for (mode in RedmagicPerformance.CHOICES) TextButton(onClick = { pick(mode) }, modifier = Modifier.focusGlide(CircleShape)) {
+        val label = redmagicModeLabel(mode)
+        Text(if (own == mode) stringResource(R.string.redmagic_perf_selected, label) else label)
+    }
+}
+
+/** A game an emulator app opens: its own mode, set on the emulator when it starts from DroidDeck. */
+@Composable
+private fun GameInAppChoices(target: ModeTarget.App, game: String, paired: Boolean, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val own = RedmagicPerformance.forGame(ctx, game)
+    ModeNote(stringResource(R.string.redmagic_rom_game_hint, target.label, target.forRom ?: ""))
+    if (!paired) ModeNote(stringResource(R.string.redmagic_perf_unpaired))
+    val pick: (Int?) -> Unit = { RedmagicPerformance.setForGame(ctx, game, it); onDone() }
+    TextButton(onClick = { pick(null) }, modifier = Modifier.focusGlide(CircleShape)) {
+        val label = stringResource(R.string.redmagic_rom_own_mode, target.label)
+        Text(if (own == null) stringResource(R.string.redmagic_perf_selected, label) else label)
+    }
+    for (mode in RedmagicPerformance.CHOICES - RedmagicPerformance.LEAVE) TextButton(onClick = { pick(mode) }, modifier = Modifier.focusGlide(CircleShape)) {
         val label = redmagicModeLabel(mode)
         Text(if (own == mode) stringResource(R.string.redmagic_perf_selected, label) else label)
     }

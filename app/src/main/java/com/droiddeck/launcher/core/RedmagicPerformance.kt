@@ -196,6 +196,61 @@ object RedmagicPerformance {
         }
     }
 
+    private const val APP_STATE = "redmagic-app-modes"
+
+    /**
+     * A game an Android emulator opens, with a mode of its own: the emulator's entry takes that mode when the game starts
+     * from DroidDeck, and the emulator's earlier mode is remembered until [restoreApps] puts it back.
+     */
+    fun applyAppForGame(context: Context, pkg: String, game: String) {
+        val app = context.applicationContext
+        if (!supported(app)) return
+        val mode = forGame(app, game)?.takeIf { it != LEAVE } ?: return
+        worker.execute {
+            runCatching {
+                val read = parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read")
+                val now = entry(read.list, pkg) ?: error("no entry for $pkg")
+                check(!inDiablo(read.diablo, pkg)) { "Diablo is on for $pkg" }
+                val saved = app.getSharedPreferences(APP_STATE, Context.MODE_PRIVATE)
+                if (!saved.contains(pkg)) check(saved.edit().putString(pkg, now).commit()) { "earlier mode not saved" }
+                change(read, pkg, mode.toString())?.let { WirelessAdbFix.shell(app, writeCommand(it)) }
+            }.onSuccess {
+                Log.i(TAG, "$pkg set to $mode for $game")
+            }.onFailure { Log.w(TAG, "$pkg not set for $game: ${it.message}") }
+        }
+    }
+
+    /** The emulators' earlier modes, put back once DroidDeck is in front again. One that cannot go back yet (Diablo) stays remembered. */
+    fun restoreApps(context: Context) {
+        val app = context.applicationContext
+        val saved = app.getSharedPreferences(APP_STATE, Context.MODE_PRIVATE)
+        if (saved.all.isEmpty()) return
+        worker.execute {
+            runCatching {
+                val read = parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read")
+                val earlier = saved.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
+                val (list, done) = putBackApps(read, earlier)
+                if (list != null) WirelessAdbFix.shell(app, writeCommand(list))
+                saved.edit().apply { done.forEach { remove(it) } }.commit()
+                Log.i(TAG, "earlier modes put back: $done")
+            }.onFailure { Log.w(TAG, "earlier modes not put back yet: ${it.message}") }
+        }
+    }
+
+    /** The list with each app's earlier mode back (null when nothing changes), and the apps that are done with. */
+    internal fun putBackApps(read: Read, earlier: Map<String, String>): Pair<String?, List<String>> {
+        var list = read.list
+        val done = ArrayList<String>()
+        for ((pkg, previous) in earlier) {
+            when (val plan = putBack(Read(list, read.diablo), pkg, previous)) {
+                is PutBack.Write -> { list = plan.list; done += pkg }
+                PutBack.Done -> done += pkg
+                is PutBack.Wait -> Unit
+            }
+        }
+        return (list.takeIf { it != read.list }) to done
+    }
+
     private fun readApp(app: Context, pkg: String): AppMode = runCatching {
         appMode(parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read"), pkg)
     }.getOrElse { AppMode.Failed(it.message ?: it.javaClass.simpleName) }
