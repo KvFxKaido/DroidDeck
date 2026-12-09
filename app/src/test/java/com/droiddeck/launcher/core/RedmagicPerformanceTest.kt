@@ -117,4 +117,14 @@ class RedmagicPerformanceTest {
         assertNull(RedmagicPerformance.change(read(diablo = "com.a.game"), "com.a.game", "100"))
         assertNull(RedmagicPerformance.change(read(), "com.not.listed", "100"))
     }
+
+    @Test fun anEmulatorsEarlierModeGoesBackUnlessDiabloHoldsIt() {
+        val read = RedmagicPerformance.Read("a.emu+300,b.emu+200,c.emu+100,", "c.emu")
+        val (list, done) = RedmagicPerformance.putBackApps(read, mapOf("a.emu" to "100", "b.emu" to "200", "c.emu" to "300", "gone.emu" to "100"))
+        assertEquals("a.emu+100,b.emu+200,c.emu+100,", list)
+        assertEquals(listOf("a.emu", "b.emu"), done)
+        val (same, none) = RedmagicPerformance.putBackApps(read, mapOf("b.emu" to "200"))
+        assertEquals(null, same)
+        assertEquals(listOf("b.emu"), none)
+    }
 }
