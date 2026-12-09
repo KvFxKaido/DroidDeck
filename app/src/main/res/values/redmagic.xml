@@ -10,4 +10,6 @@
     <string name="companion_perf_not_listed">not listed</string>
     <string name="companion_perf_diablo">Diablo</string>
     <string name="companion_perf_failed">unreadable</string>
+    <string name="redmagic_rom_own_mode">%1$s\'s own mode</string>
+    <string name="redmagic_rom_game_hint">%2$s gets this mode when it starts from DroidDeck: %1$s is set to it, and %1$s\'s own mode goes back when you return to DroidDeck.</string>
 </resources>
