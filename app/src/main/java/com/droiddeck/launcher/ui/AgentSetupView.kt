@@ -167,6 +167,7 @@ internal fun AgentSetupView(modifier: Modifier, firstControl: Modifier = Modifie
                 AgentDrawerLayout.set(context, it)
             }
         }
+        if (AgentHost.harness == com.droiddeck.launcher.agent.ClaudeCode && AgentSetup.ready) RemoteControlRow()
         if (AgentSetup.ready || AgentSetup.completed(context)) PrimaryButton(stringResource(R.string.agent_setup_done), main = true, onClick = onDone)
         StorageCard()
     }
@@ -318,4 +319,31 @@ private fun pair(context: android.content.Context) {
     }
     WirelessAdbPairingService.start(context)
     PairingGuideActivity.start(context, null, false)
+}
+
+/** The Lab's Remote Control switch: `claude remote-control`, kept running by [AgentRemoteControl]. */
+@Composable
+private fun RemoteControlRow() {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val pal = LocalPalette.current
+    val remote = com.droiddeck.launcher.agent.AgentRemoteControl
+    LaunchedEffect(Unit) { remote.load(context) }
+    val name = remote.name(context)
+    val status = when (remote.state) {
+        com.droiddeck.launcher.agent.AgentRemoteControl.State.CONNECTED -> stringResource(R.string.lab_remote_connected, name)
+        com.droiddeck.launcher.agent.AgentRemoteControl.State.STARTING -> stringResource(R.string.lab_remote_starting, name)
+        com.droiddeck.launcher.agent.AgentRemoteControl.State.RETRYING -> stringResource(R.string.lab_remote_retrying, name)
+        com.droiddeck.launcher.agent.AgentRemoteControl.State.FAILED -> stringResource(R.string.lab_remote_failed, remote.detail.orEmpty())
+        com.droiddeck.launcher.agent.AgentRemoteControl.State.OFF -> null
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.lab_remote_setting), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground)
+            Text(status ?: stringResource(R.string.lab_remote_setting_hint), fontSize = 12.5.sp, color = pal.onSurfaceVariant)
+        }
+        ToggleSwitch(remote.enabled, label = stringResource(R.string.lab_remote_setting), modifier = Modifier.testTag("setting-agent-remote-control")) {
+            remote.set(context, it)
+        }
+    }
 }
