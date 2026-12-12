@@ -38,6 +38,14 @@ class AgentChatActivity : ComponentActivity() {
     }
 
     companion object {
+        /** On [displayId] (the docked phone while the TV shows something else), in its own task like [open]. */
+        fun openOn(context: Context, displayId: Int) {
+            context.startActivity(
+                Intent(context, AgentChatActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle(),
+            )
+        }
+
         fun open(context: Context) {
             context.startActivity(
                 Intent(context, AgentChatActivity::class.java)
