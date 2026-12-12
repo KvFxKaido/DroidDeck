@@ -69,6 +69,23 @@ object HomeApp {
             }
         }.getOrNull() ?: true
 
+    /**
+     * Components ("package,activity") the user keeps in Game Space, or empty without Game Space. Its `isGame` column is
+     * not used: it is 0 for some real games. Reads a provider: call off the UI thread.
+     */
+    fun gameSpaceGames(context: Context): Set<String> =
+        runCatching {
+            context.contentResolver.query(GAME_SPACE_GAMES, arrayOf("component", "isAdd"), null, null, null)?.use { rows ->
+                buildSet { while (rows.moveToNext()) if (rows.getInt(1) == 1) rows.getString(0)?.let(::add) }
+            }
+        }.getOrNull().orEmpty()
+
+    /** Whether Android or Game Space counts the app as a game. */
+    @Suppress("DEPRECATION")
+    internal fun isGame(category: Int, flags: Int, component: ComponentName, gameSpace: Set<String>): Boolean =
+        category == ApplicationInfo.CATEGORY_GAME || flags and ApplicationInfo.FLAG_IS_GAME != 0 ||
+            "${component.packageName},${component.className}" in gameSpace
+
     fun gameSpaceAddIntent(): Intent = Intent(GAME_SPACE_ADD).setPackage(GAME_SPACE)
 
     fun releaseUnusedHomeEntry(context: Context) {
@@ -125,6 +142,7 @@ object HomeApp {
         val appColors = IconPack.appColors(context)
         HomeIcons.load(context)
         val overrides = HomeIcons.overrides
+        val gameSpace = gameSpaceGames(context)
         val apps = users.userProfiles.flatMap { user ->
             val serial = if (user == own) 0L else users.getSerialNumberForUser(user)
             runCatching { launcher.getActivityList(null, user) }.getOrDefault(emptyList()).mapNotNull { info ->
@@ -141,8 +159,7 @@ object HomeApp {
                 }.getOrNull() ?: runCatching { info.getBadgedIcon(0).toBitmap(iconPx, iconPx) }.getOrNull()
                 val app = info.applicationInfo
                 val updated = if (user == own) runCatching { pm.getPackageInfo(component.packageName, 0).lastUpdateTime }.getOrNull() else null
-                @Suppress("DEPRECATION")
-                val game = app.category == ApplicationInfo.CATEGORY_GAME || app.flags and ApplicationInfo.FLAG_IS_GAME != 0
+                val game = isGame(app.category, app.flags, component, gameSpace)
                 LaunchableApp(
                     label, component.packageName, component.className, icon,
                     system = app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
