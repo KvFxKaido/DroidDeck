@@ -18,6 +18,10 @@ class AgentHostService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            if (AgentHost.state != AgentHost.State.WORKING && AgentHost.lab?.running != true && AgentRemoteControl.running) {
+                AgentRemoteControl.set(this, false)
+                return START_NOT_STICKY
+            }
             if (AgentHost.lab?.running == true) AgentHost.cancelLabBuild(this)
             AgentHost.stop(this)
             return START_NOT_STICKY
@@ -51,7 +55,7 @@ class AgentHostService : Service() {
         }
 
         fun stop(context: Context) {
-            if (setupSteps > 0 || waiting) return
+            if (setupSteps > 0 || waiting || AgentRemoteControl.running) return
             started = false
             if (awaiting == 0) context.stopService(Intent(context, AgentHostService::class.java))
         }
@@ -83,6 +87,15 @@ class AgentHostService : Service() {
             if (AgentHost.state != AgentHost.State.WORKING) stop(context)
         }
 
+        /** Remote Control switched on, connected, failed or off: the service stays up while it runs. */
+        fun remoteChanged(context: Context) {
+            if (AgentRemoteControl.running) { if (started) update(context) else start(context) }
+            else if (AgentHost.state != AgentHost.State.WORKING) { update(context); stop(context) }
+        }
+
+        private fun remoteOnly() = AgentHost.state != AgentHost.State.WORKING && !waiting && setupSteps == 0 &&
+            AgentHost.lab?.running != true && AgentRemoteControl.running
+
         /** Refreshes the notification with the current step; unchanged text is not re-posted. */
         fun update(context: Context) {
             if (!started) return
@@ -98,6 +111,11 @@ class AgentHostService : Service() {
             AgentSetup.detail[AgentSetup.Step.GITHUB]?.takeIf {
                 AgentSetup.status[AgentSetup.Step.GITHUB] == AgentSetup.Status.WORKING && it.startsWith("GitHub device code:")
             }?.let { return it }
+            if (remoteOnly()) return context.getString(when (AgentRemoteControl.state) {
+                AgentRemoteControl.State.CONNECTED -> R.string.lab_remote_connected
+                AgentRemoteControl.State.RETRYING -> R.string.lab_remote_retrying
+                else -> R.string.lab_remote_starting
+            }, AgentRemoteControl.name(context))
             if (AgentHost.state != AgentHost.State.WORKING)
                 return context.getString(if (waiting && setupSteps == 0) R.string.agent_waiting_background else R.string.agent_setting_up)
             val tool = AgentHost.running()
@@ -124,11 +142,12 @@ class AgentHostService : Service() {
                 .setContentTitle(context.getString(when {
                     lab?.prepare == true -> R.string.agent_lab_preparing
                     lab != null -> R.string.agent_lab_building
+                    remoteOnly() -> R.string.lab_remote_title
                     else -> R.string.agent_working
                 }))
                 .setContentText(describe(context))
                 .setContentIntent(open)
-                .addAction(Notification.Action.Builder(null, context.getString(R.string.agent_stop), stop).build())
+                .addAction(Notification.Action.Builder(null, context.getString(if (remoteOnly()) R.string.lab_remote_turn_off else R.string.agent_stop), stop).build())
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)

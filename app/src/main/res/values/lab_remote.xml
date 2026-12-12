@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_remote_setting">Remote Control</string>
+    <string name="lab_remote_setting_hint">Keeps this handheld reachable from the Claude app or claude.ai/code, also after DroidDeck restarts. Sessions start in /.</string>
+    <string name="lab_remote_title">Remote Control on</string>
+    <string name="lab_remote_connected">Connected as %1$s</string>
+    <string name="lab_remote_starting">Starting %1$s…</string>
+    <string name="lab_remote_retrying">Reconnecting %1$s…</string>
+    <string name="lab_remote_failed">Stopped: %1$s</string>
+    <string name="lab_remote_turn_off">Turn off</string>
+</resources>
