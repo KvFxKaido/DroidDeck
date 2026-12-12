@@ -8,4 +8,5 @@
     <string name="lab_remote_retrying">Reconnecting %1$s…</string>
     <string name="lab_remote_failed">Stopped: %1$s</string>
     <string name="lab_remote_turn_off">Turn off</string>
+    <string name="lab_agent_on_phone">Talk to the agent on the phone</string>
 </resources>
