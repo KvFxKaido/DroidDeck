@@ -473,6 +473,20 @@ internal fun DualPanelContent(model: DualPanelModel) {
                     color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        if (com.droiddeck.launcher.TvOutput.docked(context)) Row(
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.signal.copy(alpha = 0.16f))
+                .clickable(role = Role.Button) {
+                    val display = if (android.os.Build.VERSION.SDK_INT >= 30) (context as? android.app.Activity)?.display?.displayId else null
+                    com.droiddeck.launcher.agent.AgentChatActivity.openOn(context, display ?: android.view.Display.DEFAULT_DISPLAY)
+                }.testTag("dual-agent-chat").padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(pal.signal))
+            Spacer(Modifier.size(12.dp))
+            Text(stringResource(R.string.lab_agent_on_phone), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
