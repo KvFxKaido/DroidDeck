@@ -297,6 +297,14 @@ private fun InputSettingsContent(onBack: () -> Unit, onChanged: () -> Unit, embe
                         }
                         ChoiceRow(host, "controller-dead-zone", stringResource(R.string.ctrl_dead_zone), null, ControllerPrefs.deadZones.map { it to stringResource(R.string.ctrl_percent, it) }, controller.deadZone) { ControllerPrefs.setDeadZone(context, it); onChanged() }
                         ToggleRow(host, "controller-joycon-vr", stringResource(R.string.ctrl_joycon_vr), stringResource(R.string.ctrl_joycon_vr_hint), controller.joyConVr) { ControllerPrefs.setJoyConVr(context, it); onChanged() }
+                        val bridge = com.droiddeck.launcher.input.ScufBridge
+                        LaunchedEffect(Unit) { bridge.load(context) }
+                        if (bridge.enabled || bridge.available(context)) ToggleRow(
+                            host, "controller-scuf-bridge", stringResource(R.string.lab_scuf_bridge),
+                            bridge.status?.takeIf { bridge.enabled }?.let { stringResource(R.string.lab_scuf_bridge_status, it) }
+                                ?: stringResource(R.string.lab_scuf_bridge_hint),
+                            bridge.enabled,
+                        ) { bridge.set(context, it) }
                     }
                     SettingsGroup(stringResource(R.string.shortcuts_title)) { PhysicalShortcutRows() }
                     SettingsGroup(stringResource(R.string.input_latency)) {

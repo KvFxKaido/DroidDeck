@@ -2805,6 +2805,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         if (!com.droiddeck.launcher.session.SessionState.running) com.droiddeck.launcher.core.RedmagicPerformance.recoverAsync(this)
         com.droiddeck.launcher.core.RedmagicPerformance.restoreApps(this)
         com.droiddeck.launcher.agent.AgentRemoteControl.ensure(this)
+        com.droiddeck.launcher.input.ScufBridge.ensure(this)
         com.droiddeck.launcher.ui.CompanionQuit.clear()
         com.droiddeck.launcher.power.PowerManager.syncGameSpaceFan(this)
         if (!homeChoiceOpen) {
