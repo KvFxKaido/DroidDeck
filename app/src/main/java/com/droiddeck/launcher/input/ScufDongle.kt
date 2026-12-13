@@ -41,6 +41,14 @@ object ScufDongle {
             event.deviceId, event.scanCode, event.flags, event.source)
     }
 
+    /**
+     * The SCUF button after [normalize]. Other pads send their guide button as Home, which Android hands to the home app
+     * (HomeActivity routes it to the Shelf or the session); this one sends a plain gamepad key, so the front end asks for
+     * Home itself.
+     */
+    @JvmStatic
+    fun isGuide(event: KeyEvent): Boolean = event.keyCode == KeyEvent.KEYCODE_BUTTON_MODE && matches(event.device)
+
     /** The dongle's trigger pull from 0 to 1 (left on RX, right on RY), or 0 for any other device. */
     @JvmStatic
     fun trigger(event: MotionEvent, left: Boolean): Float {
