@@ -2617,6 +2617,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        com.droiddeck.launcher.input.ScufDongle.normalize(event).let { if (it !== event) return dispatchKeyEvent(it) }
         com.droiddeck.launcher.input.PadBridge.noteControllerKey(event)
         if (com.droiddeck.launcher.ui.AgentPet.handleBack(this, event)) return true
         if (compatLaunch != null) {
