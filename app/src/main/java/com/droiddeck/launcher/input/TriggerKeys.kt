@@ -34,8 +34,8 @@ internal class TriggerKeys(private val dispatch: (KeyEvent) -> Unit) {
         val device = event.deviceId
         if (device in keyed) return
         val pull = pulls.getOrPut(device) { Pull() }
-        update(pull, 0, maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE)), event)
-        update(pull, 1, maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS)), event)
+        update(pull, 0, maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE), ScufDongle.trigger(event, true)), event)
+        update(pull, 1, maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS), ScufDongle.trigger(event, false)), event)
     }
 
     fun cancel() {

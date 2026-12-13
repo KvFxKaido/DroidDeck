@@ -4528,6 +4528,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         }
         val pad = com.droiddeck.launcher.input.JoyCon.normalize(event)
         if (pad !== event) return dispatchKeyEvent(pad, orderedImeKey)
+        val scuf = com.droiddeck.launcher.input.ScufDongle.normalize(event)
+        if (scuf !== event) return dispatchKeyEvent(scuf, orderedImeKey)
         val fromController = PadBridge.isControllerKeyEvent(event)
         if (fromController && (menuOwnsController || pcKeyboardOpen || achievementsOpen || inputSettingsOpen || gestureSettingsOpen || SessionState.suspended)) {
             padBridge?.setInputEnabled(false)

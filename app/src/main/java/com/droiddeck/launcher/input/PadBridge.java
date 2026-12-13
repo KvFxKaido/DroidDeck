@@ -567,6 +567,12 @@ public final class PadBridge {
             rt = axisTrigger(triggerValue(event, device, wired, rxRyStick, false), keyTriggers[slot], 1);
             pad.rightTrigger = rt;
         }
+        if (ScufDongle.matches(device)) {
+            lt = axisTrigger(ScufDongle.trigger(event, true), keyTriggers[slot], 0);
+            pad.leftTrigger = lt;
+            rt = axisTrigger(ScufDongle.trigger(event, false), keyTriggers[slot], 1);
+            pad.rightTrigger = rt;
+        }
         if (hasAxis(device, source, MotionEvent.AXIS_HAT_X)) {
             float hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X);
             pad.right = hatX > 0.5f;
@@ -675,6 +681,7 @@ public final class PadBridge {
     public static Boolean rightStickUsesRxRy(MotionEvent event, InputDevice device, Map<Integer, Boolean> layouts) {
         int source = event.getSource();
         if (wiredXboxLayout(device, source)) return true;
+        if (ScufDongle.matches(device)) return false;
         boolean hasRxRy = hasAxis(device, source, MotionEvent.AXIS_RX)
                 && hasAxis(device, source, MotionEvent.AXIS_RY);
         boolean hasZRz = hasAxis(device, source, MotionEvent.AXIS_Z)
