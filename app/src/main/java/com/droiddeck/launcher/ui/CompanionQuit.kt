@@ -20,7 +20,8 @@ import org.json.JSONObject
 
 /** Spike: what the phone companion's Quit button stops while docked to a TV. */
 internal object CompanionQuit {
-    class Target(val packageName: String, val label: String)
+    /** [game] is false for an app neither Android nor Game Space counts as a game: the phone shows the default panel for it. */
+    class Target(val packageName: String, val label: String, val game: Boolean = true)
 
     /** The Android app or emulator the front end last opened on the TV, until the front end is back in front. */
     var app by mutableStateOf<Target?>(null)
@@ -35,9 +36,9 @@ internal object CompanionQuit {
     private const val STEAM_CLIENT_APP = 769L
     private val main = Handler(Looper.getMainLooper())
 
-    fun launched(context: Context, packageName: String, label: String) {
+    fun launched(context: Context, packageName: String, label: String, game: Boolean = true) {
         if (!TvOutput.docked(context) || packageName == context.packageName || packageName in NEVER || !PACKAGE.matches(packageName)) return
-        app = Target(packageName, label)
+        app = Target(packageName, label, game)
         TvOutput.log(context, "companion: Quit offered for $packageName")
     }
 

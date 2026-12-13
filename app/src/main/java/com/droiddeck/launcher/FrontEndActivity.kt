@@ -3099,7 +3099,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         val open = {
             try {
                 HomeApp.launch(this, app, displayId)
-                if (TvOutput.panelOnPhone(this, display?.displayId ?: Display.DEFAULT_DISPLAY)) com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label)
+                if (TvOutput.panelOnPhone(this, display?.displayId ?: Display.DEFAULT_DISPLAY)) com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
             } catch (_: Exception) {
                 com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(taskId, false)
                 val label = secondScreenDisplays.firstOrNull { it.id == displayId }?.label
