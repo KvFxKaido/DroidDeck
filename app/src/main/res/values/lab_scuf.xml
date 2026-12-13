@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_scuf_bridge">SCUF controller fix in every app</string>
+    <string name="lab_scuf_bridge_hint">Presents the SCUF dongle to Android as an Xbox controller, so other apps and emulators get the right buttons and analog triggers. Uses wireless debugging.</string>
+    <string name="lab_scuf_bridge_status">Status: %1$s</string>
+</resources>
