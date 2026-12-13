@@ -268,7 +268,7 @@ private fun InputSettingsContent(onBack: () -> Unit, onChanged: () -> Unit, embe
                         LaunchedEffect(Unit) { bridge.load(context) }
                         if (bridge.enabled || bridge.available(context)) ToggleRow(
                             host, "controller-scuf-bridge", stringResource(R.string.lab_scuf_bridge),
-                            bridge.status?.takeIf { bridge.enabled }?.let { stringResource(R.string.lab_scuf_bridge_status, it) }
+                            bridge.status?.takeIf { bridge.enabled || it != "stopped" }?.let { stringResource(R.string.lab_scuf_bridge_status, it) }
                                 ?: stringResource(R.string.lab_scuf_bridge_hint),
                             bridge.enabled,
                         ) { bridge.set(context, it) }
