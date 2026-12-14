@@ -94,13 +94,17 @@ internal object ShelfState {
     var showing by mutableStateOf(false)
     var lastFocused: String? = null
     private var returnTo: String? = null
+    private var leftAt = 0L
 
     fun leave(to: String?) {
         returnTo = to
+        leftAt = System.nanoTime()
         showing = false
     }
 
-    fun takeReturn(): String? = returnTo.also { returnTo = null }
+    // Leaving the Shelf composes the front end twice in a row and throws the first away, so the target stays readable
+    // for a moment instead of going to whichever composition reads it first.
+    fun takeReturn(): String? = returnTo?.takeIf { System.nanoTime() - leftAt < RETURN_NS }
 
     // Android can end the process while a game runs; the shelf is kept in the activity's saved state
     // so coming back lands where a warm return would.
@@ -121,6 +125,7 @@ internal object ShelfState {
         else -> current
     }
 
+    private const val RETURN_NS = 1_000_000_000L
     private const val KEY_SHOWING = "home_shelf_showing"
     private const val KEY_FOCUSED = "home_shelf_focused"
 }
