@@ -56,6 +56,7 @@ object ScufBridge {
         enabled = on
         lastCheck = SystemClock.elapsedRealtime()
         apply(app)
+        com.droiddeck.launcher.TvPad.sync(app)
     }
 
     /** Starts the helper if it is switched on and not running; called when the front end comes back, at most once a minute. */
