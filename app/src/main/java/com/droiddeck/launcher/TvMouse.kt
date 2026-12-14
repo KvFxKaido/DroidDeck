@@ -73,13 +73,7 @@ object TvMouse {
                     TvOutput.log(app, "mouse: no cursor device with a port found in dumpsys input")
                     return@runCatching
                 }
-                val dex = app.resources.openRawResource(R.raw.tv_mouse_assoc).use { it.readBytes() }
-                val encoded = Base64.encodeToString(dex, Base64.NO_WRAP)
-                val out = WirelessAdbFix.shell(
-                    app,
-                    "echo '$encoded' | base64 -d > $REMOTE && CLASSPATH=$REMOTE app_process / TvMouseAssoc add $tvDisplayId " +
-                        ports.joinToString(" ") { "'$it'" },
-                )
+                val out = assoc(app, "add $tvDisplayId " + ports.joinToString(" ") { "'$it'" })
                 remember(app, saved(app) + ports)
                 TvOutput.log(app, "mouse: pinned ${ports.joinToString()} to TV $tvDisplayId (${out.trim()})")
             }.onFailure {
@@ -87,6 +81,13 @@ object TvMouse {
                 TvOutput.log(app, "mouse: could not pin to TV $tvDisplayId: ${it.message ?: it.javaClass.simpleName}")
             }
         }
+    }
+
+    /** Runs the association helper (tools/tv-mouse) with [args], sending it first so a reboot or a new build cannot leave it stale. */
+    internal fun assoc(app: Context, args: String): String {
+        val dex = app.resources.openRawResource(R.raw.tv_mouse_assoc).use { it.readBytes() }
+        val encoded = Base64.encodeToString(dex, Base64.NO_WRAP)
+        return WirelessAdbFix.shell(app, "echo '$encoded' | base64 -d > $REMOTE && CLASSPATH=$REMOTE app_process / TvMouseAssoc $args")
     }
 
     /** Removes what [sync] added, so a mouse is not left tied to a display that is gone. */

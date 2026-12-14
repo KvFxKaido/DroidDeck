@@ -2579,6 +2579,8 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         com.droiddeck.launcher.core.RedmagicPerformance.restoreApps(this)
         com.droiddeck.launcher.agent.AgentRemoteControl.ensure(this)
         com.droiddeck.launcher.input.ScufBridge.ensure(this)
+        TvPad.watch(this)
+        TvPad.sync(this)
         com.droiddeck.launcher.ui.CompanionQuit.clear()
         com.droiddeck.launcher.power.PowerManager.syncGameSpaceFan(this)
         if (!homeChoiceOpen) {
