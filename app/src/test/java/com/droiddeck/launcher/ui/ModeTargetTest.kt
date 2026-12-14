@@ -24,7 +24,7 @@ class ModeTargetTest {
         val a = installed("xyz.aethersx2.android", "AetherSX2")
         val b = installed("com.other.ps2", "Other")
         assertEquals(
-            ModeTarget.App("com.other.ps2", "Other", forRom = "GT4"),
+            ModeTarget.App("com.other.ps2", "Other", forRom = "GT4", game = game.key),
             modeTarget(e, mapOf("ps2" to listOf(a, b)), mapOf(game.file.path to "com.other.ps2"), emptyMap()),
         )
         assertNull(modeTarget(e, emptyMap(), emptyMap(), emptyMap()))
