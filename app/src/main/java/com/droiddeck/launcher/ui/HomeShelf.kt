@@ -400,7 +400,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
                 ShelfMenuRow(stringResource(R.string.home_shelf_rename_item)) { itemMenu = null; renaming = e },
                 ShelfMenuRow(stringResource(if (favorite) R.string.fm_favorite_remove else R.string.fm_favorite_add)) { itemMenu = null; LibraryFavorites.toggle(ctx, e.favoriteKey) },
                 mode?.let { t -> ShelfMenuRow(stringResource(R.string.redmagic_perf_title)) { itemMenu = null; modeFor = t } },
-                ShelfMenuRow(stringResource(R.string.home_shelf_open_library)) { itemMenu = null; ShelfState.leave(if (e.app != null || e.rom != null || e.deck != null || e.pin != null) "games" else e.key) },
+                ShelfMenuRow(stringResource(R.string.home_shelf_open_library)) { itemMenu = null; ShelfState.leave(if (e.app != null || e.rom != null || e.deck != null || e.pin != null) LIB_DETAIL + e.key else e.key) },
             ),
         ) { itemMenu = null }
     }
