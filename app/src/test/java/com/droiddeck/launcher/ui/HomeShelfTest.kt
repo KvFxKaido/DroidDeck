@@ -65,11 +65,13 @@ class HomeShelfTest {
     }
 
     @Test
-    fun returningFromTheShelfIsReadOnce() {
+    fun returningFromTheShelfSurvivesAThrownAwayComposition() {
         ShelfState.showing = true
-        ShelfState.leave("games")
+        ShelfState.leave("app:lib/androidrom:game.iso")
         assertEquals(false, ShelfState.showing)
-        assertEquals("games", ShelfState.takeReturn())
+        assertEquals("app:lib/androidrom:game.iso", ShelfState.takeReturn())
+        assertEquals("app:lib/androidrom:game.iso", ShelfState.takeReturn())
+        ShelfState.leave(null)
         assertEquals(null, ShelfState.takeReturn())
     }
 }
