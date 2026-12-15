@@ -52,7 +52,7 @@ internal fun CompanionPerfChip(model: DualPanelModel) {
     val session = app == null && model.running != null && HomeApp.isActiveSteamSession()
     if (app == null && !session) return
     val pkg = app?.packageName ?: ctx.packageName
-    val paired = remember(pkg) { WirelessAdbFix.hasSavedPairing(ctx) }
+    var paired by remember(pkg) { mutableStateOf(WirelessAdbFix.hasSavedPairing(ctx)) }
     var held by remember(pkg) { mutableStateOf<AppMode?>(null) }
     var reads by remember(pkg) { mutableIntStateOf(0) }
     var open by remember { mutableStateOf(false) }
@@ -77,10 +77,15 @@ internal fun CompanionPerfChip(model: DualPanelModel) {
     Text(
         stringResource(R.string.companion_perf, value), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant, maxLines = 1,
         modifier = Modifier.alpha(if (paired) 1f else 0.5f).clip(RoundedCornerShape(12.dp)).background(colors.surface)
-            .clickable(role = Role.Button) { if (paired) open = true else Toast.makeText(ctx, unpairedHint, Toast.LENGTH_LONG).show() }
+            .clickable(role = Role.Button) {
+                // Paired since the chip was drawn: nothing announces that.
+                if (!paired) paired = WirelessAdbFix.hasSavedPairing(ctx)
+                if (paired) open = true else Toast.makeText(ctx, unpairedHint, Toast.LENGTH_LONG).show()
+            }
             .testTag("companion-perf").padding(horizontal = 10.dp, vertical = 5.dp),
     )
     if (!open) return
+    KeepPhoneLit()
     val closed: () -> Unit = { open = false; reads += 1 }
     if (app != null) RedmagicModeDialog(ModeTarget.App(app.packageName, app.label), paired, closed)
     else CompanionLiveModeDialog(closed)
