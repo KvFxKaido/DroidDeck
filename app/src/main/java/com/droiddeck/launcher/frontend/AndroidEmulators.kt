@@ -176,4 +176,8 @@ object AndroidEmulators {
 
     fun choose(candidates: List<Installed>, forGame: String?, forSystem: String?): Installed? =
         candidates.firstOrNull { it.packageName == forGame } ?: pick(candidates, forSystem)
+
+    /** The emulator [game] opens in, from choices kept by file path and by system id; null when the owner has to pick. */
+    fun chooseFor(game: Game, installed: Map<String, List<Installed>>, gameChosen: Map<String, String>, systemChosen: Map<String, String>): Installed? =
+        choose(installed[game.system.id].orEmpty(), gameChosen[game.file.path], systemChosen[game.system.id])
 }

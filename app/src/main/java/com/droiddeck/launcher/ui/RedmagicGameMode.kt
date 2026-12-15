@@ -40,7 +40,7 @@ internal fun modeTarget(e: LibraryEntry, installed: Map<String, List<AndroidEmul
     e.app?.let { return ModeTarget.App(it.packageName, it.label) }
     e.pin?.let { return ModeTarget.App(it.info.`package`, it.appLabel, forRom = e.title, game = e.key) }
     val rom = e.rom ?: return null
-    val target = AndroidEmulators.choose(installed[rom.system.id].orEmpty(), gameChosen[rom.file.path], chosen[rom.system.id]) ?: return null
+    val target = AndroidEmulators.chooseFor(rom, installed, gameChosen, chosen) ?: return null
     return ModeTarget.App(target.packageName, target.label, forRom = e.title, game = e.key)
 }
 
