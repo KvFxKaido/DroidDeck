@@ -7897,6 +7897,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         started = true
         keptOnTv = false
         TvSession.hold(this, ::leaveTvForHome)
+        TvPad.sync(this)
         if (::hud.isInitialized) hud.setBackgrounded(false)
         refreshActivityDisplayId()
         displayManager.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
@@ -7986,7 +7987,9 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
 
     /** The front end has the TV again and wants the mouse pinned there, unless a relaunched session is about to capture it. */
     private fun giveUpTv() {
-        if (!TvSession.release(this) || closeAtOnce || !TvOutput.enabled(this)) return
+        if (!TvSession.release(this)) return
+        TvPad.sync(applicationContext)
+        if (closeAtOnce || !TvOutput.enabled(this)) return
         TvOutput.displayId(applicationContext)?.let { TvMouse.sync(applicationContext, it) }
     }
 
