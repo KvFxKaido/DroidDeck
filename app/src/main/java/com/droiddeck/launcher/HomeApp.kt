@@ -284,14 +284,17 @@ object HomeApp {
         SessionState.running && SessionState.mode == SessionService.MODE_STEAM
 
     fun showFrontEnd(context: Context, intent: Intent = Intent(context, FrontEndActivity::class.java), options: android.os.Bundle? = TvOutput.options(context)) {
-        val frontEnd = FrontEndActivity::class.java.name
         val tasks = runCatching { context.getSystemService(android.app.ActivityManager::class.java)?.appTasks }.getOrNull().orEmpty()
-        val own = tasks.firstOrNull { task ->
-            runCatching { task.taskInfo.let { it.baseIntent.component?.className == frontEnd && it.topActivity?.className == frontEnd } }
-                .getOrDefault(false)
+        val frontEndTasks = tasks.filter { task ->
+            runCatching { task.taskInfo.let { isFrontEndTask(it.baseIntent.component?.className, it.topActivity?.className) } }.getOrDefault(false)
         }
+        val own = frontEndTasks.firstOrNull()
         val launch = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (own != null && runCatching { own.startActivity(context, launch, options) }.isSuccess) return
+        if (own != null && runCatching { own.startActivity(context, launch, options) }.isSuccess) {
+            // Earlier docked moves left extra front-end tasks behind; they only pile up in Recents.
+            frontEndTasks.drop(1).forEach { runCatching { it.finishAndRemoveTask() } }
+            return
+        }
         // The session task shares the front end's affinity, so without MULTIPLE_TASK the front end lands inside the session's PiP window.
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK), options)
     }
@@ -304,4 +307,13 @@ object HomeApp {
             if (request != null) context.startActivity(request)
         }
     }
+}
+
+/**
+ * A task holding only the front end: started as FrontEndActivity or through the launcher icon's alias
+ * (`.MainActivity`), with the front end on top. A session task can share the affinity, so its top is checked too.
+ */
+internal fun isFrontEndTask(baseClass: String?, topClass: String?): Boolean {
+    val frontEnd = "com.droiddeck.launcher.FrontEndActivity"
+    return (baseClass == frontEnd || baseClass == "com.droiddeck.launcher.MainActivity") && topClass == frontEnd
 }
