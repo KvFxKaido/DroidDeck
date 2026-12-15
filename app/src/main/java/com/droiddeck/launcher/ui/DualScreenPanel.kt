@@ -285,6 +285,13 @@ object DualScreenPanel {
         runCatching { (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).moveTaskToFront(task, 0) }
     }
 
+    /** Home on the phone: an app opened over the panel would otherwise be what the closing home activity uncovers. */
+    fun toFront(context: Context) {
+        val host = activity ?: return
+        dockLog("moves its own task ${host.taskId} to the front (Home)")
+        moveTaskToFront(context, host.taskId)
+    }
+
     internal fun reclaimFocus(context: Context) {
         val task = focusTask(true) ?: return
         dockLog("moves task $task to the front (reclaimFocus)")

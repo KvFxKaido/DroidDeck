@@ -92,6 +92,13 @@ object SessionState {
     val startLock = Any()
     val launchLock = Any()
 
+    private val runningListeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    /** [listener] runs on whichever thread starts or ends the session, inside its locks: post, do not work there. */
+    fun watchRunning(listener: () -> Unit) { runningListeners += listener }
+
+    fun unwatchRunning(listener: () -> Unit) { runningListeners -= listener }
+
     private data class ThawState(
         val running: Boolean = false,
         val endListener: ((Int) -> Unit)? = null,
@@ -105,7 +112,10 @@ object SessionState {
 
     var running: Boolean
         get() = thawState.value.running
-        set(value) { thawState.update { it.copy(running = value) } }
+        set(value) {
+            val was = thawState.getAndUpdate { it.copy(running = value) }.running
+            if (was != value) runningListeners.forEach { it() }
+        }
 
     var endListener: ((Int) -> Unit)?
         get() = thawState.value.endListener

@@ -40,8 +40,12 @@ class HomeActivity : Activity() {
         }
         val frontEnd = destination.component?.className == FrontEndActivity::class.java.name
         val tv = if (frontEnd) TvOutput.options(this) else null
+        // A desktop or program session keeps its picture over the front end on the TV; Home asks for the front end itself.
+        if (tv != null && SessionState.running && !SessionState.pipActive) TvSession.homePressed()
         if (tv != null && com.droiddeck.launcher.ui.DualScreenPanel.shownOn == android.view.Display.DEFAULT_DISPLAY) {
             // The front end's panel already holds the phone's screen, so this display keeps an activity after finish().
+            // It goes first: the TV launch has to come last to have input focus.
+            com.droiddeck.launcher.ui.DualScreenPanel.toFront(this)
             runCatching { if (SessionState.pipActive) HomeApp.showFrontEnd(this, destination, tv) else startActivity(destination, tv) }
                 .onSuccess { TvOutput.log(this, "Home: front end to the TV, panel already on the phone"); finish(); return }
                 .onFailure { TvOutput.log(this, "could not start on the TV: $it") }

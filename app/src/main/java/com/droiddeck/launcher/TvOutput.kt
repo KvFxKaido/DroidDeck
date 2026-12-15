@@ -54,6 +54,7 @@ object TvOutput {
         log(app, "Docked to a TV: ${if (on) "on" else "off"}")
         if (!on) TvMouse.clear(app)
         TvPad.sync(app)
+        modeListeners.toList().forEach { it() }
         Thread({
             val failure = runCatching {
                 com.droiddeck.launcher.core.WirelessAdbFix.shell(app, if (on) "settings put global $DESKTOP_MODE 1" else "settings delete global $DESKTOP_MODE")
@@ -96,7 +97,7 @@ object TvOutput {
         return select(manager.displays.map { Candidate(it.displayId, it.name.orEmpty(), it.flags) }) == ownDisplayId
     }
 
-    /** Bumped when the TV mode choice changes, so composables reading it redraw and windows on the TV re-pick their mode. */
+    /** Bumped when the TV mode choice changes, so composables reading it redraw. [watchMode] also hears "Docked to a TV" change. */
     var modeVersion by androidx.compose.runtime.mutableIntStateOf(0)
         private set
     private val modeListeners = mutableSetOf<() -> Unit>()
@@ -167,15 +168,16 @@ object TvOutput {
         if (watching) return
         watching = true
         val app = activity.applicationContext
+        val settled = SettledDisplay(main, SETTLE_MS) { displayId ->
+            val target = frontEnd.get()
+            if (target == null || target.isDestroyed) log(app, "display $displayId added, but no front end is alive to move; Home will put it on the TV")
+            else target.followTv(displayId)
+        }
         app.getSystemService(DisplayManager::class.java)?.registerDisplayListener(object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) {
                 if (!enabled(app)) return
                 log(app, "display $displayId added")
-                main.postDelayed({
-                    val target = frontEnd.get()
-                    if (target == null || target.isDestroyed) log(app, "display $displayId added, but no front end is alive to move; Home will put it on the TV")
-                    else target.followTv(displayId)
-                }, SETTLE_MS)
+                settled.added(displayId)
             }
             override fun onDisplayRemoved(displayId: Int) {
                 if (!enabled(app)) return
@@ -192,6 +194,21 @@ object TvOutput {
     }
 
     private const val SETTLE_MS = 800L
+
+    /**
+     * Acts once for a run of added displays, [delayMs] after the last. A removal does not cancel it: the old id can go
+     * after the new one came, and [act] looks for the TV again anyway.
+     */
+    internal class SettledDisplay(private val handler: android.os.Handler, private val delayMs: Long, act: (Int) -> Unit) {
+        private var last = -1
+        private val run = Runnable { act(last) }
+
+        fun added(displayId: Int) {
+            last = displayId
+            handler.removeCallbacks(run)
+            handler.postDelayed(run, delayMs)
+        }
+    }
 
     internal data class Candidate(val id: Int, val name: String, val flags: Int)
 
