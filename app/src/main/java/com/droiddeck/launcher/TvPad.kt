@@ -40,7 +40,8 @@ object TvPad {
     fun sync(context: Context) {
         val app = context.applicationContext
         ScufBridge.load(app)
-        val tv = if (ScufBridge.enabled) TvOutput.displayId(app) else null
+        // A session reads the pad through its window on the phone; a pad pinned to the TV would bypass it.
+        val tv = if (ScufBridge.enabled && !TvSession.holds) TvOutput.displayId(app) else null
         if (appliedKnown && tv == applied) return
         val pinned = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
         if (tv == null && !pinned) { applied = null; appliedKnown = true; return }
