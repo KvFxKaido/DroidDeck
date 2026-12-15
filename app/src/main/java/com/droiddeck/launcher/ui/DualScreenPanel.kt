@@ -6,6 +6,7 @@ import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.Display
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -241,6 +242,10 @@ object DualScreenPanel {
         activity = null
     }
 
+    internal fun hidePhonePanel() {
+        if (shownOn == Display.DEFAULT_DISPLAY) hide()
+    }
+
     fun hide(task: Int) {
         if (ownerTask == task || ownerTask < 0) hide()
     }
@@ -288,6 +293,13 @@ object DualScreenPanel {
         val host = activity ?: return
         dockLog("moves its own task ${host.taskId} to the front (Home)")
         moveTaskToFront(context, host.taskId)
+    }
+
+    internal fun bringOwnerToFront(context: Context) {
+        val task = ownerTask
+        if (!ownerYielded || task < 0 || !com.droiddeck.launcher.TvOutput.docked(context)) return
+        dockLog("moves task $task to the front (bringOwnerToFront)")
+        moveTaskToFront(context, task)
     }
 
     internal fun reclaimFocus(context: Context) {
@@ -341,7 +353,7 @@ class DualScreenActivity : ComponentActivity() {
                     if (request != null && typingOn) TypingPanel(request) { if (DualScreenPanel.typing === request) DualScreenPanel.finishTyping() }
                     // An app that is not a game (YouTube, a browser) on the TV gets the default panel, not the game companion.
                     else if (model != null && ShelfCompanion.shown && CompanionQuit.app?.game != false) ShelfCompanionPanel(model, ShelfCompanion.focused, dim.takeIf { dimming })
-                    else if (model != null) DualPanelContent(model)
+                    else if (model != null) DualPanelContent(model, dim.takeIf { dimming })
                     PhoneDimCover(dim)
                 }
             }
@@ -438,7 +450,8 @@ class DualScreenActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun DualPanelContent(model: DualPanelModel) {
+internal fun DualPanelContent(model: DualPanelModel, dim: PhoneDim? = null) {
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pal = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -448,6 +461,12 @@ internal fun DualPanelContent(model: DualPanelModel) {
             val (label, _) = railLabelIcon(model.title)
             Text(stringResource(label), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground,
                 modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (dim != null) {
+                CompanionQuitChip(model)
+                Spacer(Modifier.size(10.dp))
+                CompanionDimChip(dim)
+                Spacer(Modifier.size(10.dp))
+            }
             PanelClock()
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -459,7 +478,10 @@ internal fun DualPanelContent(model: DualPanelModel) {
                 for (row in model.keys.chunked(columns)) {
                     Row(Modifier.fillMaxWidth().height(tileHeight), horizontalArrangement = Arrangement.spacedBy(gap)) {
                         for (key in row) PanelTile(key, key == model.selected, key in model.badges,
-                            if (key == "stores") model.storeDownloads else if (key == NavTabs.MORE) model.moreDownloads else 0, Modifier.weight(1f)) { model.onSelect(key) }
+                            if (key == "stores") model.storeDownloads else if (key == NavTabs.MORE) model.moreDownloads else 0, Modifier.weight(1f)) {
+                            model.onSelect(key)
+                            DualScreenPanel.bringOwnerToFront(context)
+                        }
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
@@ -477,7 +499,6 @@ internal fun DualPanelContent(model: DualPanelModel) {
                     color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        val context = androidx.compose.ui.platform.LocalContext.current
         if (com.droiddeck.launcher.TvOutput.docked(context)) Row(
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.signal.copy(alpha = 0.16f))
                 .clickable(role = Role.Button) {

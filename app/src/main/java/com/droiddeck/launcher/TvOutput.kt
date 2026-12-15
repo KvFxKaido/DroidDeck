@@ -9,6 +9,8 @@ import android.view.Display
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.droiddeck.launcher.glasses.Glasses
+import com.droiddeck.launcher.ui.CompanionQuit
+import com.droiddeck.launcher.ui.DualScreenPanel
 
 /**
  * "Docked to a TV" (Settings › Launcher): with a TV connected the front end goes to it, the phone becomes its second
@@ -183,7 +185,11 @@ object TvOutput {
                 if (!enabled(app)) return
                 log(app, "display $displayId removed")
                 // The front end's own listener stops while an app covers it; Android disables a mouse pinned to a gone display.
-                if (!docked(app)) TvMouse.clear(app)
+                if (!docked(app)) {
+                    TvMouse.clear(app)
+                    CompanionQuit.clear()
+                    DualScreenPanel.hidePhonePanel()
+                }
             }
             override fun onDisplayChanged(displayId: Int) = Unit
         }, main)
