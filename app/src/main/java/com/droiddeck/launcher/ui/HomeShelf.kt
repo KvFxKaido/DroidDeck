@@ -102,6 +102,13 @@ internal object ShelfState {
         showing = false
     }
 
+    /** Components is a page of its own, not a section the front end can select. */
+    fun openTab(key: String, openComponents: () -> Unit) {
+        if (key != "components") return leave(key)
+        leave(null)
+        openComponents()
+    }
+
     // Leaving the Shelf composes the front end twice in a row and throws the first away, so the target stays readable
     // for a moment instead of going to whichever composition reads it first.
     fun takeReturn(): String? = returnTo?.takeIf { System.nanoTime() - leftAt < RETURN_NS }
@@ -285,7 +292,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         val keys = navigationKeys(s)
         val model = DualPanelModel(
             keys, "", keys.filter { railBadge(s, it) }.toSet(), s.storeDownloadsActive, s.running, s.theme, s.appScale,
-            { key -> ShelfState.leave(key) }, a.onResume, AppUiPrefs.HOME_PAGE_SHELF, railCount(s, NavTabs.MORE),
+            { key -> ShelfState.openTab(key) { a.onComponents(true) } }, a.onResume, AppUiPrefs.HOME_PAGE_SHELF, railCount(s, NavTabs.MORE),
         )
         androidx.compose.runtime.SideEffect { DualScreenPanel.model = model }
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DualScreenPanel.model = null } }
