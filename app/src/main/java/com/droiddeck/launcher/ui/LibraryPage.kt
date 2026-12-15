@@ -756,19 +756,7 @@ internal fun LibraryPage(
     }
     artFor?.let { request -> LibraryArtChooser(request, s.storesView) { artFor = null } }
     appMenu?.takeIf { preview == LibraryPreview.OFF }?.let { entry ->
-        val app = entry.app
-        if (app != null) AndroidEntryDialog(
-            app, favorite = entry.favoriteKey in LibraryFavorites.keys,
-            onFavorite = { appMenu = null; LibraryFavorites.toggle(ctx, entry.favoriteKey) },
-            onRemove = { appMenu = null; HomeLibrary.set(ctx, app, false) },
-            onArt = { appMenu = null; artFor = LibraryArtRequest(entry.key, entry.title) },
-            onPerformance = if (com.droiddeck.launcher.core.RedmagicPerformance.supported(ctx)) {
-                modeTarget(entry, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen)?.let { t -> { appMenu = null; modeFor = t } }
-            } else null,
-            hidden = LibraryHidden.isHidden(entry),
-            onHide = { appMenu = null; LibraryHidden.set(ctx, entry.favoriteKey, null, !LibraryHidden.isHidden(entry)) },
-        ) { appMenu = null }
-        else if (entry.deck != null || entry.pin != null) DeckRomDialog(
+        LibraryEntryDialog(
             entry.title, favorite = entry.favoriteKey in LibraryFavorites.keys,
             onFavorite = { appMenu = null; LibraryFavorites.toggle(ctx, entry.favoriteKey) },
             onArt = { appMenu = null; artFor = LibraryArtRequest(entry.key, entry.title) },
@@ -777,6 +765,7 @@ internal fun LibraryPage(
             } else null,
             hidden = LibraryHidden.isHidden(entry),
             onHide = { appMenu = null; LibraryHidden.set(ctx, entry.favoriteKey, null, !LibraryHidden.isHidden(entry)) },
+            onRemove = entry.app?.let { app -> { appMenu = null; HomeLibrary.set(ctx, app, false) } },
         ) { appMenu = null }
     }
     romMenu?.takeIf { preview == LibraryPreview.OFF }?.let { game ->
