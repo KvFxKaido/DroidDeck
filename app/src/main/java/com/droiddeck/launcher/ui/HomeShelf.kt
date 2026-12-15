@@ -288,15 +288,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         ShelfCompanion.shown = true
         onDispose { ShelfCompanion.shown = false; ShelfCompanion.focused = null }
     }
-    if (s.dualScreen) {
-        val keys = navigationKeys(s)
-        val model = DualPanelModel(
-            keys, "", keys.filter { railBadge(s, it) }.toSet(), s.storeDownloadsActive, s.running, s.theme, s.appScale,
-            { key -> ShelfState.openTab(key) { a.onComponents(true) } }, a.onResume, AppUiPrefs.HOME_PAGE_SHELF, railCount(s, NavTabs.MORE),
-        )
-        androidx.compose.runtime.SideEffect { DualScreenPanel.model = model }
-        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DualScreenPanel.model = null } }
-    }
+    if (s.dualScreen) DualPanelPublisher(s, "", AppUiPrefs.HOME_PAGE_SHELF, { key -> ShelfState.openTab(key) { a.onComponents(true) } }, a)
     LaunchedEffect(entries.isEmpty()) {
         if (entries.isNotEmpty()) grid.scrollToItem(start)
         repeat(30) {
