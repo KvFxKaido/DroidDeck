@@ -16,7 +16,7 @@ import com.droiddeck.launcher.agent.AgentHost
 internal object LabAgentReach {
     /** DeeDee is floating on the phone and showing. */
     val petOnPhone: Boolean
-        get() = AgentPet.enabled && AgentPet.floating && AgentHost.installed && AgentPet.agentOnScreen == 0
+        get() = AgentPet.floating && AgentHost.installed && AgentPet.agentOnScreen == 0
 
     val petNeedsPermission: Boolean get() = AgentPet.enabled && !AgentPet.allowed
 
