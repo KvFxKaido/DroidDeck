@@ -286,14 +286,20 @@ object HomeApp {
         SessionState.running && SessionState.mode == SessionService.MODE_STEAM
 
     /** The front end's own task, never the caller's: a floating session can sit in a task the front end started. */
-    internal fun frontEndTask(context: Context, onTop: Boolean): android.app.ActivityManager.AppTask? {
+    internal fun frontEndTask(context: Context, onTop: Boolean): android.app.ActivityManager.AppTask? =
+        frontEndTasks(context, onTop).firstOrNull()
+
+    private fun frontEndTasks(context: Context, onTop: Boolean): List<android.app.ActivityManager.AppTask> {
         val frontEnd = FrontEndActivity::class.java.name
         val callerTask = (context as? android.app.Activity)?.taskId
         val tasks = runCatching { context.getSystemService(android.app.ActivityManager::class.java)?.appTasks }.getOrNull().orEmpty()
-        return tasks.firstOrNull { task ->
+        return tasks.filter { task ->
             runCatching {
-                val base = task.taskInfo.baseIntent.component
-                idOf(task) != callerTask && base != null && (!onTop || task.taskInfo.topActivity?.className == frontEnd) &&
+                val info = task.taskInfo
+                val base = info.baseIntent.component
+                if (idOf(task) == callerTask || base == null) return@runCatching false
+                if (isFrontEndTask(base.className, info.topActivity?.className)) return@runCatching true
+                (!onTop || info.topActivity?.className == frontEnd) &&
                     // The launcher icon starts the front end by its alias, and the task keeps that name.
                     context.packageManager.getActivityInfo(base, PackageManager.MATCH_DISABLED_COMPONENTS)
                         .run { targetActivity ?: name } == frontEnd
@@ -302,9 +308,14 @@ object HomeApp {
     }
 
     fun showFrontEnd(context: Context, intent: Intent = Intent(context, FrontEndActivity::class.java), options: android.os.Bundle? = TvOutput.options(context)) {
-        val own = frontEndTask(context, onTop = true)
+        val frontEndTasks = frontEndTasks(context, onTop = true)
+        val own = frontEndTasks.firstOrNull()
         val launch = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (own != null && runCatching { own.startActivity(context, launch, options) }.isSuccess) return
+        if (own != null && runCatching { own.startActivity(context, launch, options) }.isSuccess) {
+            // Earlier docked moves left extra front-end tasks behind; they only pile up in Recents.
+            frontEndTasks.drop(1).forEach { runCatching { it.finishAndRemoveTask() } }
+            return
+        }
         // The session task shares the front end's affinity, so without MULTIPLE_TASK the front end lands inside the session's PiP window.
         context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK), options)
     }
@@ -317,4 +328,13 @@ object HomeApp {
             if (request != null) context.startActivity(request)
         }
     }
+}
+
+/**
+ * A task holding only the front end: started as FrontEndActivity or through the launcher icon's alias
+ * (`.MainActivity`), with the front end on top. A session task can share the affinity, so its top is checked too.
+ */
+internal fun isFrontEndTask(baseClass: String?, topClass: String?): Boolean {
+    val frontEnd = "com.droiddeck.launcher.FrontEndActivity"
+    return (baseClass == frontEnd || baseClass == "com.droiddeck.launcher.MainActivity") && topClass == frontEnd
 }
