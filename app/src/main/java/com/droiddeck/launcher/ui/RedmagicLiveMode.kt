@@ -43,7 +43,7 @@ internal fun RedmagicLiveGroup(host: MenuHost, chipModifier: Modifier, onPick: (
         else -> when (val h = held) {
             null -> stringResource(R.string.redmagic_app_reading)
             is AppMode.Held -> if (h.diablo) stringResource(R.string.redmagic_live_diablo)
-                else stringResource(R.string.redmagic_app_held, liveHeldLabel(h.value))
+                else stringResource(R.string.redmagic_app_held, redmagicHeldLabel(h.value))
             AppMode.NotListed -> stringResource(R.string.redmagic_live_not_listed)
             is AppMode.Failed -> stringResource(R.string.redmagic_app_failed, h.why)
         }
@@ -63,12 +63,6 @@ internal fun RedmagicLiveGroup(host: MenuHost, chipModifier: Modifier, onPick: (
             reads++
         }
     }
-}
-
-@Composable
-private fun liveHeldLabel(value: String): String = when (value.toIntOrNull()) {
-    RedmagicPerformance.ECO, RedmagicPerformance.BALANCE, RedmagicPerformance.RISE -> redmagicModeLabel(value.toInt())
-    else -> stringResource(R.string.redmagic_app_other, value)
 }
 
 private val liveMainThread = android.os.Handler(android.os.Looper.getMainLooper())
