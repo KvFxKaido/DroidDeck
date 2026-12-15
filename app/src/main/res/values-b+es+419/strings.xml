@@ -5185,7 +5185,6 @@
     <string name="npu_reset_title">¿Restablecer el escalado de %1$s?</string>
     <string name="npu_reset_body">Se desactivará el escalado de este juego.</string>
     <string name="npu_recheck">Volver a revisar la NPU</string>
-    <string name="redmagic_perf_title">Modo RedMagic</string>
     <string name="redmagic_perf_title">Modo de rendimiento</string>
     <string name="redmagic_perf_leave">Dejarlo a RedMagic</string>
     <string name="redmagic_perf_default">Usar el predeterminado (%1$s)</string>

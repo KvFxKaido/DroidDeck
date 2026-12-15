@@ -5113,7 +5113,6 @@
     <string name="npu_reset_title">重置 %1$s 的放大引擎？</string>
     <string name="npu_reset_body">此游戏的放大引擎将被关闭。</string>
     <string name="npu_recheck">重新检查 NPU</string>
-    <string name="redmagic_perf_title">红魔模式</string>
     <string name="redmagic_perf_title">性能模式</string>
     <string name="redmagic_perf_leave">交给红魔</string>
     <string name="redmagic_perf_default">使用默认值（%1$s）</string>

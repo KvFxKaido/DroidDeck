@@ -5226,7 +5226,6 @@
     <string name="npu_reset_title">Скинути масштабування %1$s?</string>
     <string name="npu_reset_body">Масштабування для цієї гри буде вимкнено.</string>
     <string name="npu_recheck">Перевірити NPU ще раз</string>
-    <string name="redmagic_perf_title">Режим RedMagic</string>
     <string name="redmagic_perf_title">Режим продуктивності</string>
     <string name="redmagic_perf_leave">Залишити на розсуд RedMagic</string>
     <string name="redmagic_perf_default">Використовувати типовий (%1$s)</string>

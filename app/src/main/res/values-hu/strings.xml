@@ -5144,7 +5144,6 @@
     <string name="npu_reset_title">Visszaállítja a %1$s felskálázóját?</string>
     <string name="npu_reset_body">A játék felskálázója ki lesz kapcsolva.</string>
     <string name="npu_recheck">NPU újraellenőrzése</string>
-    <string name="redmagic_perf_title">RedMagic mód</string>
     <string name="redmagic_perf_title">Teljesítménymód</string>
     <string name="redmagic_perf_leave">A RedMagicre bízva</string>
     <string name="redmagic_perf_default">Alapértelmezett használata (%1$s)</string>

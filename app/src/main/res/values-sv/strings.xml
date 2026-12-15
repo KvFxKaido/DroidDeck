@@ -5144,7 +5144,6 @@
     <string name="npu_reset_title">Återställ %1$s:s uppskalning?</string>
     <string name="npu_reset_body">Uppskalningen för det här spelet stängs av.</string>
     <string name="npu_recheck">Kontrollera NPU igen</string>
-    <string name="redmagic_perf_title">RedMagic-läge</string>
     <string name="redmagic_perf_title">Prestandaläge</string>
     <string name="redmagic_perf_leave">Överlåt till RedMagic</string>
     <string name="redmagic_perf_default">Använd standard (%1$s)</string>

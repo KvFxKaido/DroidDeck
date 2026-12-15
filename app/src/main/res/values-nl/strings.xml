@@ -5144,7 +5144,6 @@
     <string name="npu_reset_title">Opschaler van %1$s resetten?</string>
     <string name="npu_reset_body">De opschaler voor deze game wordt uitgeschakeld.</string>
     <string name="npu_recheck">NPU opnieuw controleren</string>
-    <string name="redmagic_perf_title">RedMagic-modus</string>
     <string name="redmagic_perf_title">Prestatiemodus</string>
     <string name="redmagic_perf_leave">Aan RedMagic overlaten</string>
     <string name="redmagic_perf_default">Standaard gebruiken (%1$s)</string>
