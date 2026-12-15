@@ -279,7 +279,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         ShelfCompanion.focused = companion?.let { e ->
             val now = { entriesNow.firstOrNull { it.key == e.key } }
             CompanionTile(
-                e.key, e.title, companionEngine, companionArt ?: entryArt(ctx, e, tall = true), e.game?.lastPlayed,
+                e.title, companionEngine, companionArt ?: entryArt(ctx, e, tall = true), e.game?.lastPlayed,
                 { now()?.let { openNow(it) } }, { now()?.let { itemMenu = it } },
             )
         }

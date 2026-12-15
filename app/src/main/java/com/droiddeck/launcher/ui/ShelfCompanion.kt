@@ -56,7 +56,6 @@ import com.droiddeck.launcher.R
 
 /** The Shelf tile in focus on the top screen, as the phone-side companion shows it. */
 internal class CompanionTile(
-    val key: String,
     val title: String,
     val engine: ShelfEngine?,
     val art: Any?,
