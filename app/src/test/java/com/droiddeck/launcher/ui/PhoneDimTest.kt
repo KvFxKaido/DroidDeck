@@ -21,10 +21,7 @@ class PhoneDimTest {
     private val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     private val dim = PhoneDim(activity)
 
-    @After fun clear() {
-        dim.stop()
-        PhoneDim.keptLit = 0
-    }
+    @After fun clear() = dim.stop()
 
     private fun pass(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
     private fun key(action: Int, code: Int = KeyEvent.KEYCODE_DPAD_DOWN) = dim.onMenuKey(KeyEvent(action, code))
@@ -70,12 +67,32 @@ class PhoneDimTest {
 
     @Test fun anOpenDialogKeepsTheScreenLitUntilItCloses() {
         dim.start()
-        PhoneDim.keptLit++
+        PhoneDim.keepLit()
         pass(95)
         assertFalse(dim.dimmed)
-        PhoneDim.keptLit--
+        PhoneDim.letDim()
+        pass(29)
+        assertFalse(dim.dimmed)
+        pass(1)
+        assertTrue(dim.dimmed)
+    }
+
+    @Test fun aWindowThatOpensOverADarkScreenLightsIt() {
+        dim.start()
         pass(30)
         assertTrue(dim.dimmed)
+        PhoneDim.keepLit()
+        assertFalse(dim.dimmed)
+        PhoneDim.letDim()
+    }
+
+    @Test fun aStoppedScreenIsNotStartedByAWindowOpeningOrClosing() {
+        dim.start()
+        dim.stop()
+        PhoneDim.keepLit()
+        PhoneDim.letDim()
+        pass(200)
+        assertFalse(dim.dimmed)
     }
 
     @Test fun aScreenThatIsNotDimmingIgnoresMenuKeys() {
