@@ -777,6 +777,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     private var bottomGame: com.droiddeck.launcher.ui.BottomGameScreen? = null
     private var bottomOutputActive by mutableStateOf(false)
     private var keptOnTv = false
+    private var keptPictureShown = false
+    private var tvLeftForHome = false
     private val topDesktopKeys = mutableSetOf<Pair<Int, Int>>()
     private var bottomRecoveries = 0
     private var gameOnBottom by mutableStateOf(SessionState.gameOnBottom)
@@ -884,6 +886,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             notifyActivityDisplayStateChanged(displayId)
             refreshSecondScreenDisplays()
             updateBottomGame()
+            reportKeptPicture()
             updatePointerCapture()
         }
         override fun onDisplayRemoved(displayId: Int) {
@@ -892,6 +895,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             }
             updateBottomGame()
             refreshSecondScreenDisplays()
+            reportKeptPicture()
             updatePointerCapture()
         }
         override fun onDisplayChanged(displayId: Int) {
@@ -1043,16 +1047,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             SessionState.fpsLimit = SessionPrefs.savedFpsLimit(this, fpsLimitKey())
         }
         fpsLimit = SessionState.fpsLimit
-        com.droiddeck.launcher.power.PowerManager.setTargetListener { fps ->
-            runOnUiThread {
-                val value = if (fps > 0) fps else SessionPrefs.savedFpsLimit(this, fpsLimitKey())
-                if (SessionState.fpsLimit != value) {
-                    SessionState.fpsLimit = value
-                    fpsLimit = value
-                    applyOutputPacing()
-                }
-            }
-        }
+        com.droiddeck.launcher.power.PowerManager.setTargetListener(fpsTargetListener)
         cornerTap = SessionPrefs.drawerCornerTap(this)
         applyOutputPacing()
         if (!SessionState.running) {
@@ -1127,7 +1122,10 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             bridge.setExcluded(vr::owns)
             joyConVr = vr
         }
-        SteamControllerBle.listener = { uiHandler.post { updatePadMotion(); refreshControls() } }
+        SteamControllerBle.listener = steamControllerListener
+        // Android can bring the app back here without the front end, and a pad left pinned to a TV that is gone is disabled.
+        TvPad.watch(this)
+        TvPad.sync(this)
         steamController = SteamControllerBle(this, inputRouter).also { it.start() }
         padMotion = com.droiddeck.launcher.input.PadMotion(this) {
             @Suppress("DEPRECATION")
@@ -1415,6 +1413,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                 if (memoryHud.text.isNotEmpty()) HudText(memoryHud.text, hudColor, hudOpacity)
                 if (bottomOutputActive && !loading.visible) SwappedTopPanel()
                 androidx.compose.runtime.LaunchedEffect(bottomOutputActive) { refreshPhoneDim() }
+                androidx.compose.runtime.LaunchedEffect(drawerOpen) { if (drawerOpen) phoneDim.wake() }
                 com.droiddeck.launcher.ui.PhoneDimCover(phoneDim)
                 val phonePanel = glassesOutputActive && !loading.visible && !drawerOpen && !pcKeyboardOpen
                 if (phonePanel) GlassesPhonePanel(glasses, steamVrStatus == SteamVr.Status.RUNNING, headTracking)
@@ -4101,6 +4100,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             SessionService.MODE_DESKTOP -> getString(R.string.session_ended_desktop)
             else -> getString(R.string.session_ended_named, "Steam")
         }
+        giveUpTv()
         repairOffered = hint?.repair == true
         loading.showEnded(
             hint?.text ?: stopped,
@@ -4324,6 +4324,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                 return super.dispatchKeyEvent(event)
             }
         }
+        if (menuOwnsController && phoneDim.onMenuKey(event)) return true
         if (penStream.holdsKey(event) || (penSettings.mode != SessionPrefs.PEN_TOUCH && PenStream.isPenKey(event))) return penStream.onKey(event)
         if (airTriggerInput?.onKey(event) { physicalInputAccepted() && !pipUi && !appTextFocus } == true) return true
         if (appTextFocus) return super.dispatchKeyEvent(event)
@@ -4510,6 +4511,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             if (event.actionMasked == MotionEvent.ACTION_MOVE &&
                 event.isFromSource(InputDevice.SOURCE_JOYSTICK)
             ) {
+                if (steersDrawer(event) && phoneDim.wake()) return true
                 dispatchDrawerDirection(event)
             }
             return true
@@ -4590,6 +4592,11 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         }
         return super.dispatchTouchEvent(event)
     }
+
+    private fun steersDrawer(event: MotionEvent): Boolean = maxOf(
+        abs(event.getAxisValue(MotionEvent.AXIS_HAT_X)), abs(event.getAxisValue(MotionEvent.AXIS_HAT_Y)),
+        maxOf(abs(centeredStickAxis(event, MotionEvent.AXIS_X)), abs(centeredStickAxis(event, MotionEvent.AXIS_Y))),
+    ) >= DRAWER_HAT_THRESHOLD
 
     private fun dispatchDrawerDirection(event: MotionEvent) {
         val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
@@ -6588,6 +6595,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         if (!com.droiddeck.launcher.input.PointerCapture.accepts(event)) return false
         notePress(event)
         val pad = com.droiddeck.launcher.input.PointerCapture.isTouchpad(event)
+        if (!pad) noteMouseUsed(event.device)
         when (event.actionMasked) {
             MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
                 if (pad && event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS) capturedTouchpad.buttonPressed()
@@ -6838,7 +6846,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         SessionState.mode == SessionService.MODE_STEAM && AgentGuest.steamKeyboard
 
     private fun releaseHeldInputOnCaptureLoss() {
-        if (sessionOwnsInput()) releaseHeldPointerInput() else releaseHeldGuestInput()
+        if (sessionOwnsInput() || dockedMouseGoesToTv()) releaseHeldPointerInput() else releaseHeldGuestInput()
     }
 
     private fun releaseHeldPointerInput() {
@@ -7192,6 +7200,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         if (runtimeRemovalBlocked) return
         started = true
         keptOnTv = false
+        TvSession.hold(this, ::leaveTvForHome)
         if (::hud.isInitialized) hud.setBackgrounded(false)
         refreshActivityDisplayId()
         displayManager.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
@@ -7223,12 +7232,17 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         dockLog("stopped${if (isFinishing) ", finishing" else ""}")
         phoneDim.stop()
         if (runtimeRemovalBlocked) { super.onStop(); return }
-        keptOnTv = TvOutput.keepOnTv(this) && bottomOutputActive && SessionState.running && !ended
+        keptOnTv = TvSession.keepsPicture(
+            docked = TvOutput.keepOnTv(this), gameOnTv = bottomOutputActive, running = SessionState.running, ended = ended,
+            closing = isFinishing || SessionState.stopRequested, leftForHome = tvLeftForHome,
+        )
+        keptPictureShown = keptOnTv
         if (keptOnTv) Log.i(TAG, "game screen: kept on display ${bottomGame?.display?.displayId} while another app covers the session")
         started = false
         if (::hud.isInitialized) hud.setBackgrounded(true)
         updateHandCamera()
-        displayManager.unregisterDisplayListener(displayListener)
+        // A picture kept on the TV still has to follow the TV going and coming back.
+        if (!keptOnTv) displayManager.unregisterDisplayListener(displayListener)
         com.droiddeck.launcher.input.DualScreen.unwatchTaken(bottomScreenListener)
         contentResolver.unregisterContentObserver(refreshSettingObserver)
         // Closing the presentation removes the docked Agent page and unregisters its picker.
@@ -7242,8 +7256,38 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         startedScreens = (startedScreens - 1).coerceAtLeast(0)
         updateGlassesScreen()
         updateBottomGame()
-        if (startedScreens == 0 && !keptOnTv) SessionService.setActivityVisible(this, false, sessionActivityDisplayId)
+        if (!keptOnTv) {
+            if (startedScreens == 0) SessionService.setActivityVisible(this, false, sessionActivityDisplayId)
+            giveUpTv()
+        }
         super.onStop()
+    }
+
+    /** Behind a phone app the session is on screen only while the TV shows its picture. */
+    private fun reportKeptPicture() {
+        if (started || !keptOnTv) return
+        val shown = bottomGame != null
+        if (shown == keptPictureShown) return
+        keptPictureShown = shown
+        dockLog(if (shown) "picture is back on the TV behind a phone app" else "picture left the TV behind a phone app")
+        if (startedScreens == 0) SessionService.setActivityVisible(this, shown, sessionActivityDisplayId)
+    }
+
+    /** Home wants the front end on the TV: the picture goes as this activity stops, or now if it already has. */
+    private fun leaveTvForHome() {
+        tvLeftForHome = true
+        if (started || !keptOnTv) return
+        keptOnTv = false
+        displayManager.unregisterDisplayListener(displayListener)
+        updateBottomGame()
+        if (startedScreens == 0) SessionService.setActivityVisible(this, false, sessionActivityDisplayId)
+        giveUpTv()
+    }
+
+    /** The front end has the TV again and wants the mouse pinned there, unless a relaunched session is about to capture it. */
+    private fun giveUpTv() {
+        if (!TvSession.release(this) || closeAtOnce || !TvOutput.enabled(this)) return
+        TvOutput.displayId(applicationContext)?.let { TvMouse.sync(applicationContext, it) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -7278,6 +7322,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         SessionState.freezeScreen = { uiHandler.post { freezeSession() } }
         com.droiddeck.launcher.agent.AgentAttachments.picking = false
         dockLog("resumed")
+        tvLeftForHome = false
         refreshPhoneDim()
         // Docked, the owner comes back to a session to play it; an explicit pause still waits for Play.
         if (TvOutput.docked(this) && SessionState.suspended && !SessionState.manualPause) {
@@ -7285,7 +7330,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             SessionService.resume(this)
         }
         drawerGameInventoryRevision++
-        com.droiddeck.launcher.input.SystemKeyCapture.attach(this, { hasWindowFocus() && !appUiOwnsPointer() && CompositorHost.isStarted }) { event ->
+        com.droiddeck.launcher.input.SystemKeyCapture.attach(this, { hasWindowFocus() && (!appUiOwnsPointer() || dockedMouseGoesToTv()) && CompositorHost.isStarted }) { event ->
             com.droiddeck.launcher.input.GuestKeys.send(event) { code, down -> sendGuestKey(code, down, 8) }
         }
         if (refreshActivityDisplayId() && started) {
@@ -7752,6 +7797,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                 if (bottomGame === screen) {
                     restoreTopOutput(screen)
                     refreshSecondScreenDisplays()
+                    reportKeptPicture()
                 }
             }
             try {
@@ -8069,6 +8115,17 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     }
 
     private val endListener: (Int) -> Unit = { status -> onSessionEnded(status) }
+    private val steamControllerListener: () -> Unit = { uiHandler.post { updatePadMotion(); refreshControls() } }
+    private val fpsTargetListener: (Int) -> Unit = { fps ->
+        runOnUiThread {
+            val value = if (fps > 0) fps else SessionPrefs.savedFpsLimit(this, fpsLimitKey())
+            if (SessionState.fpsLimit != value) {
+                SessionState.fpsLimit = value
+                fpsLimit = value
+                applyOutputPacing()
+            }
+        }
+    }
     private val firstFrameListener = Runnable {
         // A thawed session that is up has begun to use its slot's staged GPU memory. First, and in place: nothing
         // here may delay the mark past a save that replaces the slot, which the generation read now stands for.
@@ -8089,12 +8146,13 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
 
     override fun onDestroy() {
         com.droiddeck.launcher.agent.AgentDrawer.detach(agentDrawerHost)
-        com.droiddeck.launcher.power.PowerManager.setTargetListener {}
+        com.droiddeck.launcher.power.PowerManager.clearTargetListener(fpsTargetListener)
+        if (SteamControllerBle.listener === steamControllerListener) SteamControllerBle.listener = null
+        if (::displayManager.isInitialized) displayManager.unregisterDisplayListener(displayListener)
         releaseFreezeHold()
         com.droiddeck.launcher.session.xr.XrPanels.clearMenuHost(this)
         if (drawerXr) com.droiddeck.launcher.session.xr.XrPanels.hideMenu()
-        // The Shelf is in front on the TV again and wants the mouse pinned there.
-        if (isFinishing && TvOutput.enabled(this)) TvOutput.displayId(applicationContext)?.let { TvMouse.sync(applicationContext, it) }
+        giveUpTv()
         uiHandler.removeCallbacks(panelHeldCheck)
         uiHandler.removeCallbacks(panelHeldRetry)
         synchronized(frameGenGlobalLock) {

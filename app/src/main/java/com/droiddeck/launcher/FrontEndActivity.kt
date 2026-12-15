@@ -758,6 +758,10 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         override fun onDisplayChanged(displayId: Int) = refreshSecondScreenDisplays()
     }
     private val bottomScreenListener: () -> Unit = { refreshSecondScreenDisplays() }
+    /** On the TV a session never stops or resumes the front end, so nothing else tells the phone's panel that one started or ended. */
+    private val sessionRunningListener: () -> Unit = {
+        ui.post { if (!isDestroyed && sessionOpensOnPhone()) runningLabel = sessionLabel() }
+    }
     private val secondScreenTouchListener = object : android.hardware.input.InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) = refreshSecondScreenDisplays()
         override fun onInputDeviceRemoved(deviceId: Int) = refreshSecondScreenDisplays()
@@ -1000,7 +1004,10 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     private val soundtrackRemovals = HashMap<String, SoundtrackRemoval>()
     private var soundtrackOp = 0
     private var soundtrackAddScan = -1
-    private val soundtrackWork = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "soundtrack-work").apply { isDaemon = true } }
+    private val soundtrackWork = java.util.concurrent.ThreadPoolExecutor(
+        // One at a time, in order. No core thread: an idle one would outlive every recreated activity.
+        0, 1, 10, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue(),
+    ) { r -> Thread(r, "soundtrack-work").apply { isDaemon = true } }
     @Volatile private var lastComponentRestore = 0L
     @Volatile private var componentRestoreRetry = false
     private val componentRestoreLock = Any()
@@ -1451,6 +1458,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         setTheme(R.style.AppTheme)
         super.onCreate(savedInstanceState)
         TvOutput.attach(this)
+        SessionState.watchRunning(sessionRunningListener)
         drivers.restartBlocked = ::runtimeChangesBlocked
         drivers.onRouteChanged = { ui.post { refreshSteamGpuDrawing() } }
         drivers.loadTpUbwcMode()
@@ -2708,6 +2716,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
 
     override fun onDestroy() {
         TvOutput.detach(this)
+        SessionState.unwatchRunning(sessionRunningListener)
         // The queued launch was saved before this; a restored activity keeps its copy, and this one must not start it too.
         if (com.droiddeck.launcher.session.Onboarding.onFirstRunReady === firstRunReady) com.droiddeck.launcher.session.Onboarding.onFirstRunReady = null
         queuedLaunchRunner.destroy()
@@ -2793,8 +2802,8 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         dualScreenControls = SessionPrefs.dualScreenSessionControls(this)
         androidTextFieldKeyboard = SessionPrefs.androidTextFieldKeyboard(this)
         val onTv = TvOutput.panelOnPhone(this, ownDisplayId)
-        // Not during a session: it captures the mouse on the phone, and a mouse pinned to the TV never reaches that capture.
-        if (onTv && !SessionState.running) TvMouse.sync(this, ownDisplayId) else if (!TvOutput.docked(this)) TvMouse.clear(this)
+        // Not while a session has the TV: it captures the mouse on the phone, and a mouse pinned to the TV never reaches that capture.
+        if (onTv && !TvSession.holds) TvMouse.sync(this, ownDisplayId) else if (!TvOutput.docked(this)) TvMouse.clear(this)
         val target = if (onTv) displayManager.getDisplay(Display.DEFAULT_DISPLAY)
             else com.droiddeck.launcher.input.DualScreen.display(this, displayManager, ownDisplayId)
         if (onTv) {
@@ -2804,6 +2813,9 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                 TvOutput.log(this, "front end on TV $ownDisplayId, panel on the phone, preferred mode $mode")
                 ui.postDelayed({ TvOutput.logInputState(this, "the front end landed on TV $ownDisplayId") }, 1500)
             }
+        } else if (window.attributes.preferredDisplayModeId != 0) {
+            // The id is the TV's; on another display it names an unrelated mode or none.
+            window.attributes = window.attributes.apply { preferredDisplayModeId = 0 }
         }
         dualDisplayId = target?.displayId ?: -1
         syncDualPanel()
@@ -2818,12 +2830,15 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     private fun launchPending(): Boolean = gameLinkReading || (launchCoordinator.hasPending() && !gameLinkTried)
 
     private fun launchAndroidApp(app: HomeApp.LaunchableApp, displayId: Int?) {
-        val onOwnScreen = displayId == null || displayId == (display?.displayId ?: Display.DEFAULT_DISPLAY)
+        val own = display?.displayId ?: Display.DEFAULT_DISPLAY
+        val onOwnScreen = displayId == null || displayId == own
+        val onTv = TvOutput.panelOnPhone(this, own)
         if (onOwnScreen) com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(taskId, true)
         val open = {
             try {
-                HomeApp.launch(this, app, displayId)
-                if (TvOutput.panelOnPhone(this, display?.displayId ?: Display.DEFAULT_DISPLAY)) com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
+                // LauncherApps is not told which activity asks, so a Play pressed on the phone's panel names the TV itself.
+                HomeApp.launch(this, app, displayId ?: own.takeIf { onTv })
+                if (onTv && onOwnScreen) com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
             } catch (_: Exception) {
                 com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(taskId, false)
                 val label = secondScreenDisplays.firstOrNull { it.id == displayId }?.label
@@ -3844,12 +3859,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                 }
             }, "snapshot-pictures").start()
         }
-        runningLabel = if (SessionState.running) when (SessionState.mode) {
-            SessionService.MODE_DESKTOP -> getString(R.string.rail_desktop)
-            SessionService.MODE_RUN -> Library.nameForProgram(SessionState.program)
-                ?: SessionState.program?.substringAfterLast('/')?.substringBefore('.') ?: getString(R.string.main_running_program)
-            else -> "Steam"
-        } else null
+        runningLabel = sessionLabel()
         val scanGeneration = ++libraryScanGeneration
         val artRefreshesAtStart = HashMap(steamArtRefreshes)
         if (shortcutPicker) shortcutLibraryScanning = true
@@ -3952,6 +3962,13 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         if (installed == null && !com.droiddeck.launcher.core.DeviceSupport.canDraw(this)) { showNonAdreno = release; return }
         install(release)
     }
+
+    private fun sessionLabel(): String? = if (SessionState.running) when (SessionState.mode) {
+        SessionService.MODE_DESKTOP -> getString(R.string.rail_desktop)
+        SessionService.MODE_RUN -> Library.nameForProgram(SessionState.program)
+            ?: SessionState.program?.substringAfterLast('/')?.substringBefore('.') ?: getString(R.string.main_running_program)
+        else -> "Steam"
+    } else null
 
     /** Thaws [slot] out of its tile: the tile picture flies up into the card the session thaws from. */
     private fun thawFrom(slot: String) {

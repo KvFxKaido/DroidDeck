@@ -45,8 +45,20 @@ object SessionState {
 
     val startLock = Any()
 
+    private val runningListeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    /** [listener] runs on whichever thread starts or ends the session, inside its locks: post, do not work there. */
+    fun watchRunning(listener: () -> Unit) { runningListeners += listener }
+
+    fun unwatchRunning(listener: () -> Unit) { runningListeners -= listener }
+
     @Volatile
     var running = false
+        set(value) {
+            if (field == value) return
+            field = value
+            runningListeners.forEach { it() }
+        }
     /** Zoom level retained across activity recreation for the active session. */
     @Volatile
     var gameZoom = 1.0f
