@@ -489,7 +489,7 @@ internal class ShelfMenuRow(val label: String, val checked: Boolean? = null, val
 
 // One menu style for the whole shelf: the Shelf menu and every item menu.
 @Composable
-private fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String? = null, onDismiss: () -> Unit) {
+internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String? = null, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         repeat(10) {
