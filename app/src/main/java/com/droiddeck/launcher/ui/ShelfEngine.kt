@@ -45,7 +45,7 @@ internal fun shelfEngine(
         // The same choice the shelf makes when the ROM is opened; with none made yet, the system is all that is known.
         rom != null -> ShelfEngine(
             EngineKind.EMULATOR,
-            AndroidEmulators.choose(androidEmulators[rom.system.id].orEmpty(), gameChosen[rom.file.path], systemChosen[rom.system.id])?.label ?: rom.system.name,
+            AndroidEmulators.chooseFor(rom, androidEmulators, gameChosen, systemChosen)?.label ?: rom.system.name,
         )
         deck != null -> ShelfEngine(EngineKind.EMULATOR, deckNames[deck.emulatorId] ?: deck.emulatorId)
         e.pin != null -> ShelfEngine(EngineKind.EMULATOR, e.pin.appLabel)

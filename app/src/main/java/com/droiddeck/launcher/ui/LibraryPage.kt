@@ -155,6 +155,9 @@ internal class LibraryEntry(
     val storeKey: String? get() = item?.key ?: game?.storeId?.let { "${game.source}:$it" }
     /** A Steam game keeps the key it has once the Steam client lists it, so favoriting it before the install carries over. */
     val favoriteKey: String get() = if (item?.store == Store.STEAM) "app:${item.id}" else storeKey ?: key
+    /** Opens [LibraryEntryDetail] and has a menu of its own, unlike Steam and store games. */
+    val hasEntryDetail: Boolean get() = app != null || rom != null || deck != null || pin != null
+    val detailKey: String get() = if (hasEntryDetail) LIB_DETAIL + key else key
 }
 
 internal fun libraryEntries(
@@ -433,7 +436,7 @@ internal fun LibraryPage(
     var romDefault by remember { mutableStateOf<AndroidEmulators.Game?>(null) }
     val openRom: (AndroidEmulators.Game) -> Unit = { game ->
         val candidates = AndroidRoms.installed[game.system.id].orEmpty()
-        val target = AndroidEmulators.choose(candidates, AndroidRoms.gameChosen[game.file.path], AndroidRoms.chosen[game.system.id])
+        val target = AndroidEmulators.chooseFor(game, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen)
         when {
             candidates.isEmpty() -> android.widget.Toast.makeText(ctx, ctx.getString(R.string.library_rom_no_emulator, game.system.name), android.widget.Toast.LENGTH_LONG).show()
             target == null -> choosingRom = game
@@ -687,18 +690,11 @@ internal fun LibraryPage(
                 },
                 onOpen = { key ->
                     val entry = all.firstOrNull { it.key == key }
-                    val app = entry?.app
-                    val rom = entry?.rom
-                    val deck = entry?.deck
-                    val pin = entry?.pin
                     // A preview is read-only: a game's page would act on the real install behind the pretend one.
                     if (preview != LibraryPreview.OFF) android.widget.Toast.makeText(ctx, R.string.dev_preview_read_only, android.widget.Toast.LENGTH_SHORT).show()
-                    else if (app != null || rom != null || deck != null || pin != null) {
+                    else {
                         focusManager.clearFocus(force = true)
-                        onSelect(LIB_DETAIL + key)
-                    } else {
-                        focusManager.clearFocus(force = true)
-                        onSelect(key)
+                        onSelect(entry?.detailKey ?: key)
                     }
                 },
                 searchCleared = open != null,
@@ -925,7 +921,7 @@ private fun LibraryGrid(
         }
         val picker = s.shortcutPicker && e.game != null
         val choose = if (picker) ({ a.onSteamGame(e.game!!) }) else null
-        val menu: (() -> Unit)? = if (e.rom != null || e.app != null || e.deck != null || e.pin != null) ({ onMenu(e) }) else null
+        val menu: (() -> Unit)? = if (e.hasEntryDetail) ({ onMenu(e) }) else null
         val enter = remember(source) {
             androidx.compose.animation.core.Animatable(if (Motion.scale == 0f || android.os.SystemClock.uptimeMillis() - switchedAt > 600) 1f else 0f)
         }
