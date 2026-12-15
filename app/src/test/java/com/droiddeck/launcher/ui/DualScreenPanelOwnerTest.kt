@@ -1,5 +1,6 @@
 package com.droiddeck.launcher.ui
 
+import android.view.Display
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,19 @@ class DualScreenPanelOwnerTest {
         assertEquals(2, DualScreenPanel.shownOn)
         DualScreenPanel.hide(11)
         assertEquals(-1, DualScreenPanel.shownOn)
+    }
+
+    @Test fun losingTheTvClosesThePhonePanel() {
+        DualScreenPanel.show(app, Display.DEFAULT_DISPLAY, 10)
+        assertEquals(Display.DEFAULT_DISPLAY, DualScreenPanel.shownOn)
+        DualScreenPanel.hidePhonePanel()
+        assertEquals(-1, DualScreenPanel.shownOn)
+    }
+
+    @Test fun losingTheTvLeavesAHandheldPanelAlone() {
+        DualScreenPanel.show(app, 2, 10)
+        DualScreenPanel.hidePhonePanel()
+        assertEquals(2, DualScreenPanel.shownOn)
     }
 
     @Test fun theOwnerHidesItsOwnPanel() {

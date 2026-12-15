@@ -72,6 +72,7 @@ internal object ShelfCompanion {
 
 @Composable
 internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, dim: PhoneDim?) {
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pal = LocalPalette.current
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -80,10 +81,7 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
             Spacer(Modifier.weight(1f))
             CompanionPerfChip(model)
             CompanionQuitChip(model)
-            if (dim != null) {
-                val delay = if (dim.seconds <= 0) stringResource(R.string.companion_dim_off) else PhoneDim.label(dim.seconds)
-                CompanionChip(stringResource(R.string.companion_dim, delay), "companion-dim") { dim.cycle() }
-            }
+            if (dim != null) CompanionDimChip(dim)
             PanelClock()
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -113,7 +111,10 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
                 val (label, icon) = railLabelIcon(key)
                 Row(
                     Modifier.clip(RoundedCornerShape(14.dp)).background(colors.surface)
-                        .clickable(role = Role.Tab) { model.onSelect(key) }.testTag("companion-tab-$key")
+                        .clickable(role = Role.Tab) {
+                            model.onSelect(key)
+                            DualScreenPanel.bringOwnerToFront(context)
+                        }.testTag("companion-tab-$key")
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -152,6 +153,7 @@ private fun CompanionArt(tile: CompanionTile, modifier: Modifier) {
 
 @Composable
 private fun CompanionInfo(tile: CompanionTile, modifier: Modifier) {
+    val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pal = LocalPalette.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -173,7 +175,10 @@ private fun CompanionInfo(tile: CompanionTile, modifier: Modifier) {
             Box(
                 Modifier.height(56.dp).clip(RoundedCornerShape(16.dp)).background(colors.surface)
                     .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button, onClick = tile.onOptions).testTag("companion-options").padding(horizontal = 20.dp),
+                    .clickable(role = Role.Button) {
+                        tile.onOptions()
+                        DualScreenPanel.bringOwnerToFront(context)
+                    }.testTag("companion-options").padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(stringResource(R.string.companion_options), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground) }
         }
@@ -181,7 +186,13 @@ private fun CompanionInfo(tile: CompanionTile, modifier: Modifier) {
 }
 
 @Composable
-private fun CompanionQuitChip(model: DualPanelModel) {
+internal fun CompanionDimChip(dim: PhoneDim) {
+    val delay = if (dim.seconds <= 0) stringResource(R.string.companion_dim_off) else PhoneDim.label(dim.seconds)
+    CompanionChip(stringResource(R.string.companion_dim, delay), "companion-dim") { dim.cycle() }
+}
+
+@Composable
+internal fun CompanionQuitChip(model: DualPanelModel) {
     val context = LocalContext.current
     val app = CompanionQuit.app
     val game = app == null && model.running != null && com.droiddeck.launcher.HomeApp.isActiveSteamSession()
