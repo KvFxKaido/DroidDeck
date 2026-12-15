@@ -264,9 +264,17 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
     LaunchedEffect(focusedKey) { if (focusedKey != null) companionKey = focusedKey }
     val companion = entries.firstOrNull { it.key == companionKey } ?: entries.getOrNull(start)
     val companionArt = companion?.let { ShelfArt.square(ctx, it.key) }
-    LaunchedEffect(companion?.key, companion?.title, companionArt, companion?.game?.lastPlayed) {
+    val companionEngine = companion?.let(engineOf)
+    // The phone keeps the tile until focus moves, while the library behind it goes on changing.
+    val entriesNow by androidx.compose.runtime.rememberUpdatedState(entries)
+    val openNow by androidx.compose.runtime.rememberUpdatedState(open)
+    LaunchedEffect(companion?.key, companion?.title, companionEngine?.kind, companionEngine?.name, companionArt, companion?.game?.lastPlayed) {
         ShelfCompanion.focused = companion?.let { e ->
-            CompanionTile(e.key, e.title, engineOf(e), companionArt ?: entryArt(ctx, e, tall = true), e.game?.lastPlayed, { open(e) }, { itemMenu = e })
+            val now = { entriesNow.firstOrNull { it.key == e.key } }
+            CompanionTile(
+                e.key, e.title, companionEngine, companionArt ?: entryArt(ctx, e, tall = true), e.game?.lastPlayed,
+                { now()?.let { openNow(it) } }, { now()?.let { itemMenu = it } },
+            )
         }
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -878,7 +886,7 @@ private fun DrawScope.drawGlyph(glyph: DockGlyph, color: Color) {
 private fun rememberShelfOnTv(): Boolean {
     val context = LocalContext.current
     val displayId = LocalView.current.display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
-    return remember(displayId) { com.droiddeck.launcher.TvOutput.panelOnPhone(context, displayId) }
+    return remember(displayId, com.droiddeck.launcher.TvOutput.setting) { com.droiddeck.launcher.TvOutput.panelOnPhone(context, displayId) }
 }
 
 @Composable
