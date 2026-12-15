@@ -75,10 +75,19 @@ object ScufLight {
         send(app, "open lighting", bytes(0x02, 0x09, 0x0d, 0x00, 0x01))
         send(app, "colour", colourFrame(COLOR))
         report(app, "sent #%06X; keeping it alive".format(COLOR))
+        // The kernel no longer polls this interface while it is claimed; the receiver's reports have to be read here
+        // or they back up, which looks like what made it re-enumerate in the first test.
+        val buf = ByteArray(64)
+        var nextPing = android.os.SystemClock.uptimeMillis() + KEEP_ALIVE_MS
+        var drained = 0L
         while (on && connection === conn) {
-            try { Thread.sleep(KEEP_ALIVE_MS) } catch (_: InterruptedException) { break }
-            if (!on || connection !== conn) break
-            if (!send(app, "keep-alive", bytes(0x02, 0x09, 0x12))) { stop(app, "receiver gone"); break }
+            val r = i?.let { conn.bulkTransfer(it, buf, buf.size, 200) } ?: run { Thread.sleep(200); 0 }
+            if (r > 0) drained++
+            if (android.os.SystemClock.uptimeMillis() >= nextPing) {
+                nextPing += KEEP_ALIVE_MS
+                log(app, "drained $drained reports since the last ping")
+                if (!send(app, "keep-alive", bytes(0x02, 0x09, 0x12))) { stop(app, "receiver gone"); break }
+            }
         }
     }
 
