@@ -178,7 +178,10 @@ object TvOutput {
                 }, SETTLE_MS)
             }
             override fun onDisplayRemoved(displayId: Int) {
-                if (enabled(app)) log(app, "display $displayId removed")
+                if (!enabled(app)) return
+                log(app, "display $displayId removed")
+                // The front end's own listener stops while an app covers it; Android disables a mouse pinned to a gone display.
+                if (!docked(app)) TvMouse.clear(app)
             }
             override fun onDisplayChanged(displayId: Int) = Unit
         }, main)

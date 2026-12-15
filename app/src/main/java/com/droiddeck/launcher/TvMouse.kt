@@ -21,7 +21,8 @@ object TvMouse {
     private val DEVICE = Regex("^\\s*-?\\d+: .+$")
     private const val CLASS_CURSOR = 0x8L
 
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "tv-mouse").apply { isDaemon = true } }
+    /** Every association change, the pad's too ([TvPad]): both run the same helper file, which [assoc] rewrites. */
+    internal val worker = Executors.newSingleThreadExecutor { Thread(it, "tv-input").apply { isDaemon = true } }
     @Volatile private var applied: String? = null
 
     /** The input ports ("Location") of every device the event hub classes as a cursor, from `dumpsys input`. */
@@ -60,16 +61,17 @@ object TvMouse {
         val app = context.applicationContext
         val state = "$tvDisplayId|${mice()}"
         if (state == applied) return
-        applied = state
-        if (state.endsWith("|")) return
+        if (state.endsWith("|")) { applied = state; return }
         if (!WirelessAdbFix.hasSavedPairing(app)) {
             TvOutput.log(app, "mouse: not pinned to the TV, Wireless debugging is not paired")
             return
         }
+        applied = state
         worker.execute {
             runCatching {
                 val ports = cursorPorts(WirelessAdbFix.shell(app, "dumpsys input"))
                 if (ports.isEmpty()) {
+                    applied = null
                     TvOutput.log(app, "mouse: no cursor device with a port found in dumpsys input")
                     return@runCatching
                 }
@@ -87,19 +89,18 @@ object TvMouse {
     internal fun assoc(app: Context, args: String): String {
         val dex = app.resources.openRawResource(R.raw.tv_mouse_assoc).use { it.readBytes() }
         val encoded = Base64.encodeToString(dex, Base64.NO_WRAP)
-        return WirelessAdbFix.shell(app, "echo '$encoded' | base64 -d > $REMOTE && CLASSPATH=$REMOTE app_process / TvMouseAssoc $args")
+        return WirelessAdbFix.shell(app, "echo '$encoded' | base64 -d > $REMOTE.tmp && mv -f $REMOTE.tmp $REMOTE && CLASSPATH=$REMOTE app_process / TvMouseAssoc $args")
     }
 
     /** Removes what [sync] added, so a mouse is not left tied to a display that is gone. */
     fun clear(context: Context) {
         val app = context.applicationContext
         applied = null
-        if (saved(app).isEmpty()) return
         worker.execute {
             val ports = saved(app).filter { PORT.matches(it) }
             if (ports.isEmpty()) return@execute
             runCatching {
-                val out = WirelessAdbFix.shell(app, "CLASSPATH=$REMOTE app_process / TvMouseAssoc remove " + ports.joinToString(" ") { "'$it'" })
+                val out = assoc(app, "remove " + ports.joinToString(" ") { "'$it'" })
                 remember(app, emptySet())
                 TvOutput.log(app, "mouse: released ${ports.joinToString()} (${out.trim()})")
             }.onFailure { TvOutput.log(app, "mouse: could not release ${ports.joinToString()}: ${it.message ?: it.javaClass.simpleName}") }
