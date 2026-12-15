@@ -1734,7 +1734,7 @@ internal fun DisplayButton(ratings: Boolean = false, storeNames: Boolean = false
         HeaderIconButton(title, Icons.Filled.Visibility, "display") {
             val from = at ?: return@HeaderIconButton
             Steps.ask(StepAsk(
-                anchor = from, side = StepSide.Left, accent = pal.signal, pillCorner = 8.dp, items = 4 + (if (ratings) 1 else 0) + (if (storeNames) 1 else 0),
+                anchor = from, side = StepSide.Left, accent = pal.signal, pillCorner = 8.dp, items = 5 + (if (ratings) 1 else 0) + (if (storeNames) 1 else 0),
                 handle = { Icon(Icons.Filled.Visibility, null, tint = pal.signal, modifier = Modifier.size(18.dp)) },
             ) {
                 StepTitle(title)
@@ -1765,10 +1765,16 @@ internal fun DisplayButton(ratings: Boolean = false, storeNames: Boolean = false
                         stringResource(R.string.library_display_store_names), selected = LibraryDisplay.storeNames, enabled = open,
                         modifier = Modifier.fillMaxWidth().stepItem(if (ratings) 5 else 4),
                     ) { LibraryDisplay.toggleStoreNames(ctx) }
+                    StepChoice(
+                        stringResource(R.string.lab_source_colours), enabled = open,
+                        modifier = Modifier.fillMaxWidth().stepItem(4 + (if (ratings) 1 else 0) + (if (storeNames) 1 else 0)),
+                    ) { Steps.fold(); LabSourceColours.picking = true }
                 }
             })
         }
     }
+    androidx.compose.runtime.remember { LabSourceColours.load(ctx); true }
+    LabSourceColourPicker(ctx)
 }
 
 /** The sort the Library uses: Soundtracks have no ratings, so a saved rating sort falls back to the first sort there. */

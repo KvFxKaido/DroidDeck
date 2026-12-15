@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_source_colours" translatable="false">Store colors</string>
+    <string name="lab_source_colour_upstream" translatable="false">DroidDeck default</string>
+</resources>
