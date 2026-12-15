@@ -267,6 +267,7 @@ internal class PetWindows(private val context: Context) {
         PetCloseTarget(motion.overTarget)
     }
     private val chat: Window = window(touchable = true, focusable = true, full = true) {
+        if (chatOpen) KeepPhoneLit()
         PetChat(chatOpen, motion, ::closeChat) { showChat(false) }
     }
 

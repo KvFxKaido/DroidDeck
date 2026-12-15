@@ -258,11 +258,13 @@ internal class PhoneDim(private val activity: Activity) {
         // Another screen's chip may have changed it since.
         seconds = seconds(activity)
         active = true
+        running += this
         schedule()
     }
 
     fun stop() {
         active = false
+        running -= this
         handler.removeCallbacks(dimNow)
         if (dimmed) apply(false)
     }
@@ -322,8 +324,20 @@ internal class PhoneDim(private val activity: Activity) {
         private const val KEY = "phone-dim-seconds"
         private val STEPS = listOf(0, 15, 30, 60, 120)
 
-        /** Open dialogs, whose own windows take the touches this class would see. */
-        internal var keptLit = 0
+        private val running = mutableSetOf<PhoneDim>()
+        private var keptLit = 0
+
+        /** For dialogs and floating windows, which take the touches this class would see. */
+        fun keepLit() {
+            keptLit++
+            running.forEach { it.wake() }
+        }
+
+        /** The full delay runs again from here. */
+        fun letDim() {
+            keptLit--
+            running.forEach { it.schedule() }
+        }
 
         fun seconds(context: android.content.Context): Int =
             context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getInt(KEY, 30).takeIf { it in STEPS } ?: 30
@@ -336,12 +350,12 @@ internal class PhoneDim(private val activity: Activity) {
     }
 }
 
-/** The phone does not dim while this is composed. */
+/** The phone lights up and does not dim while this is composed. */
 @Composable
 internal fun KeepPhoneLit() {
     DisposableEffect(Unit) {
-        PhoneDim.keptLit++
-        onDispose { PhoneDim.keptLit-- }
+        PhoneDim.keepLit()
+        onDispose { PhoneDim.letDim() }
     }
 }
 
