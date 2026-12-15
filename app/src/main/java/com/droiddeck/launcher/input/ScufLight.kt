@@ -30,6 +30,7 @@ object ScufLight {
     private const val ACTION = "com.droiddeck.launcher.SCUF_LIGHT_PERMISSION"
     private const val KEEP_ALIVE_MS = 15_000L
     const val COLOR = 0xFF0600
+    private const val SOFTWARE_MODE = false
 
     var on by mutableStateOf(false)
         private set
@@ -71,7 +72,8 @@ object ScufLight {
         if (!conn.claimInterface(intf, true)) return fail(app, conn, intf, "could not claim interface $IFACE")
         connection = conn; iface = intf; out = o; input = i
         log(app, "claimed ${"%04x:%04x".format(device.vendorId, device.productId)} interface $IFACE, out ${"%02x".format(o.address)}")
-        send(app, "software mode", bytes(0x02, 0x09, 0x01, 0x03, 0x00, 0x02))
+        // Second test: stay in hardware mode, where the controller applies its own paddle and button mappings.
+        if (SOFTWARE_MODE) send(app, "software mode", bytes(0x02, 0x09, 0x01, 0x03, 0x00, 0x02))
         send(app, "open lighting", bytes(0x02, 0x09, 0x0d, 0x00, 0x01))
         send(app, "colour", colourFrame(COLOR))
         report(app, "sent #%06X; keeping it alive".format(COLOR))
@@ -80,9 +82,14 @@ object ScufLight {
         val buf = ByteArray(64)
         var nextPing = android.os.SystemClock.uptimeMillis() + KEEP_ALIVE_MS
         var drained = 0L
+        val seen = HashSet<String>()
         while (on && connection === conn) {
             val r = i?.let { conn.bulkTransfer(it, buf, buf.size, 200) } ?: run { Thread.sleep(200); 0 }
-            if (r > 0) drained++
+            if (r > 0) {
+                drained++
+                val kind = hex(buf.copyOf(minOf(r, 4)))
+                if (seen.add(kind)) log(app, "first report of kind $kind: ${hex(buf.copyOf(minOf(r, 24)))}")
+            }
             if (android.os.SystemClock.uptimeMillis() >= nextPing) {
                 nextPing += KEEP_ALIVE_MS
                 log(app, "drained $drained reports since the last ping")
