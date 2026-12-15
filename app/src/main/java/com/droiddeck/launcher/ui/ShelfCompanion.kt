@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -70,6 +72,7 @@ internal object ShelfCompanion {
     var focused by mutableStateOf<CompanionTile?>(null)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, dim: PhoneDim?) {
     val context = LocalContext.current
@@ -78,11 +81,15 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.app_name), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = pal.signal)
-            Spacer(Modifier.weight(1f))
-            CompanionPerfChip(model)
-            CompanionQuitChip(model)
-            if (dim != null) CompanionDimChip(dim)
-            LabAgentChips()
+            FlowRow(
+                Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CompanionPerfChip(model)
+                CompanionQuitChip(model)
+                if (dim != null) CompanionDimChip(dim)
+                LabAgentChips()
+            }
             PanelClock()
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
