@@ -3,6 +3,7 @@ package com.droiddeck.launcher.ui
 import android.app.Activity
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -193,6 +195,7 @@ private fun CompanionQuitChip(model: DualPanelModel) {
             .testTag("companion-quit").padding(horizontal = 12.dp, vertical = 5.dp),
     )
     if (!asking) return
+    KeepPhoneLit()
     val name = app?.label ?: stringResource(R.string.companion_quit_game_name)
     val body = when {
         app == null -> stringResource(R.string.companion_quit_game_body)
@@ -237,9 +240,12 @@ internal class PhoneDim(private val activity: Activity) {
     private var active = false
     private var swallowing = false
     private val handler = Handler(Looper.getMainLooper())
-    private val dimNow = Runnable { if (active) apply(true) }
+    private var swallowedKey = KeyEvent.KEYCODE_UNKNOWN
+    private val dimNow = Runnable { if (active) { if (keptLit > 0) schedule() else apply(true) } }
 
     fun start() {
+        // Another screen's chip may have changed it since.
+        seconds = seconds(activity)
         active = true
         schedule()
     }
@@ -260,6 +266,23 @@ internal class PhoneDim(private val activity: Activity) {
         schedule()
         val consumed = swallowing
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) swallowing = false
+        return consumed
+    }
+
+    /** Something opened on this screen, or is being used on it, without a touch. True when the screen was dark. */
+    fun wake(): Boolean {
+        if (!active) return false
+        val dark = dimmed
+        if (dark) apply(false)
+        schedule()
+        return dark
+    }
+
+    /** A key driving a menu on this screen; true means the event is consumed, as the press that wakes the screen is. */
+    fun onMenuKey(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && wake()) swallowedKey = event.keyCode
+        val consumed = swallowedKey != KeyEvent.KEYCODE_UNKNOWN && event.keyCode == swallowedKey
+        if (consumed && event.action == KeyEvent.ACTION_UP) swallowedKey = KeyEvent.KEYCODE_UNKNOWN
         return consumed
     }
 
@@ -288,6 +311,9 @@ internal class PhoneDim(private val activity: Activity) {
         private const val KEY = "phone-dim-seconds"
         private val STEPS = listOf(0, 15, 30, 60, 120)
 
+        /** Open dialogs, whose own windows take the touches this class would see. */
+        internal var keptLit = 0
+
         fun seconds(context: android.content.Context): Int =
             context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getInt(KEY, 30).takeIf { it in STEPS } ?: 30
 
@@ -296,6 +322,15 @@ internal class PhoneDim(private val activity: Activity) {
             seconds < 60 -> "${seconds}s"
             else -> "${seconds / 60}m"
         }
+    }
+}
+
+/** The phone does not dim while this is composed. */
+@Composable
+internal fun KeepPhoneLit() {
+    DisposableEffect(Unit) {
+        PhoneDim.keptLit++
+        onDispose { PhoneDim.keptLit-- }
     }
 }
 
