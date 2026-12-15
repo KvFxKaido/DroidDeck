@@ -272,6 +272,11 @@ private fun InputSettingsContent(onBack: () -> Unit, onChanged: () -> Unit, embe
                                 ?: stringResource(R.string.lab_scuf_bridge_hint),
                             bridge.enabled,
                         ) { bridge.set(context, it) }
+                        val light = com.droiddeck.launcher.input.ScufLight
+                        if (bridge.enabled) ToggleRow(
+                            host, "controller-scuf-light", stringResource(R.string.lab_scuf_light),
+                            light.status ?: stringResource(R.string.lab_scuf_light_hint), light.on,
+                        ) { light.set(context, it) }
                     }
                     SettingsGroup(stringResource(R.string.shortcuts_title)) { PhysicalShortcutRows() }
                     SettingsGroup(stringResource(R.string.input_latency)) {
