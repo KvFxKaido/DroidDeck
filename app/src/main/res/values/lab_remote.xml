@@ -9,4 +9,7 @@
     <string name="lab_remote_failed">Stopped: %1$s</string>
     <string name="lab_remote_turn_off">Turn off</string>
     <string name="lab_agent_on_phone">Talk to the agent on the phone</string>
+    <string name="lab_agent_short">Agent</string>
+    <string name="lab_pet_float_short">Let DeeDee float</string>
+    <string name="lab_pet_float_hint">DeeDee can\'t float over apps, so it can\'t show here. Tap to allow \"Display over other apps\".</string>
 </resources>
