@@ -7121,7 +7121,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         pointerLocked && SessionState.mode != SessionService.MODE_DESKTOP
 
     private fun desktopMouseGrabAllowed(): Boolean =
-        SessionState.mode == SessionService.MODE_DESKTOP && !penStream.inProximity && relativeMouseAttached() && !panelOwnsInput()
+        SessionState.mode == SessionService.MODE_DESKTOP && !penStream.inProximity && relativeMouseAttached() &&
+            (!panelOwnsInput() || dockedMouseCaptured)
 
     private fun tapDesktopGrabKey() {
         val now = android.os.SystemClock.uptimeMillis()
