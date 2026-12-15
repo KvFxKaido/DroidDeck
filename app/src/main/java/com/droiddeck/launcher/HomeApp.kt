@@ -253,11 +253,15 @@ object HomeApp {
         if (Build.VERSION.SDK_INT >= 29) task.taskInfo.taskId else task.taskInfo.persistentId
 
     fun startShortcut(context: Context, info: ShortcutInfo) {
-        val task = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
-            .filterIsInstance<android.app.Activity>().firstOrNull()?.taskId
+        val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>().firstOrNull()
+        val task = activity?.taskId
+        // LauncherApps is not told which activity asks, so a front end on the TV names its own display.
+        val options = activity?.takeIf { Build.VERSION.SDK_INT >= 30 }?.display?.displayId?.takeIf { TvOutput.panelOnPhone(context, it) }
+            ?.let { ActivityOptions.makeBasic().setLaunchDisplayId(it).toBundle() }
         task?.let { com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(it, true) }
         try {
-            context.getSystemService(LauncherApps::class.java).startShortcut(info, null, null)
+            context.getSystemService(LauncherApps::class.java).startShortcut(info, null, options)
         } catch (e: Exception) {
             task?.let { com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(it, false) }
             throw e
