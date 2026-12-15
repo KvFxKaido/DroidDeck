@@ -39,6 +39,12 @@ internal fun redmagicModeLabel(mode: Int): String = stringResource(
 )
 
 @Composable
+internal fun redmagicHeldLabel(value: String): String = when (value.toIntOrNull()) {
+    RedmagicPerformance.ECO, RedmagicPerformance.BALANCE, RedmagicPerformance.RISE -> redmagicModeLabel(value.toInt())
+    else -> stringResource(R.string.redmagic_app_other, value)
+}
+
+@Composable
 internal fun RedmagicPerformanceCard(
     game: String?, paired: Boolean, modifier: Modifier,
     card: @Composable (value: String, onClick: () -> Unit) -> Unit,

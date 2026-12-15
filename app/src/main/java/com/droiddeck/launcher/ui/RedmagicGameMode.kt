@@ -45,12 +45,6 @@ internal fun modeTarget(e: LibraryEntry, installed: Map<String, List<AndroidEmul
 }
 
 @Composable
-private fun heldLabel(value: String): String = when (value.toIntOrNull()) {
-    RedmagicPerformance.ECO, RedmagicPerformance.BALANCE, RedmagicPerformance.RISE -> redmagicModeLabel(value.toInt())
-    else -> stringResource(R.string.redmagic_app_other, value)
-}
-
-@Composable
 internal fun RedmagicModeDialog(target: ModeTarget, paired: Boolean, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -112,10 +106,7 @@ private fun AppChoices(target: ModeTarget.App, paired: Boolean) {
     var writing by remember(target.pkg) { mutableStateOf(false) }
     val post: (AppMode) -> Unit = { m -> mainThread.post { state = m; writing = false } }
     LaunchedEffect(target.pkg, paired) { if (paired) RedmagicPerformance.readAppMode(ctx, target.pkg, post) }
-    ModeNote(
-        if (target.forRom != null) stringResource(R.string.redmagic_app_rom_hint, target.label, target.forRom)
-        else stringResource(R.string.redmagic_app_hint, target.label),
-    )
+    ModeNote(stringResource(R.string.redmagic_app_hint, target.label))
     if (!paired) {
         ModeNote(stringResource(R.string.redmagic_perf_unpaired))
         return
@@ -125,7 +116,7 @@ private fun AppChoices(target: ModeTarget.App, paired: Boolean) {
         is AppMode.Failed -> ModeNote(stringResource(R.string.redmagic_app_failed, s.why))
         AppMode.NotListed -> ModeNote(stringResource(R.string.redmagic_app_not_listed, target.label))
         is AppMode.Held -> {
-            ModeNote(stringResource(R.string.redmagic_app_held, heldLabel(s.value)))
+            ModeNote(stringResource(R.string.redmagic_app_held, redmagicHeldLabel(s.value)))
             if (s.diablo) ModeNote(stringResource(R.string.redmagic_app_diablo))
             else for (mode in RedmagicPerformance.CHOICES - RedmagicPerformance.LEAVE) {
                 TextButton(
