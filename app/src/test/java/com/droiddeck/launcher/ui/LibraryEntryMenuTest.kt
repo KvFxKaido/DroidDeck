@@ -50,6 +50,19 @@ class LibraryEntryMenuTest {
         assertEquals(1, removed)
     }
 
+    @Test fun aRenamedRomKeepsItsNewNameInItsMenuAndItsModeHint() {
+        val game = AndroidEmulators.Game(AndroidEmulators.systems.first { it.id == "ps2" }, "GT4", File("/roms/ps2/gt4.iso"))
+        val entry = renamedEntries(romEntries(listOf(game)), mapOf(game.key to "Gran Turismo 4")).single()
+        compose.setContent {
+            DroidDeckTheme { RomGameDialog(entry.title, game, emptyList(), null, onPick = {}, onClear = {}, onSystemDefault = {}, onArt = {}) {} }
+        }
+        val app = RuntimeEnvironment.getApplication()
+        compose.onNodeWithText(app.getString(R.string.library_rom_game_emulator, "Gran Turismo 4")).assertIsDisplayed()
+        val emulator = AndroidEmulators.Installed(AndroidEmulators.recipes.first { it.system == "ps2" }, "example.ps2", "PS2")
+        val target = modeTarget(entry, mapOf("ps2" to listOf(emulator)), emptyMap(), emptyMap())
+        assertEquals(ModeTarget.App("example.ps2", "PS2", forRom = "Gran Turismo 4", game = game.key), target)
+    }
+
     @Test fun anEntryThatIsFoundAutomaticallyOffersNoRemove() {
         show("GT4", onRemove = null)
         compose.onNodeWithText(text(R.string.common_hide)).assertIsDisplayed()
