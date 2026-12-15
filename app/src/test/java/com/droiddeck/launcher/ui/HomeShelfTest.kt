@@ -74,4 +74,25 @@ class HomeShelfTest {
         ShelfState.leave(null)
         assertEquals(null, ShelfState.takeReturn())
     }
+
+    @Test
+    fun componentsOpensItsOwnPageInsteadOfASection() {
+        var opened = 0
+        ShelfState.showing = true
+        ShelfState.openTab("components") { opened++ }
+        assertEquals(false, ShelfState.showing)
+        assertEquals(null, ShelfState.takeReturn())
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun anotherTabIsTheSectionTheFrontEndReturnsTo() {
+        var opened = 0
+        ShelfState.showing = true
+        ShelfState.openTab("games") { opened++ }
+        assertEquals(false, ShelfState.showing)
+        assertEquals("games", ShelfState.takeReturn())
+        assertEquals(0, opened)
+        ShelfState.leave(null)
+    }
 }
