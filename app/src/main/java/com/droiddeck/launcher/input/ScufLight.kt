@@ -82,15 +82,16 @@ object ScufLight {
         val buf = ByteArray(64)
         var nextPing = android.os.SystemClock.uptimeMillis() + KEEP_ALIVE_MS
         var drained = 0L
-        val last = HashMap<String, String>()
+        var paddles = 0
         while (on && connection === conn) {
             val r = i?.let { conn.bulkTransfer(it, buf, buf.size, 200) } ?: run { Thread.sleep(200); 0 }
             if (r > 0) {
                 drained++
-                // Paddle decoding: every report that differs from the last one of its kind.
-                val kind = hex(buf.copyOf(minOf(r, 3)))
-                val body = hex(buf.copyOf(r))
-                if (last[kind] != body) { last[kind] = body; log(app, "report $body") }
+                // Report 03 01 02 carries the buttons in software mode; byte 5 holds the paddles (0x04-0x20) and side buttons.
+                if (r > 5 && buf[0] == 0x03.toByte() && buf[1] == 0x01.toByte() && buf[2] == 0x02.toByte()) {
+                    val mask = buf[5].toInt() and 0x3c
+                    if (mask != paddles) { paddles = mask; sendPaddles(app, mask) }
+                }
             }
             if (android.os.SystemClock.uptimeMillis() >= nextPing) {
                 nextPing += KEEP_ALIVE_MS
@@ -100,6 +101,24 @@ object ScufLight {
         }
     }
 
+    /** The SCUF bridge presses the face buttons the paddles stand for; see `scuf-bridge.c`, PADDLE_PORT. */
+    private var paddleSocket: java.net.Socket? = null
+
+    private fun sendPaddles(app: Context, mask: Int) {
+        for (attempt in 0..1) {
+            val sock = paddleSocket ?: runCatching { java.net.Socket("127.0.0.1", 47123).also { it.tcpNoDelay = true; paddleSocket = it } }
+                .onFailure { log(app, "paddles: bridge not reachable (${it.message})") }.getOrNull() ?: return
+            if (runCatching { sock.getOutputStream().apply { write(mask); flush() } }.isSuccess) return
+            runCatching { sock.close() }
+            paddleSocket = null
+        }
+    }
+
+    private fun closePaddles() {
+        paddleSocket?.let { s -> runCatching { s.getOutputStream().apply { write(0); flush() } }; runCatching { s.close() } }
+        paddleSocket = null
+    }
+
     private fun stop(app: Context, why: String) {
         val conn = connection
         on = false
@@ -107,6 +126,7 @@ object ScufLight {
         thread = null
         if (conn != null) {
             Thread({
+                closePaddles()
                 runCatching { sendOn(app, conn, "hardware mode", bytes(0x02, 0x09, 0x01, 0x03, 0x00, 0x01)) }
                 iface?.let { runCatching { conn.releaseInterface(it) } }
                 runCatching { conn.close() }
