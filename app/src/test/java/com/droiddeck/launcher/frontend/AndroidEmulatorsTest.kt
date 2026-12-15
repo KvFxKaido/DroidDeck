@@ -99,6 +99,16 @@ class AndroidEmulatorsTest {
         assertEquals(a, AndroidEmulators.choose(both, forGame = "uninstalled.package", forSystem = a.packageName))
         assertNull(AndroidEmulators.choose(both, forGame = null, forSystem = null))
         assertEquals(a, AndroidEmulators.choose(listOf(a), forGame = b.packageName, forSystem = null))
+
+        val system = AndroidEmulators.systems.first { it.id == "ps2" }
+        val game = AndroidEmulators.Game(system, "GT4", File("/roms/ps2/gt4.iso"))
+        val other = AndroidEmulators.Game(system, "ICO", File("/roms/ps2/ico.iso"))
+        val installed = mapOf("ps2" to both)
+        val forGame = mapOf(game.file.path to b.packageName)
+        assertEquals(b, AndroidEmulators.chooseFor(game, installed, forGame, mapOf("ps2" to a.packageName)))
+        assertEquals(a, AndroidEmulators.chooseFor(other, installed, forGame, mapOf("ps2" to a.packageName)))
+        assertNull(AndroidEmulators.chooseFor(other, installed, forGame, mapOf("psp" to a.packageName)))
+        assertNull(AndroidEmulators.chooseFor(game, emptyMap(), forGame, emptyMap()))
     }
 
     @Test fun aSharedStoragePathBecomesADocumentUnderTheGrantedFolder() {
