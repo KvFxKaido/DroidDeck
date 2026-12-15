@@ -2391,7 +2391,8 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         }, "finish-abandoned").start()
     }
 
-    override val petBlocked: Boolean get() = false
+    // Docked, the pet belongs on the phone (LabAgentReach); in the front end on the TV it would be out of reach.
+    override val petBlocked: Boolean get() = TvOutput.panelOnPhone(this, if (android.os.Build.VERSION.SDK_INT >= 30) display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

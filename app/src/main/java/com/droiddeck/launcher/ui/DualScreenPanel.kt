@@ -502,12 +502,17 @@ internal fun DualPanelContent(model: DualPanelModel, dim: PhoneDim? = null) {
                     color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (com.droiddeck.launcher.TvOutput.docked(context)) Row(
+        val docked = com.droiddeck.launcher.TvOutput.docked(context)
+        if (docked && LabAgentReach.petNeedsPermission) Text(
+            stringResource(R.string.lab_pet_float_hint), fontSize = 13.sp, color = colors.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button) { AgentPet.requestFloating(context) }
+                .testTag("dual-pet-float").padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+        if (docked && !LabAgentReach.petOnPhone) Row(
             Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.signal.copy(alpha = 0.16f))
-                .clickable(role = Role.Button) {
-                    val display = if (android.os.Build.VERSION.SDK_INT >= 30) (context as? android.app.Activity)?.display?.displayId else null
-                    com.droiddeck.launcher.agent.AgentChatActivity.openOn(context, display ?: android.view.Display.DEFAULT_DISPLAY)
-                }.testTag("dual-agent-chat").padding(horizontal = 18.dp),
+                .clickable(role = Role.Button) { LabAgentReach.openChat(context) }
+                .testTag("dual-agent-chat").padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(pal.signal))
