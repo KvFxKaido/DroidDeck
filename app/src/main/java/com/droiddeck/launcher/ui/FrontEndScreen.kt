@@ -1001,6 +1001,11 @@ private fun FrontEndScreenBody(s: FrontEndState, a: FrontEndActions, page: (@Com
     val exitArmed = !processSettingsPageVisible && !hasBackTarget
     LaunchedEffect(exitArmed, selected) { ExitGesture.reset() }
     BackHandler(enabled = exitArmed && DevPreview.drawer == null) {
+        // With the rail on the phone panel there is no rail to back into here; Back returns to the Shelf it was left from.
+        if (s.dualScreen && s.homePage == com.droiddeck.launcher.core.AppUiPrefs.HOME_PAGE_SHELF && !s.shortcutPicker) {
+            ShelfState.showing = true
+            return@BackHandler
+        }
         when (ExitGesture.back()) {
             2 -> android.widget.Toast.makeText(ctx, R.string.exit_hint_back, android.widget.Toast.LENGTH_SHORT).show()
             3 -> {

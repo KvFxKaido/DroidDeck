@@ -6,7 +6,6 @@ import android.os.Handler
 import android.os.Looper
 import com.droiddeck.launcher.core.WirelessAdbFix
 import com.droiddeck.launcher.input.ScufBridge
-import java.util.concurrent.Executors
 
 /**
  * Docked to a TV, a pad's buttons go to whichever screen was last touched, so one tap on the phone panel strands the
@@ -21,7 +20,6 @@ object TvPad {
     private const val PORT = "scuf-bridge/input0"
 
     private val main = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "tv-pad").apply { isDaemon = true } }
     private var applied: Int? = null
     private var appliedKnown = false
     private var watching = false
@@ -49,7 +47,9 @@ object TvPad {
         if (!WirelessAdbFix.hasSavedPairing(app)) return
         applied = tv
         appliedKnown = true
-        worker.execute {
+        // Marked before the pin runs, so a release asked for while it is still queued is not skipped.
+        if (tv != null) app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, true).apply()
+        TvMouse.worker.execute {
             runCatching {
                 val out = if (tv != null) TvMouse.assoc(app, "add $tv '$PORT'") else TvMouse.assoc(app, "remove '$PORT'")
                 app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, tv != null).apply()
