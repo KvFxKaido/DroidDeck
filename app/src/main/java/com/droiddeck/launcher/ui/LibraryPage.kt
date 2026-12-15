@@ -429,7 +429,7 @@ internal fun LibraryPage(
     LaunchedEffect(s.romsDir) { AndroidRoms.refresh(ctx, s.romsDir) }
     val roms = if (s.shortcutPicker) emptyList() else AndroidRoms.games
     var choosingRom by remember { mutableStateOf<AndroidEmulators.Game?>(null) }
-    var romMenu by remember { mutableStateOf<AndroidEmulators.Game?>(null) }
+    var romMenu by remember { mutableStateOf<LibraryEntry?>(null) }
     var appMenu by remember { mutableStateOf<LibraryEntry?>(null) }
     var modeFor by remember { mutableStateOf<ModeTarget?>(null) }
     var artFor by remember { mutableStateOf<LibraryArtRequest?>(null) }
@@ -706,7 +706,7 @@ internal fun LibraryPage(
                     else if (e.app != null || e.deck != null || e.pin != null) appMenu = e
                     else if (game != null) {
                         if (AndroidRoms.installed[game.system.id].isNullOrEmpty() && !LibraryHidden.isHidden(e)) android.widget.Toast.makeText(ctx, ctx.getString(R.string.library_rom_no_emulator, game.system.name), android.widget.Toast.LENGTH_LONG).show()
-                        else romMenu = game
+                        else romMenu = e
                     }
                 },
                 soundMode = soundMode,
@@ -735,7 +735,7 @@ internal fun LibraryPage(
                 LibraryEntryDetail(
                     e, engineName, lead, backLabel, LibraryHidden.isHidden(e), onBack = back,
                     onPlay = { playEntry(e) },
-                    onEmulator = e.rom?.let { r -> { romMenu = r } },
+                    onEmulator = if (e.rom != null) ({ romMenu = e }) else null,
                     onPerformance = if (com.droiddeck.launcher.core.RedmagicPerformance.supported(ctx)) {
                         modeTarget(e, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen)?.let { t -> { modeFor = t } }
                     } else null,
@@ -768,19 +768,19 @@ internal fun LibraryPage(
             onRemove = entry.app?.let { app -> { appMenu = null; HomeLibrary.set(ctx, app, false) } },
         ) { appMenu = null }
     }
-    romMenu?.takeIf { preview == LibraryPreview.OFF }?.let { game ->
-        val romEntry = romEntries(listOf(game)).first()
+    romMenu?.takeIf { preview == LibraryPreview.OFF }?.let { entry ->
+        val game = entry.rom ?: return@let
         RomGameDialog(
-            game, AndroidRoms.installed[game.system.id].orEmpty(), AndroidRoms.gameChosen[game.file.path],
+            entry.title, game, AndroidRoms.installed[game.system.id].orEmpty(), AndroidRoms.gameChosen[game.file.path],
             onPick = { target -> romMenu = null; AndroidRoms.chooseForGame(ctx, game, target.packageName) },
             onClear = { romMenu = null; AndroidRoms.chooseForGame(ctx, game, null) },
             onSystemDefault = { romMenu = null; romDefault = game },
-            onArt = { romMenu = null; artFor = LibraryArtRequest(game.key, game.title) },
+            onArt = { romMenu = null; artFor = LibraryArtRequest(entry.key, entry.title) },
             onPerformance = if (com.droiddeck.launcher.core.RedmagicPerformance.supported(ctx)) {
-                modeTarget(romEntry, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen)?.let { t -> { romMenu = null; modeFor = t } }
+                modeTarget(entry, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen)?.let { t -> { romMenu = null; modeFor = t } }
             } else null,
-            hidden = LibraryHidden.isHidden(romEntry),
-            onHide = { romMenu = null; LibraryHidden.set(ctx, romEntry.favoriteKey, null, !LibraryHidden.isHidden(romEntry)) },
+            hidden = LibraryHidden.isHidden(entry),
+            onHide = { romMenu = null; LibraryHidden.set(ctx, entry.favoriteKey, null, !LibraryHidden.isHidden(entry)) },
         ) { romMenu = null }
     }
     modeFor?.let { t -> RedmagicModeDialog(t, s.adbPaired) { modeFor = null } }
