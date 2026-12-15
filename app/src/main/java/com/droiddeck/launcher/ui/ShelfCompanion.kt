@@ -82,6 +82,7 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
             CompanionPerfChip(model)
             CompanionQuitChip(model)
             if (dim != null) CompanionDimChip(dim)
+            LabAgentChips()
             PanelClock()
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -230,7 +231,7 @@ internal fun CompanionQuitChip(model: DualPanelModel) {
 }
 
 @Composable
-private fun CompanionChip(label: String, tag: String, onClick: () -> Unit) {
+internal fun CompanionChip(label: String, tag: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Text(
         label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant, maxLines = 1,
