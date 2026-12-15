@@ -125,12 +125,12 @@ internal fun RomEmulatorDialog(system: String, candidates: List<AndroidEmulators
 
 @Composable
 internal fun RomGameDialog(
-    game: AndroidEmulators.Game, candidates: List<AndroidEmulators.Installed>, forGame: String?,
+    title: String, game: AndroidEmulators.Game, candidates: List<AndroidEmulators.Installed>, forGame: String?,
     onPick: (AndroidEmulators.Installed) -> Unit, onClear: () -> Unit, onSystemDefault: () -> Unit, onArt: () -> Unit, onPerformance: (() -> Unit)? = null, hidden: Boolean = false, onHide: (() -> Unit)? = null, onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.library_rom_game_emulator, game.title)) },
+        title = { Text(stringResource(R.string.library_rom_game_emulator, title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 for (c in candidates) TextButton(onClick = { onPick(c) }, modifier = Modifier.focusGlide(CircleShape)) {
