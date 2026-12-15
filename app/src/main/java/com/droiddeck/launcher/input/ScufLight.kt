@@ -30,7 +30,7 @@ object ScufLight {
     private const val ACTION = "com.droiddeck.launcher.SCUF_LIGHT_PERMISSION"
     private const val KEEP_ALIVE_MS = 15_000L
     const val COLOR = 0xFF0600
-    private const val SOFTWARE_MODE = false
+    private const val SOFTWARE_MODE = true
 
     var on by mutableStateOf(false)
         private set
@@ -82,13 +82,15 @@ object ScufLight {
         val buf = ByteArray(64)
         var nextPing = android.os.SystemClock.uptimeMillis() + KEEP_ALIVE_MS
         var drained = 0L
-        val seen = HashSet<String>()
+        val last = HashMap<String, String>()
         while (on && connection === conn) {
             val r = i?.let { conn.bulkTransfer(it, buf, buf.size, 200) } ?: run { Thread.sleep(200); 0 }
             if (r > 0) {
                 drained++
-                val kind = hex(buf.copyOf(minOf(r, 4)))
-                if (seen.add(kind)) log(app, "first report of kind $kind: ${hex(buf.copyOf(minOf(r, 24)))}")
+                // Paddle decoding: every report that differs from the last one of its kind.
+                val kind = hex(buf.copyOf(minOf(r, 3)))
+                val body = hex(buf.copyOf(r))
+                if (last[kind] != body) { last[kind] = body; log(app, "report $body") }
             }
             if (android.os.SystemClock.uptimeMillis() >= nextPing) {
                 nextPing += KEEP_ALIVE_MS
