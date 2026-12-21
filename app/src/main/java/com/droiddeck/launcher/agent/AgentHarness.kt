@@ -635,8 +635,10 @@ object OpenCode : AgentHarness {
     private const val CUSTOM = "droiddeck"
 
     // `opencode models` lists only what the saved keys reach, so the check that runs it keeps the model list current.
+    // OpenCode 2.x dropped --verbose; fall back to plain `opencode models` when the flag is rejected.
     override val signedIn = listOf("sh", "-c",
-        "mkdir -p /${MODELS.substringBeforeLast('/')}; $binary models --verbose > /$MODELS.$$ 2>/dev/null && mv -f /$MODELS.$$ /$MODELS; rm -f /$MODELS.$$; " +
+        "mkdir -p /${MODELS.substringBeforeLast('/')}; " +
+            "{ $binary models --verbose > /$MODELS.$$ 2>/dev/null || $binary models > /$MODELS.$$ 2>/dev/null; } && mv -f /$MODELS.$$ /$MODELS; rm -f /$MODELS.$$; " +
             "grep -q '\"type\"' /$AUTH 2>/dev/null || [ -e /$FREE ] || grep -q '\"$CUSTOM\"' /$CONFIG 2>/dev/null")
     // Ids are opencode's own (models.dev), so a saved key is what `opencode auth login` would save for that provider.
     override val providers = listOf(
@@ -757,17 +759,31 @@ object OpenCode : AgentHarness {
 
     override fun models(rootfs: File) = listed(rootfs)?.models.orEmpty()
 
-    /** `opencode models --verbose` prints each model's id on a line of its own, then its details as JSON. */
+    /**
+     * Parses `opencode models --verbose` output (id line then JSON block per model) or plain
+     * `opencode models` output (one bare id per line). When no JSON block follows an id, the id
+     * itself is used as the label with no context-window information.
+     */
     @VisibleForTesting
     internal fun listModels(output: String): Pair<List<AgentHarness.Model>, Map<String, Long>> {
         val models = mutableListOf<AgentHarness.Model>()
         val windows = mutableMapOf<String, Long>()
         var id: String? = null
         val json = StringBuilder()
+        fun addBareId(bareId: String) {
+            val label = bareId.substringAfter('/')
+            models += AgentHarness.Model(bareId, label)
+        }
         for (line in output.lineSequence()) {
             val current = id
             if (current == null) {
                 if (MODEL_ID.matches(line)) id = line.trim()
+                continue
+            }
+            if (MODEL_ID.matches(line)) {
+                addBareId(current)
+                json.clear()
+                id = line.trim()
                 continue
             }
             json.appendLine(line)
@@ -782,6 +798,7 @@ object OpenCode : AgentHarness {
             id = null
             json.clear()
         }
+        id?.let { addBareId(it) }
         return models to windows
     }
 

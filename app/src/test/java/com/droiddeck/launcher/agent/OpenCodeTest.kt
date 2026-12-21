@@ -306,6 +306,47 @@ class OpenCodeTest {
         assertTrue(probe.contains("[ -e /root/.config/opencode/.droiddeck-free ]"))
         assertTrue(probe.contains("grep -q '\"droiddeck\"' /root/.config/opencode/opencode.json"))
         assertTrue(probe.contains("models --verbose > /root/.cache/droiddeck/opencode-models.$$"))
+        assertTrue(probe.contains("models > /root/.cache/droiddeck/opencode-models.$$"))
         assertEquals(listOf("/root/.local/bin/android-open", "https://opencode.ai/auth"), OpenCode.signIn)
+    }
+
+    @Test fun bareModelIdsAreAcceptedWhenVerboseFails() {
+        val output = "opencode/deepseek-v4.1-flash-free\nopencode/deepseek-v4.1-flash\nopencode-go/kimi-k3\n"
+        val (models, windows) = OpenCode.listModels(output)
+        assertEquals(
+            listOf(
+                AgentHarness.Model("opencode/deepseek-v4.1-flash-free", "deepseek-v4.1-flash-free"),
+                AgentHarness.Model("opencode/deepseek-v4.1-flash", "deepseek-v4.1-flash"),
+                AgentHarness.Model("opencode-go/kimi-k3", "kimi-k3"),
+            ),
+            models,
+        )
+        assertEquals(emptyMap<String, Long>(), windows)
+    }
+
+    @Test fun mixedVerboseAndBareIdsAreHandled() {
+        val output = """
+            opencode/big-pickle
+            {
+              "id": "big-pickle",
+              "providerID": "opencode",
+              "name": "Big Pickle",
+              "limit": {
+                "context": 200000
+              }
+            }
+            opencode/bare-id
+            opencode/another-bare
+        """.trimIndent()
+        val (models, windows) = OpenCode.listModels(output)
+        assertEquals(
+            listOf(
+                AgentHarness.Model("opencode/big-pickle", "Big Pickle"),
+                AgentHarness.Model("opencode/bare-id", "bare-id"),
+                AgentHarness.Model("opencode/another-bare", "another-bare"),
+            ),
+            models,
+        )
+        assertEquals(mapOf("opencode/big-pickle" to 200000L), windows)
     }
 }
