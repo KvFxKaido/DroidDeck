@@ -224,7 +224,7 @@ class AndroidEmulatorsTest {
     }
 
     @Test fun armsx2AndItsNightlyGetTheGameAsIntentDataInMain() {
-        for (pkg in listOf("com.armsx2", "com.armsx2.nightly")) {
+        for (pkg in listOf("com.armsx2", "com.armsx2.nightly", "com.armsx2.lab")) {
             val launch = AndroidEmulators.launch(target("ps2", AndroidEmulators.recipes.first { it.packageName == pkg }.name, pkg), link, path)
             assertEquals(pkg, launch.packageName)
             assertEquals("com.armsx2.Main", launch.activity)
