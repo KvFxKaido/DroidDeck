@@ -17,7 +17,7 @@ object LabDesktopMouse {
     private const val KEY_SPEED = "lab-desktop-mouse-speed"
     private const val KEY_ACCEL = "lab-desktop-mouse-accel"
     const val DEFAULT_SPEED = 100
-    val speedRange = 50..400
+    val speedRange = 50..600
     const val SPEED_STEP = 25
 
     /** Counts per event below which acceleration adds nothing, so slow, precise moves stay at the set speed. */
