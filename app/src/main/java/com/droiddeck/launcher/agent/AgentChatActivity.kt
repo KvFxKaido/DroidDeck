@@ -9,6 +9,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,7 +47,13 @@ class AgentChatActivity : ComponentActivity() {
         val closable = intent.getBooleanExtra(EXTRA_CLOSABLE, false)
         setContent {
             DroidDeckTheme(appScale = AppUiPrefs.scale(this)) {
-                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                // The window draws under its caption and the status bar; without this padding they cover the close button.
+                val bars = WindowInsets.systemBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout)
+                Column(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                        .then(if (closable) Modifier.windowInsetsPadding(bars) else Modifier)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
                     if (closable) Row(Modifier.fillMaxWidth()) {
                         Spacer(Modifier.weight(1f))
                         HeaderAction(Icons.Outlined.Close, stringResource(R.string.agent_close), size = 36.dp, tag = "agent-chat-close") { finish() }
@@ -58,7 +70,10 @@ class AgentChatActivity : ComponentActivity() {
         /** On [displayId] (the docked phone while the TV shows something else), in its own task like [open]. */
         fun openOn(context: Context, displayId: Int) {
             context.startActivity(
-                Intent(context, AgentChatActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_CLOSABLE, true),
+                // A helper window with its own close button: no entry of its own in recents.
+                Intent(context, AgentChatActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                    .putExtra(EXTRA_CLOSABLE, true),
                 android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle(),
             )
         }
