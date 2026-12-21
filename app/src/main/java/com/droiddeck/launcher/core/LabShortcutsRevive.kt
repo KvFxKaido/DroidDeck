@@ -52,7 +52,13 @@ object LabShortcutsRevive {
         val with = (others + component.flattenToString()).joinToString(":")
         val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         runCatching {
-            WirelessAdbFix.shell(app, "settings put secure $key '$without' && sleep 1 && settings put secure $key '$with'")
+            // Android also switches accessibility off as a whole when no service is bound; without turning it back on
+            // the re-added entry is not bound either.
+            WirelessAdbFix.shell(
+                app,
+                "settings put secure $key '$without' && sleep 1 && settings put secure ${Settings.Secure.ACCESSIBILITY_ENABLED} 1 " +
+                    "&& settings put secure $key '$with'",
+            )
             Log.i(TAG, "re-enabled the shortcuts companion")
         }.onFailure { Log.w(TAG, "could not re-enable the shortcuts companion", it) }
     }
