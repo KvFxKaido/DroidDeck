@@ -3,6 +3,6 @@
     <string name="lab_scuf_bridge">SCUF controller fix in every app</string>
     <string name="lab_scuf_bridge_hint">Presents the SCUF dongle to Android as an Xbox controller, so other apps and emulators get the right buttons and analog triggers. Uses wireless debugging.</string>
     <string name="lab_scuf_bridge_status">Status: %1$s</string>
-    <string name="lab_scuf_light" translatable="false">SCUF light strip: orange-red (experiment)</string>
-    <string name="lab_scuf_light_hint" translatable="false">Sets the strip through the receiver while on. The controller\'s volume and mute keys pause meanwhile.</string>
+    <string name="lab_scuf_light" translatable="false">SCUF light strip: orange-red</string>
+    <string name="lab_scuf_light_hint" translatable="false">Holds the strip at one colour through the receiver, and comes back by itself after a reconnect. The controller\'s volume and mute keys pause meanwhile.</string>
 </resources>

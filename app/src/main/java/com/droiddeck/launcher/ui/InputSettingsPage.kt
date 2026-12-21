@@ -306,9 +306,11 @@ private fun InputSettingsContent(onBack: () -> Unit, onChanged: () -> Unit, embe
                             bridge.enabled,
                         ) { bridge.set(context, it) }
                         val light = com.droiddeck.launcher.input.ScufLight
+                        LaunchedEffect(Unit) { light.load(context) }
                         if (bridge.enabled) ToggleRow(
                             host, "controller-scuf-light", stringResource(R.string.lab_scuf_light),
-                            light.status ?: stringResource(R.string.lab_scuf_light_hint), light.on,
+                            light.status?.let { stringResource(R.string.lab_scuf_bridge_status, it) } ?: stringResource(R.string.lab_scuf_light_hint),
+                            light.enabled,
                         ) { light.set(context, it) }
                     }
                     SettingsGroup(stringResource(R.string.lab_desktop_mouse)) {

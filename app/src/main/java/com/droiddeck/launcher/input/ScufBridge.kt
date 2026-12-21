@@ -57,12 +57,14 @@ object ScufBridge {
         lastCheck = SystemClock.elapsedRealtime()
         apply(app)
         com.droiddeck.launcher.TvPad.sync(app)
+        ScufLight.sync(app)
     }
 
     /** Starts the helper if it is switched on and not running; called when the front end comes back, at most once a minute. */
     fun ensure(context: Context) {
         val app = context.applicationContext
         load(app)
+        ScufLight.sync(app)
         val now = SystemClock.elapsedRealtime()
         if (!enabled || lastCheck?.let { now - it < RECHECK_MS } == true) return
         lastCheck = now
