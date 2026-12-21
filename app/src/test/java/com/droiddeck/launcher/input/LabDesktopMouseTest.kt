@@ -23,4 +23,10 @@ class LabDesktopMouseTest {
         assertTrue(mid > 1f && mid < fast)
         assertEquals(2.5f, fast, 1e-4f)
     }
+
+    @Test
+    fun speedRangeAllows600AndProduces6xGain() {
+        assertTrue(600 in LabDesktopMouse.speedRange)
+        assertEquals(6f, LabDesktopMouse.gain(1f, 0f, 600, false), 0f)
+    }
 }
