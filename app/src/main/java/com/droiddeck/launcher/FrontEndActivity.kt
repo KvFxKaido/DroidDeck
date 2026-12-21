@@ -850,7 +850,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         }
     }
 
-    private val tv by lazy { TvFrontEnd(this, ui, ::ownDisplayId, { launcherStarted }) { navRequest = it } }
+    private val tv by lazy { TvFrontEnd(this, ui, { launcherStarted }) { navRequest = it } }
 
     internal fun followTv(added: Int) = tv.follow(added)
 
