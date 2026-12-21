@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.SystemClock
+import android.view.Display
 import com.droiddeck.launcher.core.AppUiPrefs
 import com.droiddeck.launcher.session.SessionState
 import com.droiddeck.launcher.stores.download.StoreDownloadService
@@ -19,12 +20,14 @@ import com.droiddeck.launcher.ui.DualScreenPanel
 internal class TvFrontEnd(
     private val activity: Activity,
     private val ui: Handler,
-    private val display: () -> Int,
     private val started: () -> Boolean,
     private val landOn: (String) -> Unit,
 ) {
     private val budget = ReclaimBudget()
     private var sessionStartedAt = 0L
+
+    private fun display(): Int =
+        if (android.os.Build.VERSION.SDK_INT >= 30) activity.display?.displayId ?: Display.DEFAULT_DISPLAY else Display.DEFAULT_DISPLAY
 
     /** Docked, the front end is on the TV and its dual-screen panel on the phone. */
     val panelOnPhone: Boolean get() = TvOutput.panelOnPhone(activity, display())
