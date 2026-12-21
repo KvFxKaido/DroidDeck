@@ -552,7 +552,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     private val usbMouse = com.droiddeck.launcher.input.UsbMouse(this, object : com.droiddeck.launcher.input.UsbMouse.Listener {
         override fun onMove(dx: Int, dy: Int) {
             usbMenuHold.onMove(dx, dy)
-            onRelativeMouse(dx.toFloat(), dy.toFloat())
+            onRawMouse(dx.toFloat(), dy.toFloat())
         }
         override fun onButton(index: Int, down: Boolean) {
             if (down) lastUserPressMs = android.os.SystemClock.uptimeMillis()
@@ -7211,6 +7211,12 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         surfaceView.pointerIcon = icon
     }
 
+    /** A mouse's raw counts, scaled in desktop sessions by the Lab desktop mouse speed (touchpads have their own). */
+    private fun onRawMouse(dx: Float, dy: Float) {
+        val gain = if (SessionState.mode == SessionService.MODE_DESKTOP) com.droiddeck.launcher.input.LabDesktopMouse.gain(dx, dy) else 1f
+        onRelativeMouse(dx * gain, dy * gain)
+    }
+
     private fun onRelativeMouse(dx: Float, dy: Float) {
         if (pointerLocked) {
             sendSceneDelta(dx, dy)
@@ -7253,7 +7259,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             MotionEvent.ACTION_MOVE -> {
                 val delta = com.droiddeck.launcher.input.PointerCapture.delta(event)
                 capturedMenuHold.onTravel(com.droiddeck.launcher.input.PointerCapture.travel(event))
-                onRelativeMouse(delta[0], delta[1])
+                onRawMouse(delta[0], delta[1])
             }
             MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {}
             MotionEvent.ACTION_SCROLL -> {
@@ -8019,6 +8025,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     override fun onResume() {
         super.onResume()
         uiHandler.post { deliverLocaleSaveResult() }
+        com.droiddeck.launcher.input.LabDesktopMouse.load(this, force = true)
         com.droiddeck.launcher.agent.AgentDrawer.attach(agentDrawerHost)
         SessionState.freezeScreen = { uiHandler.post { freezeSession() } }
         com.droiddeck.launcher.agent.AgentAttachments.picking = false

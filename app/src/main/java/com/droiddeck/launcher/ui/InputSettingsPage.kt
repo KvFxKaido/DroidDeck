@@ -311,6 +311,14 @@ private fun InputSettingsContent(onBack: () -> Unit, onChanged: () -> Unit, embe
                             light.status ?: stringResource(R.string.lab_scuf_light_hint), light.on,
                         ) { light.set(context, it) }
                     }
+                    SettingsGroup(stringResource(R.string.lab_desktop_mouse)) {
+                        val mouse = com.droiddeck.launcher.input.LabDesktopMouse
+                        LaunchedEffect(Unit) { mouse.load(context) }
+                        SliderRow(stringResource(R.string.lab_desktop_mouse_speed), stringResource(R.string.lab_desktop_mouse_speed_hint),
+                            mouse.speed, mouse.speedRange, step = mouse.SPEED_STEP, format = { "%.2f×".format(it / 100f) }) { mouse.setSpeed(context, it) }
+                        ToggleRow(host, "lab-desktop-mouse-accel", stringResource(R.string.lab_desktop_mouse_accel),
+                            stringResource(R.string.lab_desktop_mouse_accel_hint), mouse.acceleration) { mouse.setAcceleration(context, it) }
+                    }
                     SettingsGroup(stringResource(R.string.shortcuts_title)) { PhysicalShortcutRows() }
                     SettingsGroup(stringResource(R.string.input_latency)) {
                         var measuring by remember { mutableStateOf(InputTiming.enabled) }
