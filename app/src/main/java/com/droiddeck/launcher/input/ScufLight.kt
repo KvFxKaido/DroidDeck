@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 
 /**
  * The SCUF Envision Pro's light strip held at one colour through the receiver's vendor HID interface (4; Corsair's
@@ -100,11 +101,16 @@ object ScufLight {
                 if (!wanted) {
                     thread = null
                     reported = null
+                    asked = null
                     return
                 }
             }
             val ended = runCatching { attempt(app) }.getOrElse { it.message ?: it.javaClass.simpleName }
-            if (ended != null) report(app, ended) else reported = null
+            if (ended == null) {
+                reported = null
+                continue
+            }
+            report(app, ended)
             pause(POLL_MS)
         }
     }
@@ -128,103 +134,142 @@ object ScufLight {
     /** Android grants access per enumeration, so a receiver that comes back is asked for again, once. */
     private fun ask(app: Context, usb: UsbManager, device: UsbDevice) {
         if (asked == device.deviceName) return
-        val intent = PendingIntent.getBroadcast(app, 0, Intent(ACTION).setPackage(app.packageName), PendingIntent.FLAG_MUTABLE)
-        usb.requestPermission(device, intent)
-        asked = device.deviceName
+        runCatching {
+            usb.requestPermission(device, PendingIntent.getBroadcast(app, 0, Intent(ACTION).setPackage(app.packageName), PendingIntent.FLAG_MUTABLE))
+        }.onSuccess { asked = device.deviceName }
     }
 
-    /** Holds the colour until it is switched off (null) or the receiver is lost (why). */
+    /** Holds the colour until it is switched off (null) or the receiver or the helper is lost (why). */
     private fun hold(app: Context, usb: UsbManager, device: UsbDevice): String? {
         // In software mode only the bridge helper presses the paddles' buttons, so without it the controller is left alone.
         val paddles = Paddles()
-        if (!paddles.connect()) return WAITING_FOR_BRIDGE
-        val conn = usb.openDevice(device)
-        if (conn == null) {
-            paddles.close()
-            return "could not open the receiver"
-        }
+        if (!paddles.sync()) return WAITING_FOR_BRIDGE
         try {
-            val intf = (0 until device.interfaceCount).map { device.getInterface(it) }.firstOrNull { it.id == IFACE }
-                ?: return "the receiver has no interface $IFACE"
-            val ends = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
-            val out = ends.firstOrNull { it.direction == UsbConstants.USB_DIR_OUT } ?: return "the receiver has no OUT endpoint"
-            val input = ends.firstOrNull { it.direction == UsbConstants.USB_DIR_IN } ?: return "the receiver has no IN endpoint"
-            if (!conn.claimInterface(intf, true)) return "could not claim interface $IFACE"
-            val buf = ByteArray(64)
+            val conn = usb.openDevice(device) ?: return "could not open the receiver"
             try {
-                for (setup in listOf(SOFTWARE_MODE, OPEN_LIGHTING, colourFrame(COLOR))) {
-                    if (!write(conn, out, setup)) return "the receiver did not take the colour"
-                    val mask = paddleMask(buf, conn.bulkTransfer(input, buf, buf.size, 300))
-                    if (mask != null && !paddles.set(mask)) return WAITING_FOR_BRIDGE
-                }
-                report(app, "on")
-                var nextPing = SystemClock.uptimeMillis() + KEEP_ALIVE_MS
-                var nextLook = SystemClock.uptimeMillis() + POLL_MS
-                // The kernel no longer polls a claimed interface; reports left unread back up and the receiver re-enumerates.
-                while (wanted) {
-                    val before = SystemClock.uptimeMillis()
-                    val read = conn.bulkTransfer(input, buf, buf.size, 200)
-                    val mask = paddleMask(buf, read)
-                    if (mask != null && !paddles.set(mask)) return WAITING_FOR_BRIDGE
-                    val now = SystemClock.uptimeMillis()
-                    if (read <= 0 && now - before < 20) pause(20)
-                    if (now >= nextLook) {
-                        nextLook = now + POLL_MS
-                        if (usb.deviceList[device.deviceName] == null) return "waiting for the receiver"
-                    }
-                    if (now >= nextPing) {
-                        nextPing = now + KEEP_ALIVE_MS
-                        if (!write(conn, out, KEEP_ALIVE)) return "the receiver stopped answering"
-                    }
-                }
-                return null
+                return hold(app, usb, device, conn, paddles)
             } finally {
-                // Without this the controller stays in software mode, its paddles dead, until the receiver is replugged.
-                val restored = (1..2).any { runCatching { write(conn, out, HARDWARE_MODE) }.getOrDefault(false) }
-                if (!restored) log(app, "the controller was not put back in hardware mode")
-                runCatching { conn.releaseInterface(intf) }
+                runCatching { conn.close() }
             }
         } finally {
             paddles.close()
-            runCatching { conn.close() }
+        }
+    }
+
+    private fun hold(app: Context, usb: UsbManager, device: UsbDevice, conn: UsbDeviceConnection, paddles: Paddles): String? {
+        val intf = (0 until device.interfaceCount).map { device.getInterface(it) }.firstOrNull { it.id == IFACE }
+            ?: return "the receiver has no interface $IFACE"
+        val ends = (0 until intf.endpointCount).map { intf.getEndpoint(it) }
+        val out = ends.firstOrNull { it.direction == UsbConstants.USB_DIR_OUT } ?: return "the receiver has no OUT endpoint"
+        val input = ends.firstOrNull { it.direction == UsbConstants.USB_DIR_IN } ?: return "the receiver has no IN endpoint"
+        if (!conn.claimInterface(intf, true)) return "could not claim interface $IFACE"
+        val buf = ByteArray(64)
+        try {
+            for (setup in listOf(SOFTWARE_MODE, OPEN_LIGHTING, colourFrame(COLOR))) {
+                if (!write(conn, out, setup)) return "the receiver did not take the colour"
+                val mask = paddleMask(buf, conn.bulkTransfer(input, buf, buf.size, 300))
+                if (mask != null && !paddles.set(mask)) return WAITING_FOR_BRIDGE
+            }
+            report(app, "on")
+            var nextPing = SystemClock.uptimeMillis() + KEEP_ALIVE_MS
+            var nextLook = SystemClock.uptimeMillis() + POLL_MS
+            // The kernel no longer polls a claimed interface; reports left unread back up and the receiver re-enumerates.
+            while (wanted) {
+                val before = SystemClock.uptimeMillis()
+                val read = conn.bulkTransfer(input, buf, buf.size, 200)
+                val mask = paddleMask(buf, read)
+                if (mask != null && !paddles.set(mask)) return WAITING_FOR_BRIDGE
+                val now = SystemClock.uptimeMillis()
+                if (read <= 0 && now - before < 20) pause(20)
+                if (now >= nextLook) {
+                    nextLook = now + POLL_MS
+                    if (usb.deviceList[device.deviceName] == null) return "waiting for the receiver"
+                    if (!paddles.sync()) return WAITING_FOR_BRIDGE
+                }
+                if (now >= nextPing) {
+                    nextPing = now + KEEP_ALIVE_MS
+                    if (!write(conn, out, KEEP_ALIVE)) return "the receiver stopped answering"
+                }
+            }
+            return null
+        } finally {
+            // First, so a paddle held now is not left pressed while the controller takes its paddles back.
+            paddles.release()
+            if (runCatching { usb.deviceList[device.deviceName] != null }.getOrDefault(true)) {
+                // Without this the controller stays in software mode, its paddles dead, until the receiver is replugged.
+                val restored = (1..2).any { runCatching { write(conn, out, HARDWARE_MODE) }.getOrDefault(false) }
+                if (!restored) log(app, "the controller was not put back in hardware mode")
+            }
+            runCatching { conn.releaseInterface(intf) }
         }
     }
 
     private fun write(conn: UsbDeviceConnection, out: UsbEndpoint, frame: ByteArray): Boolean =
         conn.bulkTransfer(out, frame, frame.size, 500) == frame.size
 
-    /** The paddle state goes to the bridge helper as one byte per change. */
-    private class Paddles {
+    /**
+     * The paddle state goes to the bridge helper as one byte per change. A helper that has gone away closes its end,
+     * which a write does not show until the one after: only a read does, so each use reads first. A helper that came
+     * back holds nothing and is told the current state again.
+     */
+    internal class Paddles(private val port: Int = PADDLE_PORT) {
         private var socket: Socket? = null
-        private var mask = 0
+        private var want = 0
+        private var sent = 0
 
-        fun connect(): Boolean {
-            if (socket != null) return true
-            socket = runCatching {
-                Socket().apply {
-                    tcpNoDelay = true
-                    connect(InetSocketAddress("127.0.0.1", PADDLE_PORT), CONNECT_MS)
-                }
-            }.getOrNull()
-            return socket != null
+        fun set(mask: Int): Boolean {
+            want = mask
+            return sync()
         }
 
-        /** False when the helper could not be told, after one reconnection: the buttons it holds are then unknown. */
-        fun set(mask: Int): Boolean {
-            if (mask == this.mask) return true
+        /** False when no helper could be brought up to date: what it holds, if it is there at all, is unknown. */
+        fun sync(): Boolean {
             repeat(2) {
-                if (connect() && send(mask)) {
-                    this.mask = mask
-                    return true
+                if (connect()) {
+                    if (sent == want) return true
+                    if (send(want)) {
+                        sent = want
+                        return true
+                    }
                 }
                 drop()
             }
             return false
         }
 
+        fun release() {
+            want = 0
+            if (socket != null && sent != 0 && send(0)) sent = 0
+        }
+
         fun close() {
-            if (socket != null) send(0)
+            release()
             drop()
+        }
+
+        private fun connect(): Boolean {
+            if (alive()) return true
+            drop()
+            val helper = InetSocketAddress("127.0.0.1", port)
+            socket = runCatching {
+                Socket().apply {
+                    tcpNoDelay = true
+                    connect(helper, CONNECT_MS)
+                    soTimeout = 1
+                }
+            }.getOrNull()
+            return socket != null
+        }
+
+        private fun alive(): Boolean {
+            val open = socket ?: return false
+            return try {
+                open.getInputStream().read() >= 0
+            } catch (_: SocketTimeoutException) {
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
 
         private fun send(mask: Int): Boolean = runCatching { socket!!.getOutputStream().apply { write(mask); flush() } }.isSuccess
@@ -232,6 +277,7 @@ object ScufLight {
         private fun drop() {
             socket?.let { runCatching { it.close() } }
             socket = null
+            sent = 0
         }
     }
 
@@ -258,7 +304,7 @@ object ScufLight {
         if (text == reported) return
         reported = text
         log(app, text)
-        main.post { if (wanted) status = text }
+        main.post { if (wanted && reported == text) status = text }
     }
 
     private fun log(app: Context, text: String) {
