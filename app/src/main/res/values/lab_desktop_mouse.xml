@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lab_desktop_mouse" translatable="false">Desktop mouse</string>
+    <string name="lab_desktop_mouse_speed" translatable="false">Mouse speed in desktop mode</string>
+    <string name="lab_desktop_mouse_speed_hint" translatable="false">Desktop mode reads the mouse raw, without Android\'s pointer speed. Games are not affected.</string>
+    <string name="lab_desktop_mouse_accel" translatable="false">Mouse acceleration in desktop mode</string>
+    <string name="lab_desktop_mouse_accel_hint" translatable="false">Slow moves stay precise; fast moves cover more of the screen.</string>
+</resources>
