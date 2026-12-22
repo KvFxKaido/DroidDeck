@@ -8510,7 +8510,6 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         if (holder !== outputHolder()) return
         glassesOutputActive = glassesScreen?.holder === holder
         bottomOutputActive = bottomGame?.holder === holder
-        if (::pip.isInitialized) pip.refresh()
         updateOnScreenPad()
         updatePointerCapture()
         if (bottomOutputActive) bottomRecoveries = 0
@@ -8578,7 +8577,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             inPip = pipUi || isInPictureInPictureMode,
             glassesOutput = glassesScreen != null,
             bottomScreenFree = target != null,
-            gameOnMonitor = gameOnMonitor() && !runtimeRemovalBlocked,
+            gameOnMonitor = gameOnMonitor() && !runtimeRemovalBlocked && !TvOutput.keepOnTv(this),
         )
         val shown = if (want) target else null
         val current = bottomGame
@@ -8637,7 +8636,8 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         bottomGame = null
         bottomOutputActive = false
         if (::pip.isInitialized) pip.refresh(true)
-        if (!started && startedScreens == 0) SessionService.setActivityVisible(this, false, sessionActivityDisplayId)
+        if (keptOnTv) reportKeptPicture()
+        else if (!started && startedScreens == 0) SessionService.setActivityVisible(this, false, sessionActivityDisplayId)
         updateOnScreenPad()
         surfaceW = 0
         surfaceH = 0
