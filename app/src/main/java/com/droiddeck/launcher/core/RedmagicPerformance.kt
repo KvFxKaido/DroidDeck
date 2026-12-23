@@ -218,12 +218,14 @@ object RedmagicPerformance {
                 for (target in pkgs) {
                     val now = entry(list, target)
                     if (now == null) { Log.w(TAG, "no entry for $target"); continue }
-                    if (inDiablo(read.diablo, target)) { Log.w(TAG, "Diablo is on for $target"); continue }
                     if (!saved.contains(target)) check(saved.edit().putString(target, now).commit()) { "earlier mode not saved" }
+                    appWanted[target] = mode
+                    if (inDiablo(read.diablo, target)) { Log.i(TAG, "Diablo is on for $target: its mode waits for Diablo to go off"); continue }
                     change(Read(list, read.diablo), target, mode.toString())?.let { list = it }
                     set += target
                 }
-                check(set.isNotEmpty()) { "no entry could take the mode" }
+                if (appWanted.isNotEmpty()) watchAppDiablo(app)
+                check(appWanted.isNotEmpty()) { "no entry could take the mode" }
                 if (list != read.list) WirelessAdbFix.shell(app, writeCommand(list))
                 set
             }.onSuccess {
@@ -232,9 +234,54 @@ object RedmagicPerformance {
         }
     }
 
+    /** The modes [applyAppForGame] set for the game now running, set again when Diablo goes off for their app. */
+    private val appWanted = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private var appDiabloWatch: ContentObserver? = null
+
+    private fun watchAppDiablo(app: Context) {
+        synchronized(watchLock) {
+            if (appDiabloWatch != null) return
+            val main = Handler(Looper.getMainLooper())
+            val watch = object : ContentObserver(main) {
+                override fun onChange(selfChange: Boolean) {
+                    worker.execute { applyAppWanted(app) }
+                    // REDMAGIC may write the app's own mode back just after the Diablo list changes.
+                    main.postDelayed({ worker.execute { applyAppWanted(app) } }, 2_000L)
+                }
+            }
+            runCatching { app.contentResolver.registerContentObserver(Settings.Global.getUriFor(DIABLO), false, watch) }
+                .onSuccess { appDiabloWatch = watch }
+                .onFailure { Log.w(TAG, "the Diablo list is not watched for app modes: ${it.message}") }
+        }
+    }
+
+    private fun unwatchAppDiablo(app: Context) {
+        synchronized(watchLock) {
+            appDiabloWatch?.let { runCatching { app.contentResolver.unregisterContentObserver(it) } }
+            appDiabloWatch = null
+        }
+    }
+
+    private fun applyAppWanted(app: Context) {
+        if (appWanted.isEmpty()) return
+        runCatching {
+            val read = parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read")
+            var list = read.list
+            val set = appWanted.filterKeys { !inDiablo(read.diablo, it) }
+            for ((pkg, mode) in set) change(Read(list, read.diablo), pkg, mode.toString())?.let { list = it }
+            if (list != read.list) {
+                WirelessAdbFix.shell(app, writeCommand(list))
+                Log.i(TAG, "set again after a Diablo change: ${set.keys.joinToString()}")
+                changed()
+            }
+        }.onFailure { Log.w(TAG, "app modes not set after a Diablo change: ${it.message}") }
+    }
+
     /** The emulators' earlier modes, put back once DroidDeck is in front again. One that cannot go back yet (Diablo) stays remembered. */
     fun restoreApps(context: Context) {
         val app = context.applicationContext
+        appWanted.clear()
+        unwatchAppDiablo(app)
         val saved = app.getSharedPreferences(APP_STATE, Context.MODE_PRIVATE)
         if (saved.all.isEmpty()) return
         worker.execute {
