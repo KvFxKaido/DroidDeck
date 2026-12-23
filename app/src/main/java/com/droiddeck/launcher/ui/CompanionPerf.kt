@@ -51,12 +51,13 @@ internal fun CompanionPerfChip(model: DualPanelModel) {
     val app = CompanionQuit.app
     val session = app == null && model.running != null && HomeApp.isActiveSteamSession()
     if (app == null && !session) return
-    val pkg = app?.packageName ?: ctx.packageName
+    // Docked, REDMAGIC runs the mode of the app on the phone's screen: DroidDeck's panel, whatever is on the TV.
+    val pkg = if (app == null || com.droiddeck.launcher.TvOutput.docked(ctx)) ctx.packageName else app.packageName
     var paired by remember(pkg) { mutableStateOf(WirelessAdbFix.hasSavedPairing(ctx)) }
     var held by remember(pkg) { mutableStateOf<AppMode?>(null) }
     var reads by remember(pkg) { mutableIntStateOf(0) }
     var open by remember { mutableStateOf(false) }
-    LaunchedEffect(pkg, paired, reads) {
+    LaunchedEffect(pkg, paired, reads, RedmagicPerformance.revision) {
         held = null
         if (paired) RedmagicPerformance.readAppMode(ctx, pkg) { m -> perfMainThread.post { held = m } }
     }
@@ -87,7 +88,10 @@ internal fun CompanionPerfChip(model: DualPanelModel) {
     if (!open) return
     KeepPhoneLit()
     val closed: () -> Unit = { open = false; reads += 1 }
-    if (app != null) RedmagicModeDialog(ModeTarget.App(app.packageName, app.label), paired, closed)
+    val running = RedmagicPerformance.appGame?.takeIf { app != null && it.pkg == app.packageName }
+    if (app != null) RedmagicModeDialog(
+        ModeTarget.App(app.packageName, app.label, forRom = running?.title, game = running?.game, live = true), paired, closed,
+    )
     else CompanionLiveModeDialog(closed)
 }
 
