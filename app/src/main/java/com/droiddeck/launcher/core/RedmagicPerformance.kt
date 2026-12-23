@@ -201,21 +201,33 @@ object RedmagicPerformance {
     /**
      * A game an Android emulator opens, with a mode of its own: the emulator's entry takes that mode when the game starts
      * from DroidDeck, and the emulator's earlier mode is remembered until [restoreApps] puts it back.
+     * Docked, the game is on the TV while DroidDeck's panel holds the phone's own screen, and REDMAGIC applies the mode
+     * of the app on that screen, so DroidDeck's entry takes the game's mode too.
      */
     fun applyAppForGame(context: Context, pkg: String, game: String) {
         val app = context.applicationContext
         if (!supported(app)) return
         val mode = forGame(app, game)?.takeIf { it != LEAVE } ?: return
+        val pkgs = if (com.droiddeck.launcher.TvOutput.docked(app) && pkg != app.packageName) listOf(pkg, app.packageName) else listOf(pkg)
         worker.execute {
             runCatching {
                 val read = parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read")
-                val now = entry(read.list, pkg) ?: error("no entry for $pkg")
-                check(!inDiablo(read.diablo, pkg)) { "Diablo is on for $pkg" }
                 val saved = app.getSharedPreferences(APP_STATE, Context.MODE_PRIVATE)
-                if (!saved.contains(pkg)) check(saved.edit().putString(pkg, now).commit()) { "earlier mode not saved" }
-                change(read, pkg, mode.toString())?.let { WirelessAdbFix.shell(app, writeCommand(it)) }
+                var list = read.list
+                val set = ArrayList<String>()
+                for (target in pkgs) {
+                    val now = entry(list, target)
+                    if (now == null) { Log.w(TAG, "no entry for $target"); continue }
+                    if (inDiablo(read.diablo, target)) { Log.w(TAG, "Diablo is on for $target"); continue }
+                    if (!saved.contains(target)) check(saved.edit().putString(target, now).commit()) { "earlier mode not saved" }
+                    change(Read(list, read.diablo), target, mode.toString())?.let { list = it }
+                    set += target
+                }
+                check(set.isNotEmpty()) { "no entry could take the mode" }
+                if (list != read.list) WirelessAdbFix.shell(app, writeCommand(list))
+                set
             }.onSuccess {
-                Log.i(TAG, "$pkg set to $mode for $game")
+                Log.i(TAG, "${it.joinToString()} set to $mode for $game")
             }.onFailure { Log.w(TAG, "$pkg not set for $game: ${it.message}") }
         }
     }
