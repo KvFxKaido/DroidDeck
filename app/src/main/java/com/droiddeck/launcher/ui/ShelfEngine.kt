@@ -57,7 +57,7 @@ internal fun shelfEngine(
     }
 }
 
-private fun EngineKind.colour(): Color = when (this) {
+internal fun EngineKind.colour(): Color = when (this) {
     EngineKind.PROTON -> Color(0xFF5AA2FF)
     EngineKind.ANDROID -> Color(0xFF3DDC84)
     EngineKind.EMULATOR -> Color(0xFFFFB340)
@@ -66,7 +66,7 @@ private fun EngineKind.colour(): Color = when (this) {
 }
 
 @Composable
-private fun ShelfEngine.label(): String = name ?: stringResource(
+internal fun ShelfEngine.label(): String = name ?: stringResource(
     when (kind) {
         EngineKind.PROTON -> R.string.home_shelf_engine_proton
         EngineKind.ANDROID -> R.string.home_shelf_engine_android
