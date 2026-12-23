@@ -379,18 +379,22 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
             .menuKey(::menu).controllerConfirm(onClick = ::confirm)
             .focusRequester(focus).focusable(),
     ) {
-        val hints = (maxHeight * 0.078f).coerceIn(30.dp, 48.dp)
-        val dockHeight = (maxHeight * 0.12f).coerceIn(48.dp, 94.dp)
-        val shelfHeight = (maxHeight - dockHeight - hints).coerceAtLeast(1.dp)
-        val step = minOf(maxWidth * 0.1042f, maxWidth / slots.size).coerceAtLeast(48.dp)
+        val hintHeight = (maxHeight * 0.09f).coerceIn(32.dp, 48.dp)
+        val dockHeight = (maxHeight * 0.12f).coerceIn(56.dp, 94.dp)
+        val bottomGap = (maxHeight * 0.018f).coerceAtMost(14.dp)
+        val shelfHeight = (maxHeight - dockHeight - bottomGap).coerceAtLeast(1.dp)
+        val step = minOf(maxWidth * 0.155f, maxWidth / slots.size).coerceAtLeast(48.dp)
         val scroll = rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
         val start = max(0.dp, (maxWidth - step * slots.size) / 2)
         val axis = start + step * (ids.indexOf(DockPrefs.LIBRARY) + 0.5f) - with(density) { scroll.value.toDp() }
+        val separateHints = maxWidth < 560.dp * density.fontScale ||
+            (!position.grid && axis + shelfHeight * 0.13f > maxWidth - 340.dp * density.fontScale)
+        val content = Modifier.fillMaxWidth().height(shelfHeight).padding(top = if (separateHints) hintHeight else 0.dp)
         val filterName = stringResource(if (installedOnly) R.string.shelf_installed else R.string.shelf_favorites)
         if (entries.isEmpty()) {
             Column(
-                Modifier.fillMaxWidth().height(shelfHeight).padding(horizontal = 24.dp),
+                content.padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
                 ShelfFilter("$filterName  ▾", ::filter)
@@ -406,14 +410,14 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
                 if (e.key == resolved.key && currentSlot == null) open(e)
             },
             onMenu = { e -> select(e); itemMenu = e },
-            modifier = Modifier.fillMaxWidth().height(shelfHeight),
+            modifier = content,
         )
         LaunchedEffect(activeDock, ids, step, maxWidth) {
             val center = with(density) { (step * (ids.indexOf(activeDock ?: DockPrefs.LIBRARY) + 0.5f) - maxWidth / 2).roundToPx() }
             scroll.scrollTo(center.coerceAtLeast(0))
         }
         Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = hints).height(dockHeight)
+            Modifier.align(Alignment.BottomCenter).padding(bottom = bottomGap).height(dockHeight)
                 .horizontalScroll(scroll),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -443,7 +447,8 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         ShelfHints(
             position, currentSlot?.let { hasShortcuts(it.id) } == true,
             { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
-            ::menu, back, ::confirm, Modifier.align(Alignment.BottomEnd).padding(end = maxWidth * 0.035f).height(hints),
+            ::menu, back, ::confirm, Modifier.align(Alignment.TopEnd).padding(end = maxWidth * 0.035f).height(hintHeight)
+                .horizontalScroll(rememberScrollState()),
         )
     }
     dockMenu?.let { slot ->
@@ -805,10 +810,7 @@ private fun DockItem(
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onMenu),
         contentAlignment = Alignment.Center,
     ) {
-        when {
-            icon != null -> androidx.compose.foundation.Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(size * 0.83f))
-            glyph != null -> Box(Modifier.size(size * (if (glyph == DockGlyph.DESKTOP || glyph == DockGlyph.TERMINAL) 0.73f else 0.79f)).drawBehind { drawGlyph(glyph, Color.White) })
-        }
+        DockIcon(icon, glyph, (size * 0.8f).coerceAtLeast(40.dp))
         if (onPopout != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).size(size * 0.075f).background(Color(0xFFEDEDED), androidx.compose.foundation.shape.CircleShape))
         anchored()
     }
@@ -881,13 +883,29 @@ private fun PopoutRow(icon: Bitmap?, glyph: DockGlyph?, label: String, header: B
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val size = if (header) 28.dp else 40.dp
-        when {
-            icon != null -> androidx.compose.foundation.Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(size))
-            glyph != null -> Box(Modifier.size(size).drawBehind { drawGlyph(glyph, Color(0xFFEDEDED)) })
-            else -> Box(Modifier.size(size))
-        }
+        DockIcon(icon, glyph, size)
         Text(label, color = Color.White, fontSize = if (header) 17.sp else 18.sp, fontWeight = if (header) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
         if (header) Text("\u2197", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp)
+    }
+}
+
+@Composable
+private fun DockIcon(icon: Bitmap?, glyph: DockGlyph?, size: Dp) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (icon != null) {
+            androidx.compose.foundation.Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize())
+        } else if (glyph != null) {
+            // Lines artwork occupies about 62% of its bitmap. Glyph widths use the 48-unit canvas.
+            val width = when (glyph) {
+                DockGlyph.APPS -> 43f
+                DockGlyph.LIBRARY -> 40.5f
+                DockGlyph.SETTINGS -> 39f
+                DockGlyph.STORES -> 31f
+                DockGlyph.STEAM -> 34f
+                DockGlyph.DESKTOP, DockGlyph.TERMINAL -> 37.4f
+            }
+            Box(Modifier.size(size * (0.62f * 48f / width)).drawBehind { drawGlyph(glyph, Color.White) })
+        }
     }
 }
 
