@@ -383,7 +383,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         val dockHeight = (maxHeight * 0.12f).coerceIn(56.dp, 94.dp)
         val bottomGap = (maxHeight * 0.018f).coerceAtMost(14.dp)
         val shelfHeight = (maxHeight - dockHeight - bottomGap).coerceAtLeast(1.dp)
-        val step = minOf(maxWidth * 0.155f, maxWidth / slots.size).coerceAtLeast(48.dp)
+        val step = 86.dp
         val scroll = rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
         val start = max(0.dp, (maxWidth - step * slots.size) / 2)
