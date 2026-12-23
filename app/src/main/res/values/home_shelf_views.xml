@@ -12,4 +12,5 @@
     <string name="shelf_options" translatable="false">Options</string>
     <string name="shelf_dock" translatable="false">Dock</string>
     <string name="shelf_back" translatable="false">Back</string>
+    <string name="shelf_games" translatable="false">Games</string>
 </resources>
