@@ -64,4 +64,35 @@ class HomeDockTest {
         assertEquals(listOf("page:agent", "app:a/b", "page:steam", "page:games"), dockMove(listOf("page:agent", "app:a/b", "page:games", "page:steam"), "page:games", 1, shown))
         assertEquals(listOf("page:agent", "page:games"), dockMove(listOf("page:agent", "page:games"), "page:games", -1, shown))
     }
+
+    @Test
+    fun dockAndGamesOwnDifferentXActions() {
+        val x = android.view.KeyEvent.KEYCODE_BUTTON_X
+        assertEquals(ShelfCommand.SHORTCUTS, shelfCommand(x, dock = true))
+        assertEquals(ShelfCommand.SWITCH, shelfCommand(x, dock = false))
+        for (dock in listOf(false, true)) {
+            assertEquals(ShelfCommand.SETTINGS, shelfCommand(android.view.KeyEvent.KEYCODE_BUTTON_START, dock))
+            assertNull(shelfCommand(android.view.KeyEvent.KEYCODE_BUTTON_Y, dock))
+            assertNull(shelfCommand(android.view.KeyEvent.KEYCODE_BUTTON_A, dock))
+        }
+    }
+
+    @Test
+    fun enteringAMovedDockUsesLibraryAndItsVisibleNeighbour() {
+        val slots = listOf("page:setup", DockPrefs.LIBRARY, "page:steam")
+        val last = ShelfPosition(4, false)
+        val library = last.copy(dock = DockPrefs.LIBRARY)
+        assertEquals(library, last.move(ShelfCommand.DOWN, 5, slots))
+        assertEquals(library, last.move(ShelfCommand.BACK, 5, slots))
+        assertEquals(library, last.move(ShelfCommand.LEFT, 5, slots))
+        assertEquals(last, library.move(ShelfCommand.UP, 5, slots))
+        val steam = last.move(ShelfCommand.RIGHT, 5, slots)
+        assertEquals("page:steam", steam.dock)
+        assertEquals(steam, steam.move(ShelfCommand.RIGHT, 5, slots))
+        assertEquals(last, steam.move(ShelfCommand.BACK, 5, slots))
+        assertEquals(library, last.move(ShelfCommand.RIGHT, 5, slots.dropLast(1)))
+        val empty = ShelfPosition(-1, false, DockPrefs.LIBRARY)
+        assertEquals(empty, empty.move(ShelfCommand.BACK, 0, slots))
+        assertEquals(empty, empty.move(ShelfCommand.UP, 0, slots))
+    }
 }

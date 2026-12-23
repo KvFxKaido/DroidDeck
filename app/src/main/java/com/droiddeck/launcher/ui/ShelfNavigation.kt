@@ -1,0 +1,77 @@
+package com.droiddeck.launcher.ui
+
+import android.view.KeyEvent
+
+internal const val SHELF_ROWS = 3
+
+internal data class ShelfSelection(val key: String?, val pending: String? = null) {
+    fun resolve(previous: List<String>, keys: List<String>): ShelfSelection {
+        if (keys.isEmpty()) return ShelfSelection(null, pending ?: key)
+        if (pending != null && pending in keys) return ShelfSelection(pending)
+        if (key in keys) return this
+        val old = previous.indexOf(key)
+        if (old >= 0) {
+            val remaining = keys.toHashSet()
+            for (distance in 1..previous.size) {
+                val after = previous.getOrNull(old + distance)
+                if (after in remaining) return copy(key = after)
+                val before = previous.getOrNull(old - distance)
+                if (before in remaining) return copy(key = before)
+            }
+        }
+        return copy(key = keys[old.coerceIn(keys.indices)])
+    }
+}
+
+internal enum class ShelfCommand { UP, DOWN, LEFT, RIGHT, SWITCH, SHORTCUTS, SETTINGS, BACK, CONFIRM }
+
+internal fun shelfCommand(code: Int, dock: Boolean): ShelfCommand? = when (code) {
+    KeyEvent.KEYCODE_DPAD_UP -> ShelfCommand.UP
+    KeyEvent.KEYCODE_DPAD_DOWN -> ShelfCommand.DOWN
+    KeyEvent.KEYCODE_DPAD_LEFT -> ShelfCommand.LEFT
+    KeyEvent.KEYCODE_DPAD_RIGHT -> ShelfCommand.RIGHT
+    KeyEvent.KEYCODE_BUTTON_X -> if (dock) ShelfCommand.SHORTCUTS else ShelfCommand.SWITCH
+    KeyEvent.KEYCODE_BUTTON_START -> ShelfCommand.SETTINGS
+    KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> ShelfCommand.BACK
+    KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> ShelfCommand.CONFIRM
+    else -> null
+}
+
+internal fun ShelfCommand.runOn(down: Boolean, repeats: Int): Boolean =
+    down && (repeats == 0 || this == ShelfCommand.UP || this == ShelfCommand.DOWN ||
+        this == ShelfCommand.LEFT || this == ShelfCommand.RIGHT)
+
+internal data class ShelfPosition(val index: Int, val grid: Boolean, val dock: String? = null) {
+    fun move(command: ShelfCommand, count: Int, slots: List<String>): ShelfPosition {
+        val library = DockPrefs.LIBRARY
+        val focus = copy(grid = false, dock = null)
+        if (command == ShelfCommand.BACK) return when {
+            count == 0 -> copy(dock = library)
+            dock != null || grid -> focus
+            else -> copy(dock = library)
+        }
+        if (command == ShelfCommand.SWITCH) return copy(grid = !grid, dock = null)
+        val dx = when (command) {
+            ShelfCommand.LEFT -> -1
+            ShelfCommand.RIGHT -> 1
+            else -> 0
+        }
+        val dy = when (command) {
+            ShelfCommand.UP -> -1
+            ShelfCommand.DOWN -> 1
+            else -> 0
+        }
+        if (dock != null) {
+            if (dy < 0 && dock == library && count > 0) return focus
+            return copy(dock = slots.getOrNull(slots.indexOf(dock) + dx) ?: dock)
+        }
+        if (grid) {
+            val next = index + dx * SHELF_ROWS + dy
+            return if (index % SHELF_ROWS + dy in 0 until SHELF_ROWS && next in 0 until count) copy(index = next) else this
+        }
+        if (dx != 0 || (dy > 0 && index == count - 1)) {
+            return copy(dock = slots.getOrNull(slots.indexOf(library) + dx.coerceAtLeast(0)) ?: library)
+        }
+        return if (index + dy in 0 until count) copy(index = index + dy) else this
+    }
+}

@@ -95,4 +95,53 @@ class HomeShelfTest {
         assertEquals(0, opened)
         ShelfState.leave(null)
     }
+
+    @Test
+    fun restoredSelectionWaitsForItsSourceUntilTheUserMoves() {
+        val partial = listOf("a", "b")
+        val all = partial + "rom"
+        val loading = ShelfSelection(null, "rom").resolve(emptyList(), partial)
+        assertEquals("a", loading.key)
+        assertEquals(ShelfSelection("rom"), loading.resolve(partial, all))
+        assertEquals(ShelfSelection("b"), ShelfSelection("b").resolve(partial, all))
+    }
+
+    @Test
+    fun filtersAndRenamesPreferTheSameKeyThenItsNearestSurvivingNeighbour() {
+        val previous = listOf("a", "b", "c", "d", "e")
+        val selected = ShelfSelection("c")
+        assertEquals(selected, selected.resolve(previous, previous.reversed()))
+        assertEquals("d", selected.resolve(previous, listOf("b", "d")).key)
+        assertEquals("b", selected.resolve(previous, listOf("b", "e")).key)
+        assertEquals(null, selected.resolve(previous, emptyList()).key)
+        assertEquals(selected, selected.resolve(previous, emptyList()).resolve(emptyList(), previous))
+        assertEquals("x", selected.resolve(previous, listOf("x")).key)
+    }
+
+    @Test
+    fun gridStepsWithinColumnsAndPreservesEveryRowAcrossViewSwitches() {
+        val slots = DockPrefs.DEFAULT
+        for (count in listOf(1, 2, 5, 301)) {
+            for (index in 0 until count) {
+                val grid = ShelfPosition(index, true)
+                fun move(action: ShelfCommand) = grid.move(action, count, slots)
+                assertEquals(ShelfPosition(index, false), move(ShelfCommand.BACK))
+                assertEquals(grid, move(ShelfCommand.SWITCH).move(ShelfCommand.SWITCH, count, slots))
+                assertEquals(if (index % 3 == 0) index else index - 1, move(ShelfCommand.UP).index)
+                assertEquals(if (index % 3 == 2 || index == count - 1) index else index + 1, move(ShelfCommand.DOWN).index)
+                assertEquals(if (index + 3 >= count) index else index + 3, move(ShelfCommand.RIGHT).index)
+                assertEquals(if (index < 3) index else index - 3, move(ShelfCommand.LEFT).index)
+            }
+        }
+    }
+
+    @Test
+    fun onlyDirectionsRepeatAndReleasesNeverRunCommands() {
+        for (action in ShelfCommand.entries) {
+            val repeats = action in listOf(ShelfCommand.LEFT, ShelfCommand.RIGHT, ShelfCommand.UP, ShelfCommand.DOWN)
+            assertEquals(true, action.runOn(down = true, repeats = 0))
+            assertEquals(repeats, action.runOn(down = true, repeats = 3))
+            assertEquals(false, action.runOn(down = false, repeats = 0))
+        }
+    }
 }

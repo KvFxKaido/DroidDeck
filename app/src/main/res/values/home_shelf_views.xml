@@ -1,0 +1,15 @@
+<resources>
+    <string name="shelf_settings" translatable="false">Shelf settings</string>
+    <string name="shelf_installed" translatable="false">Installed</string>
+    <string name="shelf_favorites" translatable="false">Favorites</string>
+    <string name="shelf_show_installed" translatable="false">Show installed</string>
+    <string name="shelf_show_favorites" translatable="false">Show favorites</string>
+    <string name="shelf_focus" translatable="false">Focus</string>
+    <string name="shelf_grid" translatable="false">Grid</string>
+    <string name="shelf_shortcuts" translatable="false">Shortcuts</string>
+    <string name="shelf_launch" translatable="false">Launch</string>
+    <string name="shelf_open" translatable="false">Open</string>
+    <string name="shelf_options" translatable="false">Options</string>
+    <string name="shelf_dock" translatable="false">Dock</string>
+    <string name="shelf_back" translatable="false">Back</string>
+</resources>
