@@ -80,7 +80,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.graphics.drawable.toBitmap
@@ -386,8 +385,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         val step = 86.dp
         val scroll = rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val start = max(0.dp, (maxWidth - step * slots.size) / 2)
-        val axis = start + step * (ids.indexOf(DockPrefs.LIBRARY) + 0.5f) - with(density) { scroll.value.toDp() }
+        val axis = maxWidth * 0.19f
         val separateHints = maxWidth < 560.dp * density.fontScale ||
             (!position.grid && axis + shelfHeight * 0.13f > maxWidth - 340.dp * density.fontScale)
         val content = Modifier.fillMaxWidth().height(shelfHeight).padding(top = if (separateHints) hintHeight else 0.dp)
