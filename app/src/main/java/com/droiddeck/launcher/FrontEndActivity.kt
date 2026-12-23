@@ -3093,7 +3093,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         try {
             runCatching { grantUriPermission(launch.packageName, tree.first, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION) }
             if (!SessionPrefs.soundtracksIngame(this)) com.droiddeck.launcher.playback.SoundtrackController.pause(this)
-            com.droiddeck.launcher.core.RedmagicPerformance.applyAppForGame(this, launch.packageName, game.key)
+            com.droiddeck.launcher.core.RedmagicPerformance.applyAppForGame(this, launch.packageName, game.key, game.title)
             startActivity(intent)
             if (TvOutput.panelOnPhone(this, display?.displayId ?: Display.DEFAULT_DISPLAY)) com.droiddeck.launcher.ui.CompanionQuit.launched(this, launch.packageName, target.label)
         } catch (e: Exception) {

@@ -31,8 +31,11 @@ internal sealed interface ModeTarget {
     /** A game DroidDeck runs in its own session: its mode is set while it runs and put back after, like a Steam game's. */
     data class Session(val key: String) : ModeTarget
 
-    /** An Android app: REDMAGIC keeps its mode itself, so this edits that. [forRom] names the ROM it would open. */
-    data class App(val pkg: String, val label: String, val forRom: String? = null, val game: String? = null) : ModeTarget
+    /**
+     * An Android app: REDMAGIC keeps its mode itself, so this edits that. [forRom] names the ROM it would open.
+     * [live] is the app running now, on the TV: a pick takes effect at once.
+     */
+    data class App(val pkg: String, val label: String, val forRom: String? = null, val game: String? = null, val live: Boolean = false) : ModeTarget
 }
 
 internal fun modeTarget(e: LibraryEntry, installed: Map<String, List<AndroidEmulators.Installed>>, gameChosen: Map<String, String>, chosen: Map<String, String>): ModeTarget? {
@@ -88,7 +91,10 @@ private fun GameInAppChoices(target: ModeTarget.App, game: String, paired: Boole
     val own = RedmagicPerformance.forGame(ctx, game)
     ModeNote(stringResource(R.string.redmagic_rom_game_hint, target.label, target.forRom ?: ""))
     if (!paired) ModeNote(stringResource(R.string.redmagic_perf_unpaired))
-    val pick: (Int?) -> Unit = { RedmagicPerformance.setForGame(ctx, game, it); onDone() }
+    val pick: (Int?) -> Unit = {
+        if (target.live) RedmagicPerformance.chooseForAppGame(ctx, it) else RedmagicPerformance.setForGame(ctx, game, it)
+        onDone()
+    }
     TextButton(onClick = { pick(null) }, modifier = Modifier.focusGlide(CircleShape)) {
         val label = stringResource(R.string.redmagic_rom_own_mode, target.label)
         Text(if (own == null) stringResource(R.string.redmagic_perf_selected, label) else label)
@@ -120,7 +126,11 @@ private fun AppChoices(target: ModeTarget.App, paired: Boolean) {
             if (s.diablo) ModeNote(stringResource(R.string.redmagic_app_diablo))
             else for (mode in RedmagicPerformance.CHOICES - RedmagicPerformance.LEAVE) {
                 TextButton(
-                    onClick = { writing = true; RedmagicPerformance.writeAppMode(ctx, target.pkg, mode, post) },
+                    onClick = {
+                        writing = true
+                        RedmagicPerformance.writeAppMode(ctx, target.pkg, mode, post)
+                        if (target.live) RedmagicPerformance.followOnPhone(ctx, mode)
+                    },
                     enabled = !writing, modifier = Modifier.focusGlide(CircleShape),
                 ) {
                     val label = redmagicModeLabel(mode)

@@ -204,34 +204,82 @@ object RedmagicPerformance {
      * Docked, the game is on the TV while DroidDeck's panel holds the phone's own screen, and REDMAGIC applies the mode
      * of the app on that screen, so DroidDeck's entry takes the game's mode too.
      */
-    fun applyAppForGame(context: Context, pkg: String, game: String) {
+    fun applyAppForGame(context: Context, pkg: String, game: String, title: String? = null) {
         val app = context.applicationContext
         if (!supported(app)) return
+        appGame = AppGame(pkg, game, title)
         val mode = forGame(app, game)?.takeIf { it != LEAVE } ?: return
         val pkgs = if (com.droiddeck.launcher.TvOutput.docked(app) && pkg != app.packageName) listOf(pkg, app.packageName) else listOf(pkg)
+        worker.execute { applyModes(app, pkgs, mode, "for $game") }
+    }
+
+    /** The Library game now running in an Android app, for the phone companion's mode chip. */
+    class AppGame(val pkg: String, val game: String, val title: String?)
+
+    @Volatile var appGame: AppGame? = null
+        private set
+
+    /**
+     * A mode picked on the phone companion for the Library game on the TV: saved as that game's mode and set now, or,
+     * for its app's own mode, the entries this changed go back to what they held.
+     */
+    fun chooseForAppGame(context: Context, mode: Int?) {
+        val app = context.applicationContext
+        val running = appGame ?: return
+        setForGame(app, running.game, mode)
+        if (mode != null && mode != LEAVE) {
+            applyAppForGame(app, running.pkg, running.game, running.title)
+            return
+        }
         worker.execute {
             runCatching {
                 val read = parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read")
                 val saved = app.getSharedPreferences(APP_STATE, Context.MODE_PRIVATE)
-                var list = read.list
-                val set = ArrayList<String>()
-                for (target in pkgs) {
-                    val now = entry(list, target)
-                    if (now == null) { Log.w(TAG, "no entry for $target"); continue }
-                    if (!saved.contains(target)) check(saved.edit().putString(target, now).commit()) { "earlier mode not saved" }
-                    appWanted[target] = mode
-                    if (inDiablo(read.diablo, target)) { Log.i(TAG, "Diablo is on for $target: its mode waits for Diablo to go off"); continue }
-                    change(Read(list, read.diablo), target, mode.toString())?.let { list = it }
-                    set += target
-                }
-                if (appWanted.isNotEmpty()) watchAppDiablo(app)
-                check(appWanted.isNotEmpty()) { "no entry could take the mode" }
-                if (list != read.list) WirelessAdbFix.shell(app, writeCommand(list))
-                set
-            }.onSuccess {
-                Log.i(TAG, "${it.joinToString()} set to $mode for $game")
-            }.onFailure { Log.w(TAG, "$pkg not set for $game: ${it.message}") }
+                val earlier = saved.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
+                val (list, done) = putBackApps(read, earlier)
+                if (list != null) WirelessAdbFix.shell(app, writeCommand(list))
+                saved.edit().apply { done.forEach { remove(it) } }.commit()
+                done.forEach { appWanted.remove(it) }
+                changed()
+                Log.i(TAG, "${running.game} back on its app's own mode: $done")
+            }.onFailure { Log.w(TAG, "${running.game} not put back on its app's own mode: ${it.message}") }
         }
+    }
+
+    /**
+     * Docked, REDMAGIC applies the mode of the app on the phone's own screen, which is DroidDeck's panel, so a mode
+     * picked for the app on the TV is set on DroidDeck's entry too, and put back when the front end returns.
+     */
+    fun followOnPhone(context: Context, mode: Int) {
+        val app = context.applicationContext
+        if (!supported(app) || mode !in CHOICES || mode == LEAVE || !com.droiddeck.launcher.TvOutput.docked(app)) return
+        worker.execute { applyModes(app, listOf(app.packageName), mode, "for the app on the TV") }
+    }
+
+    /** On [worker]: each entry takes [mode], its earlier value kept for [restoreApps]; one in Diablo waits for it to go off. */
+    private fun applyModes(app: Context, pkgs: List<String>, mode: Int, why: String) {
+        runCatching {
+            val read = parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read")
+            val saved = app.getSharedPreferences(APP_STATE, Context.MODE_PRIVATE)
+            var list = read.list
+            val set = ArrayList<String>()
+            for (target in pkgs) {
+                val now = entry(list, target)
+                if (now == null) { Log.w(TAG, "no entry for $target"); continue }
+                if (!saved.contains(target)) check(saved.edit().putString(target, now).commit()) { "earlier mode not saved" }
+                appWanted[target] = mode
+                if (inDiablo(read.diablo, target)) { Log.i(TAG, "Diablo is on for $target: its mode waits for Diablo to go off"); continue }
+                change(Read(list, read.diablo), target, mode.toString())?.let { list = it }
+                set += target
+            }
+            if (appWanted.isNotEmpty()) watchAppDiablo(app)
+            check(appWanted.isNotEmpty()) { "no entry could take the mode" }
+            if (list != read.list) WirelessAdbFix.shell(app, writeCommand(list))
+            changed()
+            set
+        }.onSuccess {
+            Log.i(TAG, "${it.joinToString()} set to $mode $why")
+        }.onFailure { Log.w(TAG, "${pkgs.joinToString()} not set $why: ${it.message}") }
     }
 
     /** The modes [applyAppForGame] set for the game now running, set again when Diablo goes off for their app. */
@@ -281,6 +329,7 @@ object RedmagicPerformance {
     fun restoreApps(context: Context) {
         val app = context.applicationContext
         appWanted.clear()
+        appGame = null
         unwatchAppDiablo(app)
         val saved = app.getSharedPreferences(APP_STATE, Context.MODE_PRIVATE)
         if (saved.all.isEmpty()) return
