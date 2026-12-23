@@ -59,8 +59,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.droiddeck.launcher.R
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal val SHELF_RING = Color(0xFFF2F2F2)
+
+/** Follows Android's animation scale and DroidDeck's own animation switch; at 0 the Shelf snaps. */
+private fun <T> shelfTween(ms: Int) = tween<T>((ms * Motion.scale).roundToInt())
 private val detailStyle = TextStyle(shadow = Shadow(Color.Black, blurRadius = 8f))
 
 @OptIn(ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -74,14 +78,14 @@ internal fun ShelfViews(
     SharedTransitionLayout(modifier) {
         AnimatedContent(
             targetState = position.grid, modifier = Modifier.fillMaxSize(),
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) }, label = "Shelf view",
+            transitionSpec = { fadeIn(shelfTween(220)) togetherWith fadeOut(shelfTween(180)) }, label = "Shelf view",
         ) { grid ->
             val visibility = this
             val tile: @Composable (Int, Dp, Modifier) -> Unit = { i, size, placement ->
                 val entry = entries[i]
                 val active = i == position.index
                 val shared = if (active) Modifier.sharedElement(
-                    rememberSharedContentState(entry.key), visibility, boundsTransform = { _, _ -> tween(220) },
+                    rememberSharedContentState(entry.key), visibility, boundsTransform = { _, _ -> shelfTween(220) },
                 ) else Modifier
                 ShelfTile(
                     entry, size, active && position.dock == null,
@@ -134,12 +138,12 @@ private fun ShelfStack(
             val distance = i - index
             val outer = abs(distance) == 2
             val offset by animateDpAsState(
-                side * (if (outer) 0.792f else 0.921f) * distance.toFloat(), tween(200), label = "Cover position",
+                side * (if (outer) 0.792f else 0.921f) * distance.toFloat(), shelfTween(200), label = "Cover position",
             )
             val size by animateDpAsState(
-                side * when { outer -> 0.49f; distance == 0 -> 1f; else -> 0.565f }, tween(200), label = "Cover size",
+                side * when { outer -> 0.49f; distance == 0 -> 1f; else -> 0.565f }, shelfTween(200), label = "Cover size",
             )
-            val opacity by animateFloatAsState(if (outer) 0.43f else if (distance == 0) 1f else 0.84f, tween(200), label = "Cover fade")
+            val opacity by animateFloatAsState(if (outer) 0.43f else if (distance == 0) 1f else 0.84f, shelfTween(200), label = "Cover fade")
             tile(i, size, Modifier.align(Alignment.CenterStart).offset(x - size / 2, offset)
                 .zIndex(if (distance == 0) 1f else 0f).graphicsLayer { alpha = opacity })
         }
@@ -189,7 +193,7 @@ private fun ShelfGrid(
             horizontalArrangement = Arrangement.spacedBy(columnGap), verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
             itemsIndexed(entries, key = { _, e -> e.key }) { i, _ ->
-                val scale by animateFloatAsState(if (i == index) 1.07f else 1f, tween(200), label = "Grid selection")
+                val scale by animateFloatAsState(if (i == index) 1.07f else 1f, shelfTween(200), label = "Grid selection")
                 tile(i, side, Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
             }
         }
@@ -222,7 +226,7 @@ internal fun ShelfHints(
         }, onX)
         ShelfHint("Y", R.string.shelf_options, onMenu)
         ShelfHint("B", when {
-            dock -> R.string.home_shelf_options
+            dock -> R.string.shelf_games
             position.grid -> R.string.shelf_back
             else -> R.string.shelf_dock
         }, onBack)
