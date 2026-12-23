@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -69,6 +70,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -611,21 +613,26 @@ private fun ShelfArtChooser(e: LibraryEntry, onClose: () -> Unit) {
 
 internal class ShelfMenuRow(val label: String, val checked: Boolean? = null, val onClick: () -> Unit)
 
-// One menu style for the whole shelf: the Shelf menu and every item menu.
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun ShelfMenuFocus(first: FocusRequester) {
+    val input = LocalInputModeManager.current
+    LaunchedEffect(first) {
+        // Android keeps touch mode through gamepad button presses.
+        input.requestInputMode(InputMode.Keyboard)
+        focusSoon { first }
+    }
+}
+
 @Composable
 internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String? = null, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        repeat(10) {
-            androidx.compose.runtime.withFrameNanos { }
-            if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect
-        }
-    }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.controllerBack(onDismiss),
         title = { Text(title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         text = {
+            ShelfMenuFocus(first)
             androidx.compose.foundation.layout.Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -646,7 +653,11 @@ internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String?
             }
         },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss, modifier = Modifier.focusGlide(androidx.compose.foundation.shape.CircleShape)) {
+            androidx.compose.material3.TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.then(if (rows.isEmpty()) Modifier.focusRequester(first) else Modifier)
+                    .controllerConfirm(onClick = onDismiss).focusGlide(androidx.compose.foundation.shape.CircleShape),
+            ) {
                 Text(confirm ?: stringResource(R.string.common_cancel))
             }
         },
@@ -824,16 +835,11 @@ private fun DockPopout(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val provider = remember(density) { with(density) { AboveAnchor(12.dp.roundToPx(), 16.dp.roundToPx()) } }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        repeat(10) {
-            androidx.compose.runtime.withFrameNanos { }
-            if (runCatching { first.requestFocus() }.isSuccess) return@LaunchedEffect
-        }
-    }
     androidx.compose.ui.window.Popup(
         popupPositionProvider = provider, onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
     ) {
+        ShelfMenuFocus(first)
         androidx.compose.foundation.layout.Column(
             Modifier.width(340.dp).heightIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF161616))
                 .onPreviewKeyEvent { event ->

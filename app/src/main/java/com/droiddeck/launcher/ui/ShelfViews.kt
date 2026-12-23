@@ -127,7 +127,7 @@ private fun ShelfStack(
             )
         },
     ) {
-        val side = min(maxHeight * 0.236f, maxWidth * 0.32f)
+        val side = min(maxHeight * 0.257f, maxWidth * 0.32f)
         val x = axis.coerceIn(side / 2 + 6.dp, maxWidth - side / 2 - 6.dp)
         val radius = if (maxHeight >= 210.dp) 2 else 1
         for (i in (index - radius).coerceAtLeast(0)..(index + radius).coerceAtMost(count - 1)) key(i) {
@@ -146,9 +146,9 @@ private fun ShelfStack(
         val right = x <= maxWidth / 2
         val start = if (right) x + side * 0.73f else maxWidth * 0.045f
         val end = if (right) maxWidth * 0.955f else x - side * 0.73f
-        val width = (end - start).coerceAtLeast(1.dp)
-        val font = min(min(maxWidth * 0.032f, maxHeight * 0.074f), width / 8).value.coerceIn(16f, 54f)
-        Column(Modifier.align(Alignment.CenterStart).offset(x = start).width(width)) {
+        val width = min(end - start, maxWidth * 0.48f).coerceAtLeast(1.dp)
+        val font = min(min(maxWidth * 0.032f, maxHeight * 0.09f), width / 8).value.coerceIn(16f, 54f)
+        Column(Modifier.align(Alignment.CenterStart).offset(x = if (right) start else end - width).width(width)) {
             ShelfFilter(filter, onFilter)
             Text(
                 title, fontSize = font.sp, lineHeight = (font * 1.08f).sp, fontWeight = FontWeight.Medium,
@@ -175,17 +175,18 @@ private fun ShelfGrid(
     val state = rememberLazyGridState(initialFirstVisibleItemIndex = (index / SHELF_ROWS - 4).coerceAtLeast(0) * SHELF_ROWS)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val edge = maxWidth * 0.0482f
-        val header = (maxHeight * 0.133f).coerceAtLeast(36.dp)
-        val footer = (maxHeight * 0.103f).coerceAtLeast(26.dp)
+        val header = (maxHeight * 0.12f).coerceAtLeast(32.dp)
+        val footer = (maxHeight * 0.095f).coerceAtLeast(24.dp)
         val height = (maxHeight - header - footer).coerceAtLeast(1.dp)
-        val side = min(height / 3.76f, maxWidth * 0.32f)
-        val gap = side * 0.248f
+        val side = min(height / 3.58f, maxWidth * 0.32f)
+        val rowGap = side * 0.2f
+        val columnGap = ((maxWidth - edge * 2 - side * 10) / 9).coerceIn(side * 0.248f, side * 0.35f)
         ShelfFilter(filter, onFilter, Modifier.padding(start = edge).height(header))
         LazyHorizontalGrid(
             rows = GridCells.Fixed(SHELF_ROWS), state = state,
             modifier = Modifier.fillMaxWidth().padding(top = header).height(height),
-            contentPadding = PaddingValues(horizontal = edge, vertical = (height - side * 3 - gap * 2) / 2),
-            horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap),
+            contentPadding = PaddingValues(horizontal = edge, vertical = (height - side * 3 - rowGap * 2) / 2),
+            horizontalArrangement = Arrangement.spacedBy(columnGap), verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
             itemsIndexed(entries, key = { _, e -> e.key }) { i, _ ->
                 val scale by animateFloatAsState(if (i == index) 1.07f else 1f, tween(200), label = "Grid selection")
