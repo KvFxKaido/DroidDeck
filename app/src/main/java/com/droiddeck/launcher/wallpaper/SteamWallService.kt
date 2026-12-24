@@ -51,15 +51,11 @@ class SteamWallService : WallpaperService() {
         private var lastFrame = 0L
         private var phase = 0f
         private var choreographer: Choreographer? = null
-        private var lastDrawNanos = 0L
+        private val pacer = FramePacer()
         private val tick = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 if (!visible) return
-                val interval = if (WallPrefs.fps(applicationContext) == WallPrefs.MATCH_SCREEN) 0L else 1_000_000_000L / framesPerSecond()
-                if (frameTimeNanos - lastDrawNanos >= interval - SLACK_NANOS) {
-                    lastDrawNanos = frameTimeNanos
-                    runCatching { draw() }
-                }
+                if (pacer.due(frameTimeNanos, framesPerSecond())) runCatching { draw() }
                 if (synchronized(lock) { surfaceLive }) choreographer?.postFrameCallback(this)
             }
         }
@@ -67,6 +63,7 @@ class SteamWallService : WallpaperService() {
         private fun startTicking() {
             val c = choreographer ?: Choreographer.getInstance().also { choreographer = it }
             c.removeFrameCallback(tick)
+            pacer.reset()
             c.postFrameCallback(tick)
         }
 
@@ -260,6 +257,5 @@ class SteamWallService : WallpaperService() {
         const val DRIFT_WRAP_S = 20_000.0
         const val OPAQUE = 0xFF000000.toInt()
         const val REDRAW_WAIT_MS = 200L
-        const val SLACK_NANOS = 2_000_000L
     }
 }
