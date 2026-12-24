@@ -201,13 +201,15 @@ internal fun CompanionDimChip(dim: PhoneDim) {
 @Composable
 internal fun CompanionQuitChip(model: DualPanelModel) {
     val context = LocalContext.current
-    val app = CompanionQuit.app
-    val game = app == null && model.running != null && com.droiddeck.launcher.HomeApp.isActiveSteamSession()
+    val inFront = CompanionQuit.app
+    val game = inFront == null && model.running != null && com.droiddeck.launcher.HomeApp.isActiveSteamSession()
+    val app = inFront ?: CompanionQuit.behind.takeIf { !game }
     if (app == null && !game) return
     var asking by remember { mutableStateOf(false) }
     val busy = CompanionQuit.busy
     Text(
-        stringResource(R.string.companion_quit), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
+        if (app != null && inFront == null) stringResource(R.string.companion_quit_named, app.label) else stringResource(R.string.companion_quit),
+        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFB3261E).copy(alpha = if (busy) 0.5f else 1f))
             .clickable(enabled = !busy, role = Role.Button) { asking = true }
             .testTag("companion-quit").padding(horizontal = 12.dp, vertical = 5.dp),

@@ -26,6 +26,9 @@ internal object CompanionQuit {
     /** The Android app or emulator the front end last opened on the TV, until the front end is back in front. */
     var app by mutableStateOf<Target?>(null)
         private set
+    /** The last such app once the front end is back in front of it: it can still be running. */
+    var behind by mutableStateOf<Target?>(null)
+        private set
     var busy by mutableStateOf(false)
         private set
 
@@ -39,48 +42,94 @@ internal object CompanionQuit {
     fun launched(context: Context, packageName: String, label: String, game: Boolean = true) {
         if (!TvOutput.docked(context) || packageName == context.packageName || packageName in NEVER || !PACKAGE.matches(packageName)) return
         app = Target(packageName, label, game)
+        behind = null
         TvOutput.log(context, "companion: Quit offered for $packageName")
     }
 
     fun clear() {
         app = null
+        behind = null
     }
 
     fun canStopFully(context: Context): Boolean = WirelessAdbFix.hasSavedPairing(context)
 
+    /** The front end is in front again. The app may still run behind it, so Quit stays offered unless it is seen to be gone. */
+    fun returned(context: Context) {
+        val left = app ?: return
+        app = null
+        behind = left
+        val appContext = context.applicationContext
+        if (busy || !canStopFully(appContext)) return
+        Thread({
+            val processes = runCatching { WirelessAdbFix.shell(appContext, LIST_PROCESSES) }.getOrNull() ?: return@Thread
+            if (processes.isBlank() || leftovers(processes, left.packageName).isNotEmpty()) return@Thread
+            main.post { if (behind === left) behind = null }
+        }, "companion-quit-check").start()
+    }
+
+    /** The processes of [packageName] in a list of process names, its `:named` ones included. */
+    internal fun leftovers(processes: String, packageName: String): List<String> =
+        processes.lines().map(String::trim).filter { it == packageName || it.startsWith("$packageName:") }
+
     /**
      * With the Wireless debugging pairing the app is force-stopped, then the front end comes back on the TV.
-     * Without it Android only lets DroidDeck kill a background process, so the front end comes back first.
+     * Without it, or when Wireless debugging does not answer, Android only lets DroidDeck kill a background
+     * process, so the front end comes back first.
      */
     fun quitApp(context: Context, target: Target) {
         if (busy) return
         busy = true
         val appContext = context.applicationContext
-        val fully = canStopFully(appContext)
-        if (!fully) showFrontEnd(appContext)
+        val covered = app === target
         Thread({
-            val result = runCatching {
-                if (fully) {
-                    WirelessAdbFix.shell(appContext, "am force-stop ${target.packageName}")
-                } else {
-                    Thread.sleep(BACKGROUND_WAIT_MS)
-                    appContext.getSystemService(ActivityManager::class.java)?.killBackgroundProcesses(target.packageName)
+            val paired = canStopFully(appContext)
+            val stop = if (paired) runCatching {
+                WirelessAdbFix.shell(appContext, "am force-stop ${target.packageName} && sleep 1 && ($LIST_PROCESSES)")
+            } else null
+            val processes = stop?.getOrNull()
+            if (processes != null) {
+                val left = leftovers(processes, target.packageName)
+                main.post {
+                    busy = false
+                    if (left.isEmpty()) forget(target)
+                    TvOutput.log(appContext, "companion: force-stopped ${target.packageName}, " + when {
+                        processes.isBlank() -> "result not checked"
+                        left.isEmpty() -> "no process left"
+                        else -> "still running: ${left.joinToString()}"
+                    })
+                    if (covered) showFrontEnd(appContext)
+                    if (left.isNotEmpty()) toast(appContext, appContext.getString(R.string.companion_quit_still_running, target.label))
                 }
+                return@Thread
+            }
+            stop?.exceptionOrNull()?.let { TvOutput.log(appContext, "companion: could not force-stop ${target.packageName}: $it") }
+            if (covered) {
+                main.post { showFrontEnd(appContext) }
+                Thread.sleep(BACKGROUND_WAIT_MS)
+            }
+            val closed = runCatching {
+                checkNotNull(appContext.getSystemService(ActivityManager::class.java)).killBackgroundProcesses(target.packageName)
             }
             main.post {
                 busy = false
-                result.onSuccess {
-                    if (app === target) app = null
-                    TvOutput.log(appContext, "companion: ${if (fully) "force-stopped" else "closed in the background"} ${target.packageName}")
-                    if (fully) showFrontEnd(appContext)
-                    else Toast.makeText(appContext, appContext.getString(R.string.companion_quit_background_done, target.label), Toast.LENGTH_LONG).show()
+                closed.onSuccess {
+                    TvOutput.log(appContext, "companion: asked Android to close ${target.packageName} in the background")
+                    val message = if (paired) R.string.companion_quit_unreachable else R.string.companion_quit_background_done
+                    toast(appContext, appContext.getString(message, target.label))
                 }.onFailure { error ->
                     TvOutput.log(appContext, "companion: could not stop ${target.packageName}: $error")
-                    Toast.makeText(appContext, appContext.getString(R.string.companion_quit_failed, target.label, error.message ?: error.toString()), Toast.LENGTH_LONG).show()
+                    toast(appContext, appContext.getString(R.string.companion_quit_failed, target.label, error.message ?: error.toString()))
                 }
             }
         }, "companion-quit").start()
     }
+
+    private fun forget(target: Target) {
+        if (app === target) app = null
+        if (behind === target) behind = null
+    }
+
+    private fun toast(context: Context, message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 
     /** The running Steam game, through the client and then signals: the same request `droiddeckctl quit` sends. */
     fun quitGame(context: Context) {
@@ -116,4 +165,5 @@ internal object CompanionQuit {
     }
 
     private const val BACKGROUND_WAIT_MS = 1500L
+    private const val LIST_PROCESSES = "ps -A -o NAME || true"
 }
