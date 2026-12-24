@@ -38,6 +38,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -87,10 +88,11 @@ private fun Modifier.menuAction(onClick: () -> Unit, role: Role = Role.Button): 
 
 @Composable
 internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String? = null, onDismiss: () -> Unit) {
-    val first = remember { FocusRequester() }
+    val returnFocus = remember { FocusRequester() }
+    var activated by remember { mutableStateOf(0) }
     val colors = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss) {
-        ShelfMenuFocus(first)
+        if (LocalWindowInfo.current.isWindowFocused) ShelfMenuFocus(returnFocus)
         Column(
             Modifier.width(360.dp).heightIn(max = 520.dp).clip(RoundedCornerShape(24.dp))
                 .background(colors.surface).controllerBack(onDismiss).padding(10.dp),
@@ -104,7 +106,7 @@ internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String?
                     color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Row(
-                    Modifier.then(if (rows.isEmpty()) Modifier.focusRequester(first) else Modifier)
+                    Modifier.then(if (rows.isEmpty()) Modifier.focusRequester(returnFocus) else Modifier)
                         .menuAction(onDismiss).heightIn(min = 44.dp).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -121,10 +123,14 @@ internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String?
             ) {
                 rows.forEachIndexed { i, row ->
                     val checked = row.checked
+                    val activate = {
+                        activated = i
+                        row.onClick()
+                    }
                     Row(
-                        Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier)
+                        Modifier.fillMaxWidth().then(if (i == activated.coerceIn(rows.indices)) Modifier.focusRequester(returnFocus) else Modifier)
                             .then(if (checked == null) Modifier else Modifier.semantics { toggleableState = ToggleableState(checked) })
-                            .menuAction(row.onClick, if (checked == null) Role.Button else Role.Checkbox)
+                            .menuAction(activate, if (checked == null) Role.Button else Role.Checkbox)
                             .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
