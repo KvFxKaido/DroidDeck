@@ -84,7 +84,7 @@ internal object CompanionQuit {
         Thread({
             val paired = canStopFully(appContext)
             val stop = if (paired) runCatching {
-                WirelessAdbFix.shell(appContext, "am force-stop ${target.packageName} && sleep 1 && ($LIST_PROCESSES)")
+                WirelessAdbFix.shell(appContext, "am force-stop ${target.packageName} && (${removeCards(target.packageName)}; true) && sleep 1 && ($LIST_PROCESSES)")
             } else null
             val processes = stop?.getOrNull()
             if (processes != null) {
@@ -122,6 +122,16 @@ internal object CompanionQuit {
                 }
             }
         }, "companion-quit").start()
+    }
+
+    /**
+     * Android keeps a force-stopped app's tasks in Recents, so the app looks open there. This removes each task whose
+     * affinity or intent is the package. [launched] only takes names that look like packages, so they are safe in a shell.
+     */
+    internal fun removeCards(packageName: String): String {
+        val p = packageName.replace(".", "\\.")
+        return "for t in \$(dumpsys activity recents | grep -E 'Recent #.*(A=[0-9]+:$p[} ]|I=$p/)' | " +
+            "sed -n 's/.*{[0-9a-f]* #\\([0-9]*\\) .*/\\1/p'); do am stack remove \$t; done"
     }
 
     private fun forget(target: Target) {
