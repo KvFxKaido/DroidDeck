@@ -113,6 +113,7 @@ import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.HomeLibrary
 import com.droiddeck.launcher.R
 import com.droiddeck.launcher.frontend.Library
+import com.droiddeck.launcher.frontend.LibraryArt
 import com.droiddeck.launcher.frontend.Soundtrack
 import com.droiddeck.launcher.frontend.SoundtrackCollections
 import com.droiddeck.launcher.frontend.SoundtrackIndex
@@ -386,6 +387,7 @@ internal fun LibraryPage(
     val androidRemoved = HomeLibrary.removed
     val androidApps = if (s.shortcutPicker) emptyList() else s.androidApps
     var appMenu by remember { mutableStateOf<LibraryEntry?>(null) }
+    var artFor by remember { mutableStateOf<LibraryArtRequest?>(null) }
     val all = remember(soundMode, s.steamGames, s.soundtracks, s.soundtracksEnabled, cloudRows, owned, installedStore, savedSnapshot, favoritesLabel, preview, androidApps, androidAdded, androidRemoved) {
         if (soundMode) s.soundtracks.map { LibraryEntry("sound:${it.appId}", it.source, it.name, it, null, true) } +
             (if (s.soundtracks.isEmpty() && savedSnapshot.favorites.isEmpty() && savedSnapshot.collections.isEmpty()) emptyList() else SoundtrackCollections.games(ctx, favoritesLabel, skipEmptyFavorites = true))
@@ -647,7 +649,7 @@ internal fun LibraryPage(
                     else if (e.app != null) appMenu = e
                 },
                 soundMode = soundMode,
-                wallArt = { wallTiles(all.filterNot(concealed).mapNotNull { entryArt(it, tall = true) }) },
+                wallArt = { wallTiles(all.filterNot(concealed).mapNotNull { entryArt(ctx, it, tall = true) }) },
                 emptyText = when {
                     soundMode && all.isEmpty() -> R.string.soundtracks_empty
                     !soundMode && all.isEmpty() && source == LIBRARY_ALL -> R.string.games_empty
@@ -670,9 +672,11 @@ internal fun LibraryPage(
         if (app != null) AndroidEntryDialog(
             app, favorite = entry.favoriteKey in LibraryFavorites.keys,
             onFavorite = { appMenu = null; LibraryFavorites.toggle(ctx, entry.favoriteKey) },
+            onArt = { appMenu = null; artFor = LibraryArtRequest(entry.key, entry.title) },
             onRemove = { appMenu = null; HomeLibrary.set(ctx, app, false) },
         ) { appMenu = null }
     }
+    artFor?.let { request -> LibraryArtChooser(request, s.storesView) { artFor = null } }
     if (savedDialog) SavedDialog(emptyList(), onOpen = { id -> onSelect("sound:$id") }) { savedDialog = false }
     if (addingSoundtrack) SyncFolderPicker(stringResource(R.string.soundtracks_add_title), null, sharedStorage = true, onDismiss = { addingSoundtrack = false }) { dir ->
         addingSoundtrack = false
@@ -1162,8 +1166,8 @@ internal fun ManageStoresChip() {
     ) { Icon(Icons.Filled.Tune, label, tint = if (hot) colors.onBackground else colors.onSurfaceVariant, modifier = Modifier.size(20.dp)) }
 }
 
-private fun entryArt(e: LibraryEntry, tall: Boolean): Any? {
-    if (e.app != null) return e.app.icon
+private fun entryArt(context: android.content.Context, e: LibraryEntry, tall: Boolean): Any? {
+    if (e.app != null) return LibraryArt.art(context, e.key, tall) ?: e.app.icon
     val inst = e.storeKey?.let { k -> StoresState.installed.firstOrNull { it.key == k } }
     val wide: Any? = e.game?.hero ?: e.item?.imageUrl ?: inst?.sidecar?.hero ?: inst?.sidecar?.cover
     val portrait: Any? = e.game?.art ?: e.item?.tallImageUrl ?: inst?.sidecar?.cover
@@ -1181,8 +1185,9 @@ private fun LibraryTile(e: LibraryEntry, capsule: Boolean, first: Boolean, navig
     val download = e.storeKey?.let { StoresState.download(it) }?.takeIf { it.isActive }
     val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val corner = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
-    val wide = entryArt(e, tall = false)
-    val tall = entryArt(e, tall = true)
+    val ctx = LocalContext.current
+    val wide = entryArt(ctx, e, tall = false)
+    val tall = entryArt(ctx, e, tall = true)
     RequestSize(e)
     val open = {
         val art = if (capsule) tall else wide
@@ -1230,7 +1235,7 @@ private fun LibraryArt(e: LibraryEntry, wide: Any?, tall: Any?, download: Downlo
             )
         }) else null,
         showDetail = LibraryDisplay.size || LibraryDisplay.ratings || hot,
-        inset = e.app != null,
+        inset = e.app != null && wide !is java.io.File,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (LibraryDisplay.size || hot) LibrarySize(e)
@@ -1380,7 +1385,7 @@ private fun LibraryRow(e: LibraryEntry, first: Boolean, navigation: Modifier, ch
     val download = e.storeKey?.let { StoresState.download(it) }?.takeIf { it.isActive }
     val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val corner = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
-    val wide = entryArt(e, tall = false)
+    val wide = entryArt(LocalContext.current, e, tall = false)
     val open = {
         if (e.app == null) placed[0]?.takeIf { it.isAttached }?.let { StoresMotion.markCard(CardMark(e.key, it.boundsInRoot(), corner, (wide as? java.io.File)?.path ?: wide as? String)) }
         onOpen(e.key)
@@ -1411,7 +1416,7 @@ private fun LibraryRow(e: LibraryEntry, first: Boolean, navigation: Modifier, ch
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Box(Modifier.width(96.dp).height(54.dp).clip(RoundedCornerShape(8.dp)).background(artBrush(hueOf(e.title))).graphicsLayer { alpha = if (e.installed || download != null) 1f else 0.55f }) {
-            if (wide != null) AsyncImage(model = wide, contentDescription = null, contentScale = if (e.app != null) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.matchParentSize())
+            if (wide != null) AsyncImage(model = wide, contentDescription = null, contentScale = if (e.app != null && wide !is java.io.File) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.matchParentSize())
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(e.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
