@@ -35,6 +35,14 @@
     <string name="wall_settings_fps" translatable="false">Frame rate (fps)</string>
     <string name="wall_settings_match" translatable="false">Match screen</string>
     <string name="wall_settings_speed" translatable="false">Scroll speed</string>
+    <string name="wall_settings_motion" translatable="false">Speed</string>
+    <string name="wall_settings_style" translatable="false">Style</string>
+    <string name="wall_settings_covers" translatable="false">Game covers</string>
+    <string name="wall_settings_drift" translatable="false">Drift</string>
+    <string name="wall_settings_colors" translatable="false">Colors</string>
+    <string name="wall_settings_resolution" translatable="false">Resolution</string>
+    <string name="wall_settings_auto" translatable="false">Auto</string>
+    <string name="wall_settings_native" translatable="false">Native</string>
     <string name="loading_first_run">First launch also downloads Proton Experimental (about 400 MB) and sets Steam up. After this it starts much faster.</string>
     <string-array name="loading_hints">
         <item>DroidDeck downloads Steam in the background while you set up, so your first launch is quicker.</item>

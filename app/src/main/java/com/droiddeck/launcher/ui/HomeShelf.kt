@@ -185,6 +185,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
     val ctx = LocalContext.current
     val onTv = rememberShelfOnTv()
     if (!onTv) ShelfWallpaper()
+    val drift = if (onTv) com.droiddeck.launcher.wallpaper.rememberDriftBackdrop() else null
     LaunchedEffect(s.navigate) {
         when (s.navigate) {
             null -> Unit
@@ -389,7 +390,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         }
     }
     BoxWithConstraints(
-        Modifier.fillMaxSize().drawBehind { if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear) }
+        Modifier.fillMaxSize().drawBehind { if (drift != null) drift.draw(this) else if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear) }
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .onPreviewKeyEvent { event ->
                 val k = event.nativeKeyEvent
@@ -985,7 +986,7 @@ private fun DrawScope.drawGlyph(glyph: DockGlyph, color: Color) {
     }
 }
 
-/** On a docked TV Android shows only a static image for the phone's live wallpaper, so the Shelf stays plain black there. */
+/** On a docked TV Android shows only a static image for the phone's live wallpaper, so the Shelf draws Drift itself or stays plain black. */
 @Composable
 private fun rememberShelfOnTv(): Boolean {
     val context = LocalContext.current
