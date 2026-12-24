@@ -39,8 +39,8 @@ class SteamWallService : WallpaperService() {
         private var coversRequested = false
         private var drift: Any? = null
         private var driftTime = 0.0
-        private val prefsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            notifyColorsChanged()
+        private val prefsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (WallPrefs.recolors(key)) notifyColorsChanged()
             handler.removeCallbacks(redraw)
             handler.post(redraw)
         }
@@ -185,7 +185,7 @@ class SteamWallService : WallpaperService() {
                 val painter = drift as? DriftPainter ?: runCatching { DriftPainter() }
                     .onFailure { android.util.Log.e("SteamWall", "Drift unavailable", it); WallPrefs.setStyle(applicationContext, WallPrefs.STYLE_COVERS) }
                     .getOrNull()?.also { drift = it } ?: return
-                painter.draw(canvas, w.toInt(), h.toInt(), driftTime.toFloat(), WallPrefs.palette(applicationContext), WallPrefs.native(applicationContext))
+                painter.draw(canvas, w.toInt(), h.toInt(), driftTime.toFloat(), WallPrefs.palette(applicationContext), WallPrefs.native(applicationContext), WallPrefs.silk(applicationContext))
                 return
             }
             if (!coversRequested) {

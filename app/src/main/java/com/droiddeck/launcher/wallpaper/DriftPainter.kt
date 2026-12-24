@@ -35,7 +35,7 @@ class DriftPainter {
     private val rampBitmap = Bitmap.createBitmap(256, 1, Bitmap.Config.ARGB_8888)
     private var paletteIndex = -1
 
-    fun draw(canvas: Canvas, w: Int, h: Int, time: Float, palette: Int, native: Boolean) {
+    fun draw(canvas: Canvas, w: Int, h: Int, time: Float, palette: Int, native: Boolean, look: Silk) {
         if (w <= 0 || h <= 0) return
         usePalette(palette)
         val ratio = w.toFloat() / h
@@ -45,13 +45,13 @@ class DriftPainter {
         val unit = min(w, h).toFloat()
         val pitch = unit * sh / h
         silk.setFloatUniform("dims", w.toFloat(), h.toFloat(), sw.toFloat(), sh.toFloat())
-        silk.setFloatUniform("motion", time, SWELL, FOLDS, sh * (if (ratio < 1f) 0.135f else 0.165f) * WIDTH)
+        silk.setFloatUniform("motion", time, look.swell / 100f, look.folds / 100f, sh * (if (ratio < 1f) 0.135f else 0.165f) * look.width / 100f)
         silk.setFloatUniform(
             "widths",
-            pitch * (0.00048f + 0.005f * (1f - SHARPNESS).pow(1.7f)),
-            pitch * (0.002f + 0.083f * RADIUS.pow(1.45f)),
+            pitch * (0.00048f + 0.005f * (1f - look.sharpness / 100f).pow(1.7f)),
+            pitch * (0.002f + 0.083f * (look.radius / 100f).pow(1.45f)),
         )
-        silk.setFloatUniform("light", OPACITY, 0.41f * GLOW)
+        silk.setFloatUniform("light", look.opacity / 100f, 0.41f * look.glow / 100f)
         canvas.drawColor(Color.BLACK)
         if (sw == w && sh == h) {
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), silkPaint)
@@ -67,17 +67,17 @@ class DriftPainter {
             }
             canvas.drawRenderNode(layer)
         }
-        drawSparks(canvas, w, h, unit, ratio, time)
+        drawSparks(canvas, w, h, unit, ratio, time, look)
     }
 
-    private fun drawSparks(canvas: Canvas, w: Int, h: Int, unit: Float, ratio: Float, t: Float) {
+    private fun drawSparks(canvas: Canvas, w: Int, h: Int, unit: Float, ratio: Float, t: Float, look: Silk) {
         val a = 0.36 * t
-        val n = floor(DUST * 1.2f).toInt().coerceAtMost(MOTES.size)
+        val n = floor(look.dust * 1.2f).toInt().coerceIn(0, MOTES.size)
         for (j in 0 until n) {
             val (u, v, m, f, p) = MOTES[j]
             val x = fract(u + t * (0.004 + 0.009 * m))
             val life = fract(v + t * (0.024 + 0.023 * f))
-            val y = center(x, a, ratio) + (0.5 - life) * (0.28 + 0.39 * p) + 0.036 * sin(x * 9 + p * TAU + a)
+            val y = center(x, a, ratio, look.swell / 100.0) + (0.5 - life) * (0.28 + 0.39 * p) + 0.036 * sin(x * 9 + p * TAU + a)
             val r = max(0.48, unit / 770.0 * (0.48 + 1.35 * m * m)).toFloat()
             val pulse = 0.5 + 0.5 * sin(1.1 * t + TAU * p)
             val alpha = sin(life * PI).pow(2) * (0.26 + 0.52 * pulse * pulse * pulse)
@@ -117,16 +117,7 @@ class DriftPainter {
 
     companion object {
         private const val TAU = 2 * PI
-        // Drift's Silk defaults: Speed 0.62, Width 100, Swell 100, Folds 100, Sharpness 78, Opacity 60, Glow 58, Radius 42, Dust 72.
         const val SPEED = 0.62f
-        private const val WIDTH = 1f
-        private const val SWELL = 1f
-        private const val FOLDS = 1f
-        private const val SHARPNESS = 0.78f
-        private const val OPACITY = 0.60f
-        private const val GLOW = 0.58f
-        private const val RADIUS = 0.42f
-        private const val DUST = 72f
         private const val SPARK_CORE = 0xFFEDF5FF.toInt()
 
         val PALETTES = listOf(
@@ -151,9 +142,9 @@ class DriftPainter {
 
         private fun fract(v: Double) = v - floor(v)
 
-        private fun center(x: Double, a: Double, ratio: Float): Double {
+        private fun center(x: Double, a: Double, ratio: Float, swell: Double): Double {
             val phone = ((1.35 - ratio) / 0.88).coerceIn(0.0, 1.0)
-            return 0.5 + SWELL * ((0.124 + 0.025 * sin(a * 0.42)) * sin(5.65 * x - 0.38 - a) + 0.039 * sin(8.5 * x + 1.5 - 0.51 * a) +
+            return 0.5 + swell * ((0.124 + 0.025 * sin(a * 0.42)) * sin(5.65 * x - 0.38 - a) + 0.039 * sin(8.5 * x + 1.5 - 0.51 * a) +
                 phone * 0.26 * (0.5 - x) + 0.035 * sin(a * 0.71))
         }
 
@@ -248,3 +239,15 @@ half4 main(float2 p) {
 """
     }
 }
+
+/** Drift's Light & motion sliders, in percent as its page showed them. */
+data class Silk(
+    val sharpness: Int = 78,
+    val opacity: Int = 60,
+    val glow: Int = 58,
+    val radius: Int = 42,
+    val width: Int = 100,
+    val swell: Int = 100,
+    val folds: Int = 100,
+    val dust: Int = 72,
+)
