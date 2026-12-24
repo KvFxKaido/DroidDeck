@@ -171,6 +171,7 @@ object TvOutput {
         watching = true
         val app = activity.applicationContext
         val settled = SettledDisplay(main, SETTLE_MS) { displayId ->
+            LabSmartCastCard.tvConnected(app)
             val target = frontEnd.get()
             if (target == null || target.isDestroyed) log(app, "display $displayId added, but no front end is alive to move; Home will put it on the TV")
             else target.followTv(displayId)
