@@ -82,7 +82,7 @@ class WallpaperSettingsActivity : ComponentActivity() {
                         }
                     }
                     Text(getString(R.string.wall_settings_fps), style = MaterialTheme.typography.titleMedium, color = ink)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         WallPrefs.FPS_CHOICES.forEach { choice ->
                             FilterChip(
                                 selected = fps == choice,

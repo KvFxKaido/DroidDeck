@@ -6,7 +6,7 @@ import android.content.SharedPreferences
 import android.os.Build
 
 object WallPrefs {
-    val FPS_CHOICES = listOf(15, 30, 60, MATCH_SCREEN)
+    val FPS_CHOICES = listOf(15, 30, 60, 90, 120, 144, MATCH_SCREEN)
     val SPEED_CHOICES = listOf(0.5f, 1f, 2f)
     const val MATCH_SCREEN = 0
     const val STYLE_COVERS = "covers"
@@ -20,7 +20,7 @@ object WallPrefs {
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    fun fps(context: Context): Int = prefs(context).getInt(KEY_FPS, 30).let { if (it == MATCH_SCREEN) it else it.coerceIn(5, 120) }
+    fun fps(context: Context): Int = prefs(context).getInt(KEY_FPS, 30).let { if (it == MATCH_SCREEN) it else it.coerceIn(5, 144) }
 
     fun speed(context: Context): Float = prefs(context).getFloat(KEY_SPEED, 1f).coerceIn(0.1f, 4f)
 

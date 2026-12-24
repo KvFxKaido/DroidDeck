@@ -48,7 +48,7 @@ fun rememberDriftBackdrop(): DriftBackdrop? {
     val backdrop = remember { runCatching { DriftBackdrop(context) }.getOrNull() } ?: return null
     LaunchedEffect(backdrop) {
         var last = 0L
-        var lastShown = 0L
+        val pacer = FramePacer()
         var t = 0.0
         while (true) {
             withFrameNanos { now ->
@@ -57,12 +57,7 @@ fun rememberDriftBackdrop(): DriftBackdrop? {
                     t = (t + step * DriftPainter.SPEED * WallPrefs.speed(context)) % WRAP_S
                 }
                 last = now
-                val fps = WallPrefs.fps(context)
-                val interval = if (fps == WallPrefs.MATCH_SCREEN) 0L else 1_000_000_000L / fps
-                if (now - lastShown >= interval - SLACK_NANOS) {
-                    lastShown = now
-                    backdrop.time.floatValue = t.toFloat()
-                }
+                if (pacer.due(now, WallPrefs.fps(context))) backdrop.time.floatValue = t.toFloat()
             }
         }
     }
@@ -70,5 +65,4 @@ fun rememberDriftBackdrop(): DriftBackdrop? {
 }
 
 private const val MAX_STEP_NANOS = 100_000_000L
-private const val SLACK_NANOS = 2_000_000L
 private const val WRAP_S = 20_000.0
