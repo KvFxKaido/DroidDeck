@@ -1,11 +1,15 @@
 package com.droiddeck.launcher.wallpaper
 
+import android.app.WallpaperColors
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
@@ -32,6 +36,14 @@ class SteamWallService : WallpaperService() {
         private val clip = Path()
         private val art = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         @Volatile private var covers: List<Bitmap> = emptyList()
+        private var coversRequested = false
+        private var drift: Any? = null
+        private var driftTime = 0.0
+        private val prefsChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            notifyColorsChanged()
+            handler.removeCallbacks(redraw)
+            handler.post(redraw)
+        }
         private val lock = Any()
         private val redraw = Runnable { draw() }
         private var visible = false
@@ -65,7 +77,20 @@ class SteamWallService : WallpaperService() {
         private fun framesPerSecond(): Int = WallPrefs.fps(applicationContext)
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
-            handler.post { covers = loadCovers() }
+            WallPrefs.prefs(applicationContext).registerOnSharedPreferenceChangeListener(prefsChanged)
+        }
+
+        override fun onComputeColors(): WallpaperColors? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || WallPrefs.style(applicationContext) != WallPrefs.STYLE_DRIFT) {
+                return super.onComputeColors()
+            }
+            val stops = DriftPainter.PALETTES[WallPrefs.palette(applicationContext).coerceIn(0, DriftPainter.PALETTES.lastIndex)].colors
+            return WallpaperColors(
+                Color.valueOf(stops[0] or OPAQUE),
+                Color.valueOf(stops[1] or OPAQUE),
+                Color.valueOf(Color.BLACK),
+                WallpaperColors.HINT_SUPPORTS_DARK_THEME,
+            )
         }
 
         private fun loadCovers(): List<Bitmap> {
@@ -123,6 +148,7 @@ class SteamWallService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            WallPrefs.prefs(applicationContext).unregisterOnSharedPreferenceChangeListener(prefsChanged)
             synchronized(lock) { surfaceLive = false }
             handler.post {
                 visible = false
@@ -154,6 +180,21 @@ class SteamWallService : WallpaperService() {
         }
 
         private fun render(canvas: Canvas, w: Float, h: Float) {
+            val now = SystemClock.uptimeMillis()
+            val elapsed = if (lastFrame == 0L) 0L else now - lastFrame
+            lastFrame = now
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && WallPrefs.style(applicationContext) == WallPrefs.STYLE_DRIFT) {
+                driftTime = (driftTime + elapsed.coerceAtMost(100L) / 1000.0 * DriftPainter.SPEED * WallPrefs.speed(applicationContext)) % DRIFT_WRAP_S
+                val painter = drift as? DriftPainter ?: runCatching { DriftPainter() }
+                    .onFailure { android.util.Log.e("SteamWall", "Drift unavailable", it); WallPrefs.setStyle(applicationContext, WallPrefs.STYLE_COVERS) }
+                    .getOrNull()?.also { drift = it } ?: return
+                painter.draw(canvas, w.toInt(), h.toInt(), driftTime.toFloat(), WallPrefs.palette(applicationContext), WallPrefs.native(applicationContext))
+                return
+            }
+            if (!coversRequested) {
+                coversRequested = true
+                handler.post { covers = loadCovers() }
+            }
             val pal = Themes.current(applicationContext)
             val bg = pal.background.toArgb()
             val d = resources.displayMetrics.density
@@ -169,9 +210,7 @@ class SteamWallService : WallpaperService() {
             val columns = ((wallW + gap) / (capW + gap)).toInt() + 1
             val perRun = ((wallH + gap) / (capH + gap)).toInt() + 1
             val run = (capH + gap) * perRun
-            val now = SystemClock.uptimeMillis()
-            if (lastFrame != 0L) phase = (phase + (now - lastFrame) * WallPrefs.speed(applicationContext) / DRIFT_MS) % 1f
-            lastFrame = now
+            phase = (phase + elapsed * WallPrefs.speed(applicationContext) / DRIFT_MS) % 1f
             val shift = run * phase
             val px = w / 2f
             val py = h / 2f
@@ -217,6 +256,9 @@ class SteamWallService : WallpaperService() {
         const val MAX_COVERS = 48
         const val TILT = 13f
         const val DRIFT_MS = 50_000L
+        // Keeps float32 trig in the shader precise; the ribbon jumps once per wrap.
+        const val DRIFT_WRAP_S = 20_000.0
+        const val OPAQUE = 0xFF000000.toInt()
         const val REDRAW_WAIT_MS = 200L
         const val SLACK_NANOS = 2_000_000L
     }
