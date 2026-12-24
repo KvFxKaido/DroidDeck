@@ -323,45 +323,69 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
             else -> ShelfState.leave(dockPage(slot.id))
         }
     }
+    // Two presses can land before the next frame: these read the state as it is now.
+    fun dockNow(): String? = dockId?.takeIf { it in ids } ?: DockPrefs.LIBRARY.takeIf { entries.isEmpty() || dockId != null }
+    fun slotNow(): DockSlot? = dockNow()?.let { id -> slots.firstOrNull { it.id == id } }
+    fun gameNow(): LibraryEntry? = entries.getOrNull(keys.indexOf(selection.resolve(previous, keys).key))
+    fun blockedNow(): Boolean = options || itemMenu != null || dockMenu != null || rowMenu != null || addingToDock ||
+        renaming != null || dockRenaming != null || modeFor != null || artFor != null || iconFor != null ||
+        popoutFor != null || popup != null
     fun select(entry: LibraryEntry) {
         selection = ShelfSelection(entry.key)
         dockId = null
     }
     fun confirm() {
-        if (currentSlot != null) activate(currentSlot) else companion?.let { select(it); open(it) }
+        val slot = slotNow()
+        if (slot != null) activate(slot) else gameNow()?.let { select(it); open(it) }
     }
     fun menu() {
-        if (currentSlot != null) dockMenu = currentSlot else itemMenu = companion
+        val slot = slotNow()
+        if (slot != null) dockMenu = slot else itemMenu = gameNow()
     }
     fun filter() {
-        selection = ShelfSelection(resolved.key)
+        selection = selection.resolve(previous, keys)
         dockId = null
         ShelfPrefs.setInstalledOnly(ctx, !installedOnly)
         options = false
         dockMenu = null
         popup = null
     }
-    fun command(action: ShelfCommand) {
+    // [covers] is a swipe on the covers, which moves through the games even while a dock slot is selected.
+    fun command(action: ShelfCommand, covers: Boolean = false) {
         when (action) {
             ShelfCommand.SETTINGS -> options = true
-            ShelfCommand.SHORTCUTS -> currentSlot?.let { if (hasShortcuts(it.id)) popup = it.id }
+            ShelfCommand.SHORTCUTS -> slotNow()?.let { if (hasShortcuts(it.id)) popup = it.id }
             ShelfCommand.CONFIRM -> confirm()
             else -> {
-                val cursor = ShelfPosition(keys.indexOf(selection.resolve(previous, keys).key), ShelfPrefs.grid, dockId ?: activeDock)
+                val cursor = ShelfPosition(keys.indexOf(selection.resolve(previous, keys).key), ShelfPrefs.grid, if (covers) null else dockNow())
                 val next = cursor.move(action, entries.size, ids)
-                selection = ShelfSelection(keys.getOrNull(next.index))
+                // A restored game that has not loaded yet stays wanted unless the selection itself moved.
+                if (next.index != cursor.index) selection = ShelfSelection(keys.getOrNull(next.index))
                 dockId = next.dock
                 if (next.grid != cursor.grid) ShelfPrefs.setGrid(ctx, next.grid)
             }
         }
     }
     val back = { command(ShelfCommand.BACK) }
+    fun swipe(action: ShelfCommand) = command(action, covers = true)
     BackHandler(!blocked, back)
     val focus = remember { FocusRequester() }
-    LaunchedEffect(blocked) {
-        if (!blocked) {
+    var hasFocus by remember { mutableStateOf(false) }
+    var resumes by remember { mutableStateOf(0) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val watch = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumes++
+        }
+        lifecycle.addObserver(watch)
+        onDispose { lifecycle.removeObserver(watch) }
+    }
+    LaunchedEffect(blocked, resumes, entries.isEmpty()) {
+        if (blocked) return@LaunchedEffect
+        repeat(30) {
             androidx.compose.runtime.withFrameNanos { }
-            focus.requestFocus()
+            if (hasFocus) return@LaunchedEffect
+            runCatching { focus.requestFocus() }
         }
     }
     BoxWithConstraints(
@@ -369,14 +393,14 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .onPreviewKeyEvent { event ->
                 val k = event.nativeKeyEvent
-                val action = shelfCommand(k.keyCode, currentSlot != null)
-                if (blocked) true else if (action == null) false else {
+                val action = shelfCommand(k.keyCode, slotNow() != null)
+                if (blockedNow()) true else if (action == null) false else {
                     if (action.runOn(event.type == KeyEventType.KeyDown, k.repeatCount)) command(action)
                     true
                 }
             }
             .menuKey(::menu).controllerConfirm(onClick = ::confirm)
-            .focusRequester(focus).focusable(),
+            .focusRequester(focus).onFocusChanged { hasFocus = it.hasFocus }.focusable(),
     ) {
         val hintHeight = (maxHeight * 0.09f).coerceIn(32.dp, 48.dp)
         val dockHeight = (maxHeight * 0.12f).coerceIn(56.dp, 94.dp)
@@ -402,7 +426,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
                 )
             }
         } else ShelfViews(
-            entries, position, companionEngine, axis, filterName, ::filter, ::command,
+            entries, position, companionEngine, axis, filterName, ::filter, ::swipe,
             onTap = { e ->
                 select(e)
                 if (e.key == resolved.key && currentSlot == null) open(e)
@@ -449,14 +473,15 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
                 .horizontalScroll(rememberScrollState()),
         )
     }
-    dockMenu?.let { slot ->
+    dockMenu?.let { opened ->
+        val slot = slots.firstOrNull { it.id == opened.id } ?: opened
         val shown: (String) -> Boolean = { dockResolvable(it, s.androidApps) }
         val visible = DockPrefs.items.filter(shown)
         val at = visible.indexOf(slot.id)
         ShelfMenu(
             slot.label,
             listOfNotNull(
-                ShelfMenuRow(stringResource(R.string.home_dock_icon)) { iconFor = slot.iconApp },
+                ShelfMenuRow(stringResource(R.string.home_dock_icon)) { dockMenu = null; popup = null; iconFor = slot.iconApp },
                 ShelfMenuRow(stringResource(R.string.home_dock_icon_default)) { HomeIcons.clear(ctx, slot.iconApp.key); dockMenu = null }
                     .takeIf { slot.iconApp.key in HomeIcons.overrides },
                 ShelfMenuRow(stringResource(R.string.home_shelf_rename_item)) { dockRenaming = slot },
@@ -481,15 +506,17 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
             },
         ),
     ) { options = false }
-    rowMenu?.let { (parent, row) ->
+    rowMenu?.let { (openedParent, openedRow) ->
+        val parent = slots.firstOrNull { it.id == openedParent.id } ?: openedParent
+        val row = key(openedRow.id) { rememberDockSlot(openedRow.id, s) } ?: openedRow
         ShelfMenu(
             row.label,
             listOfNotNull(
-                ShelfMenuRow(stringResource(R.string.home_dock_icon)) { iconFor = row.iconApp },
+                ShelfMenuRow(stringResource(R.string.home_dock_icon)) { rowMenu = null; popup = null; iconFor = row.iconApp },
                 ShelfMenuRow(stringResource(R.string.home_dock_icon_default)) { HomeIcons.clear(ctx, row.iconApp.key); rowMenu = null }
                     .takeIf { row.iconApp.key in HomeIcons.overrides },
                 ShelfMenuRow(stringResource(R.string.home_shelf_rename_item)) { dockRenaming = row },
-                ShelfMenuRow(stringResource(R.string.home_dock_popout_remove, parent.label)) { DockPrefs.removeFromPopout(ctx, parent.id, row.id); rowMenu = null },
+                ShelfMenuRow(stringResource(R.string.home_dock_popout_remove, parent.label)) { DockPrefs.removeFromPopout(ctx, parent.id, row.id); rowMenu = null; popup = null },
             ),
         ) { rowMenu = null }
     }
@@ -768,7 +795,10 @@ private fun DockItem(
     val swipe = with(density) { 40.dp.toPx() }
     val slop = with(density) { 12.dp.toPx() }
     var drag by remember { mutableStateOf(0f) }
-    val scale by animateFloatAsState(if (focused || drag != 0f) 1.1f else 1f, label = "shelfDock")
+    val scale by animateFloatAsState(
+        if (focused || drag != 0f) 1.1f else 1f,
+        if (Motion.scale == 0f) androidx.compose.animation.core.snap<Float>() else androidx.compose.animation.core.spring<Float>(), label = "shelfDock",
+    )
     val popout by androidx.compose.runtime.rememberUpdatedState(onPopout)
     val moved by androidx.compose.runtime.rememberUpdatedState(onDragStep)
     val shape = RoundedCornerShape(size * 0.26f)
