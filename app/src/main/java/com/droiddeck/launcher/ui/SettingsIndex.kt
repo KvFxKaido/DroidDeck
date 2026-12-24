@@ -130,6 +130,7 @@ internal object SettingsIndex {
 
         s(SettingsSection.LAUNCHER, R.string.setup_theme, "color", "dark"),
         s(SettingsSection.LAUNCHER, R.string.setup_launcher_tab_layout, "dropdown", "tabs", "portrait", "landscape"),
+        s(SettingsSection.LAUNCHER, R.string.setup_live_wallpaper, "drift", "lock screen", "home screen", "animated", "background"),
         SettingsEntry(
             SettingsPlace.SETTINGS, R.string.setup_frosted_background, section = SettingsSection.LAUNCHER, frost = true,
             words = listOf("blur", "wallpaper", "background", "cards", "transparent", "transparency", "opacity", "glass"),
