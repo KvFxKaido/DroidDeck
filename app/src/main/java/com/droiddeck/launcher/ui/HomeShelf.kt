@@ -34,19 +34,18 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.East
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Restore
@@ -54,6 +53,7 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.West
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -521,8 +521,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
                 ShelfMenuRow(stringResource(R.string.home_dock_popout), icon = Icons.Outlined.Layers) { popoutFor = slot },
                 ShelfMenuRow(stringResource(R.string.home_dock_add), icon = Icons.Outlined.Add) { addingToDock = true },
                 ShelfMenuRow(stringResource(R.string.shelf_settings), icon = Icons.Outlined.Tune) { options = true },
-                ShelfMenuRow(stringResource(R.string.home_dock_move_left), icon = Icons.Outlined.ArrowBack) { DockPrefs.move(ctx, slot.id, -1, shown); dockMenu = null }.takeIf { at > 0 },
-                ShelfMenuRow(stringResource(R.string.home_dock_move_right), icon = Icons.Outlined.ArrowForward) { DockPrefs.move(ctx, slot.id, 1, shown); dockMenu = null }.takeIf { at in 0 until visible.lastIndex },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_left), icon = Icons.Outlined.West) { DockPrefs.move(ctx, slot.id, -1, shown); dockMenu = null }.takeIf { at > 0 },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_right), icon = Icons.Outlined.East) { DockPrefs.move(ctx, slot.id, 1, shown); dockMenu = null }.takeIf { at in 0 until visible.lastIndex },
                 ShelfMenuRow(stringResource(R.string.home_dock_remove), icon = Icons.Outlined.RemoveCircleOutline) { DockPrefs.remove(ctx, slot.id); dockMenu = null }.takeIf { slot.id != DockPrefs.LIBRARY },
             ),
         ) { dockMenu = null }
@@ -604,7 +604,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
                 ShelfMenuRow(stringResource(if (favorite) R.string.fm_favorite_remove else R.string.fm_favorite_add),
                     icon = if (favorite) Icons.Outlined.Star else Icons.Outlined.StarBorder) { itemMenu = null; LibraryFavorites.toggle(ctx, e.favoriteKey) },
                 mode?.let { t -> ShelfMenuRow(stringResource(R.string.redmagic_perf_title), icon = Icons.Outlined.Speed) { modeFor = t } },
-                ShelfMenuRow(stringResource(R.string.home_shelf_open_library), icon = Icons.Outlined.OpenInNew) { itemMenu = null; ShelfState.leave(e.detailKey) },
+                ShelfMenuRow(stringResource(R.string.home_shelf_open_library), icon = Icons.AutoMirrored.Outlined.OpenInNew) { itemMenu = null; ShelfState.leave(e.detailKey) },
             ),
         ) { itemMenu = null }
     }
