@@ -49,6 +49,12 @@ internal object DockPrefs {
         edit.apply()
     }
 
+    fun moveInPopout(context: Context, itemId: String, id: String, toIndex: Int, visible: List<String>) {
+        val apps = popouts[itemId].orEmpty()
+        val next = popoutMove(apps, id, toIndex, visible)
+        if (next != apps) savePopout(context, itemId, next)
+    }
+
     fun removeFromPopout(context: Context, itemId: String, id: String) =
         savePopout(context, itemId, popouts[itemId].orEmpty() - id)
 
@@ -98,6 +104,15 @@ internal fun popoutParse(raw: String): List<String> =
 // DroidDeck's per-app icon picker keys its choices by package/class; dock pages borrow a package name of their own.
 internal fun pageIconApp(page: String, label: String) =
     com.droiddeck.launcher.HomeApp.LaunchableApp(label, DockPrefs.PAGE_ICON_PACKAGE, page, null)
+
+internal fun popoutMove(list: List<String>, id: String, toIndex: Int, visible: List<String>): List<String> {
+    if (id !in visible) return list
+    val target = list.filter { it in visible }.getOrNull(toIndex) ?: return list
+    if (id == target) return list
+    val i = list.indexOf(id)
+    if (i < 0) return list
+    return list.toMutableList().apply { add(list.indexOf(target), removeAt(i)) }
+}
 
 internal fun popoutToggle(list: List<String>, appId: String): List<String> = if (appId in list) list - appId else list + appId
 

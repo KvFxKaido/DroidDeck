@@ -41,6 +41,26 @@ class HomeDockTest {
     }
 
     @Test
+    fun popoutMovesUseVisiblePositionsAndSurviveReload() {
+        val saved = listOf("app:a/A", "app:missing/M", "page:agent", "page:desktop", "app:b/B")
+        val visible = listOf("app:a/A", "page:desktop", "app:b/B")
+        val moved = popoutMove(saved, "app:a/A", 2, visible)
+        assertEquals(listOf("app:missing/M", "page:agent", "page:desktop", "app:b/B", "app:a/A"), moved)
+        assertEquals(moved, popoutParse(moved.joinToString("\n")))
+        val back = popoutMove(moved, "app:a/A", 1, visible)
+        assertEquals(listOf("page:desktop", "app:a/A", "app:b/B"), back.filter { it in visible })
+    }
+
+    @Test
+    fun invalidPopoutMovesLeaveTheListAlone() {
+        val list = listOf("page:steam", "app:a/A")
+        assertEquals(list, popoutMove(list, "page:steam", -1, list))
+        assertEquals(list, popoutMove(list, "app:a/A", 2, list))
+        assertEquals(list, popoutMove(list, "page:agent", 0, list))
+        assertEquals(list, popoutMove(list, "app:a/A", 0, list.take(1)))
+    }
+
+    @Test
     fun addingTwiceKeepsOneAndMovingStaysInBounds() {
         val list = dockAdd(dockAdd(listOf("page:games"), "app:a/b"), "app:a/b")
         assertEquals(listOf("page:games", "app:a/b"), list)

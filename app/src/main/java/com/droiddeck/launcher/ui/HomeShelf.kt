@@ -29,8 +29,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -66,6 +71,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
@@ -93,6 +99,7 @@ import com.droiddeck.launcher.frontend.AndroidEmulators
 import com.droiddeck.launcher.frontend.ShelfArt
 import com.droiddeck.launcher.stores.Store
 import com.droiddeck.launcher.stores.StoresState
+import kotlin.math.roundToInt
 
 internal object ShelfState {
     var showing by mutableStateOf(false)
@@ -311,6 +318,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
     if (s.dualScreen) DualPanelPublisher(s, "", AppUiPrefs.HOME_PAGE_SHELF, { key -> ShelfState.openTab(key) { a.onComponents(true) } }, a)
 
     val currentSlot = slots.firstOrNull { it.id == activeDock }
+    fun visibleShortcuts(id: String) = DockPrefs.popouts[id].orEmpty().filter { dockResolvable(it, s.androidApps) }
     fun hasShortcuts(id: String) = DockPrefs.popouts[id].orEmpty().any { dockResolvable(it, s.androidApps) }
     LaunchedEffect(popup, ids, DockPrefs.popouts, s.androidApps) {
         popup?.let { if (it !in ids || !hasShortcuts(it)) popup = null }
@@ -456,7 +464,7 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
                             onPopout = if (!shortcuts) null else ({ dockId = id; popup = id }),
                             onDragStep = { delta -> DockPrefs.move(ctx, id, delta) { it in ids } },
                             anchored = {
-                                if (popup == id && shortcuts) DockPopout(slot, DockPrefs.popouts[id].orEmpty(), s,
+                                if (popup == id && shortcuts) DockPopout(slot, visibleShortcuts(id), s,
                                     onHeader = { activate(slot) }, onRow = ::activate,
                                     onRowMenu = { row -> rowMenu = slot to row },
                                     onSettings = { options = true },
@@ -510,6 +518,12 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
     rowMenu?.let { (openedParent, openedRow) ->
         val parent = slots.firstOrNull { it.id == openedParent.id } ?: openedParent
         val row = key(openedRow.id) { rememberDockSlot(openedRow.id, s) } ?: openedRow
+        val visible = visibleShortcuts(parent.id)
+        val at = visible.indexOf(row.id)
+        fun move(delta: Int) {
+            DockPrefs.moveInPopout(ctx, parent.id, row.id, at + delta, visible)
+            rowMenu = null
+        }
         ShelfMenu(
             row.label,
             listOfNotNull(
@@ -517,6 +531,8 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
                 ShelfMenuRow(stringResource(R.string.home_dock_icon_default)) { HomeIcons.clear(ctx, row.iconApp.key); rowMenu = null }
                     .takeIf { row.iconApp.key in HomeIcons.overrides },
                 ShelfMenuRow(stringResource(R.string.home_shelf_rename_item)) { dockRenaming = row },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_up)) { move(-1) }.takeIf { at > 0 },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_down)) { move(1) }.takeIf { at in 0 until visible.lastIndex },
                 ShelfMenuRow(stringResource(R.string.home_dock_popout_remove, parent.label)) { DockPrefs.removeFromPopout(ctx, parent.id, row.id); rowMenu = null; popup = null },
             ),
         ) { rowMenu = null }
@@ -885,10 +901,15 @@ private fun DockPopout(
                 .verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 6.dp),
         ) {
             PopoutRow(slot.icon, slot.glyph, slot.label, header = true, focus = Modifier.focusRequester(first), onMenu = null, onClick = onHeader)
-            inside.forEach { id ->
+            val ctx = LocalContext.current
+            inside.forEachIndexed { index, id ->
                 key(id) {
                     val row = rememberDockSlot(id, s)
-                    if (row != null) PopoutRow(row.icon, row.glyph, row.label, header = false, focus = Modifier, onMenu = { onRowMenu(row) }) { onRow(row) }
+                    if (row != null) PopoutRow(
+                        row.icon, row.glyph, row.label, header = false, focus = Modifier, onMenu = { onRowMenu(row) },
+                        index = index, count = inside.size,
+                        onMove = { target -> DockPrefs.moveInPopout(ctx, slot.id, id, target, inside) },
+                    ) { onRow(row) }
                 }
             }
         }
@@ -897,12 +918,21 @@ private fun DockPopout(
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PopoutRow(icon: Bitmap?, glyph: DockGlyph?, label: String, header: Boolean, focus: Modifier, onMenu: (() -> Unit)?, onClick: () -> Unit) {
+private fun PopoutRow(
+    icon: Bitmap?, glyph: DockGlyph?, label: String, header: Boolean, focus: Modifier, onMenu: (() -> Unit)?,
+    index: Int = 0, count: Int = 1, onMove: (Int) -> Unit = {}, onClick: () -> Unit,
+) {
+    val bring = remember { BringIntoViewRequester() }
+    var drag by remember { mutableStateOf<Float?>(null) }
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
+    LaunchedEffect(index) { if (focused && drag == null) bring.bringIntoView() }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)
-            .then(if (focused) Modifier.background(Color.White.copy(alpha = 0.08f), shape).border(2.dp, SHELF_RING, shape) else Modifier)
+        Modifier.fillMaxWidth().bringIntoViewRequester(bring)
+            .zIndex(if (drag != null) 1f else 0f).graphicsLayer { translationY = drag ?: 0f }
+            .padding(horizontal = 10.dp, vertical = 2.dp)
+            .then(if (drag != null) Modifier.background(Color(0xFF303030), shape).border(2.dp, SHELF_RING, shape)
+                else if (focused) Modifier.background(Color.White.copy(alpha = 0.08f), shape).border(2.dp, SHELF_RING, shape) else Modifier)
             .clip(shape).then(focus)
             .onFocusChanged { focused = it.isFocused }
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onMenu)
@@ -913,9 +943,46 @@ private fun PopoutRow(icon: Bitmap?, glyph: DockGlyph?, label: String, header: B
     ) {
         val size = if (header) 28.dp else 40.dp
         DockIcon(icon, glyph, size)
-        Text(label, color = Color.White, fontSize = if (header) 17.sp else 18.sp, fontWeight = if (header) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+        Text(label, modifier = Modifier.weight(1f, fill = !header), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            color = Color.White, fontSize = if (header) 17.sp else 18.sp, fontWeight = if (header) FontWeight.Bold else FontWeight.Medium)
+        if (count > 1) PopoutHandle(index, count, onMove) { drag = it }
         if (header) Text("\u2197", color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp)
     }
+}
+
+@Composable
+private fun PopoutHandle(index: Int, count: Int, onMove: (Int) -> Unit, onDrag: (Float?) -> Unit) {
+    val currentIndex by rememberUpdatedState(index)
+    val move by rememberUpdatedState(onMove)
+    Icon(
+        Icons.Filled.DragHandle, null, tint = Color.White.copy(alpha = 0.6f),
+        modifier = Modifier.size(40.dp).pointerInput(count) {
+            val step = 64.dp.toPx()
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                val start = currentIndex
+                var at = start
+                var travel = 0f
+                onDrag(0f)
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                        val dy = change.positionChange().y
+                        change.consume()
+                        if (!change.pressed) break
+                        travel = (travel + dy).coerceIn(-start * step, (count - 1 - start) * step)
+                        val target = start + (travel / step).roundToInt()
+                        if (target != at) move(target)
+                        at = target
+                        onDrag(travel - (at - start) * step)
+                    }
+                } finally {
+                    onDrag(null)
+                }
+            }
+        }.padding(8.dp),
+    )
 }
 
 @Composable
