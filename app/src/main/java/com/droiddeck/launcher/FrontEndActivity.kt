@@ -2749,7 +2749,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         com.droiddeck.launcher.core.LabShortcutsRevive.ensure(this)
         TvPad.watch(this)
         TvPad.sync(this)
-        com.droiddeck.launcher.ui.CompanionQuit.clear()
+        com.droiddeck.launcher.ui.CompanionQuit.returned(this)
         com.droiddeck.launcher.power.PowerManager.syncGameSpaceFan(this)
         if (!homeChoiceOpen) {
             HomeApp.releaseUnusedHomeEntry(this)

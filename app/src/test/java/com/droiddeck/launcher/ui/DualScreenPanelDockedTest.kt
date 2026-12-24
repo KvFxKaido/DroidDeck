@@ -96,6 +96,26 @@ class DualScreenPanelDockedTest {
         compose.onNodeWithTag("companion-dim").assertIsDisplayed()
     }
 
+    @Test fun quitStaysOfferedForAnAppLeftBehindTheFrontEnd() {
+        dock()
+        render(dimming = true)
+        val video = CompanionQuit.app
+        compose.runOnIdle { CompanionQuit.returned(app) }
+        assertNull(CompanionQuit.app)
+        assertEquals(video, CompanionQuit.behind)
+        compose.onNodeWithTag("companion-quit").assertIsDisplayed()
+        compose.runOnIdle { CompanionQuit.returned(app) }
+        assertEquals(video, CompanionQuit.behind)
+        CompanionQuit.launched(app, "example.other", "Other")
+        assertNull(CompanionQuit.behind)
+    }
+
+    @Test fun leftoversAreOnlyTheAppsOwnProcesses() {
+        val processes = "NAME\nexample.game\nexample.game:native\nexample.gameplus\ncom.example.game\n"
+        assertEquals(listOf("example.game", "example.game:native"), CompanionQuit.leftovers(processes, "example.game"))
+        assertEquals(emptyList<String>(), CompanionQuit.leftovers(processes, "example"))
+    }
+
     @Test fun aPanelWithoutDimmingShowsNeitherPhoneControl() {
         dock()
         render(dimming = false)

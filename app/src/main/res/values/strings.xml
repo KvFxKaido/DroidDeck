@@ -5429,6 +5429,7 @@
     <string name="companion_dim">Dim: %1$s</string>
     <string name="companion_dim_off">off</string>
     <string name="companion_quit">Quit</string>
+    <string name="companion_quit_named">Quit %1$s</string>
     <string name="companion_quit_title">Quit %1$s?</string>
     <string name="companion_quit_body">%1$s stops now. Anything it has not saved is lost.</string>
     <string name="companion_quit_body_background">Without Wireless debugging paired, DroidDeck can only bring itself back to the TV and ask Android to close %1$s in the background, which Android may not do. Pair Wireless debugging in DroidDeck\'s setup to stop apps fully.</string>
@@ -5436,6 +5437,8 @@
     <string name="companion_quit_game_name">the game</string>
     <string name="companion_quit_confirm">Quit</string>
     <string name="companion_quit_background_done">%1$s was sent to the background and closed if Android allowed it</string>
+    <string name="companion_quit_unreachable">Wireless debugging did not answer, so %1$s was sent to the background and closed only if Android allowed it</string>
+    <string name="companion_quit_still_running">%1$s was stopped but is running again</string>
     <string name="companion_quit_failed">Could not quit %1$s: %2$s</string>
     <string name="companion_quit_no_game">No game is running</string>
     <string name="setup_docked_tv">Docked to a TV</string>

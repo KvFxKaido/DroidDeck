@@ -1302,7 +1302,11 @@ internal fun ManageStoresChip() {
 
 internal fun openPin(context: android.content.Context, pin: com.droiddeck.launcher.HomePins.Pinned) {
     com.droiddeck.launcher.core.RedmagicPerformance.applyAppForGame(context, pin.info.`package`, pin.key, pin.label)
-    runCatching { HomeApp.startShortcut(context, pin.info) }.onFailure {
+    runCatching {
+        HomeApp.startShortcut(context, pin.info)
+        val display = if (android.os.Build.VERSION.SDK_INT >= 30) context.findActivity()?.display?.displayId else null
+        if (display != null && com.droiddeck.launcher.TvOutput.panelOnPhone(context, display)) CompanionQuit.launched(context, pin.info.`package`, pin.label)
+    }.onFailure {
         android.widget.Toast.makeText(context, context.getString(R.string.library_rom_open_failed, pin.appLabel), android.widget.Toast.LENGTH_LONG).show()
     }
 }
