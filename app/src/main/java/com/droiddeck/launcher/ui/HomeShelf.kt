@@ -35,6 +35,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -189,6 +208,11 @@ internal fun shelfEntries(
 
 @Composable
 internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
+    ShelfTheme { ShelfContent(s, a) }
+}
+
+@Composable
+private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
     val ctx = LocalContext.current
     val onTv = rememberShelfOnTv()
     if (!onTv) ShelfWallpaper()
@@ -490,24 +514,26 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         ShelfMenu(
             slot.label,
             listOfNotNull(
-                ShelfMenuRow(stringResource(R.string.home_dock_icon)) { dockMenu = null; popup = null; iconFor = slot.iconApp },
-                ShelfMenuRow(stringResource(R.string.home_dock_icon_default)) { HomeIcons.clear(ctx, slot.iconApp.key); dockMenu = null }
+                ShelfMenuRow(stringResource(R.string.home_dock_icon), icon = Icons.Outlined.Image) { dockMenu = null; popup = null; iconFor = slot.iconApp },
+                ShelfMenuRow(stringResource(R.string.home_dock_icon_default), icon = Icons.Outlined.Restore) { HomeIcons.clear(ctx, slot.iconApp.key); dockMenu = null }
                     .takeIf { slot.iconApp.key in HomeIcons.overrides },
-                ShelfMenuRow(stringResource(R.string.home_shelf_rename_item)) { dockRenaming = slot },
-                ShelfMenuRow(stringResource(R.string.home_dock_popout)) { popoutFor = slot },
-                ShelfMenuRow(stringResource(R.string.home_dock_add)) { addingToDock = true },
-                ShelfMenuRow(stringResource(R.string.shelf_settings)) { options = true },
-                ShelfMenuRow(stringResource(R.string.home_dock_move_left)) { DockPrefs.move(ctx, slot.id, -1, shown); dockMenu = null }.takeIf { at > 0 },
-                ShelfMenuRow(stringResource(R.string.home_dock_move_right)) { DockPrefs.move(ctx, slot.id, 1, shown); dockMenu = null }.takeIf { at in 0 until visible.lastIndex },
-                ShelfMenuRow(stringResource(R.string.home_dock_remove)) { DockPrefs.remove(ctx, slot.id); dockMenu = null }.takeIf { slot.id != DockPrefs.LIBRARY },
+                ShelfMenuRow(stringResource(R.string.home_shelf_rename_item), icon = Icons.Outlined.Edit) { dockRenaming = slot },
+                ShelfMenuRow(stringResource(R.string.home_dock_popout), icon = Icons.Outlined.Layers) { popoutFor = slot },
+                ShelfMenuRow(stringResource(R.string.home_dock_add), icon = Icons.Outlined.Add) { addingToDock = true },
+                ShelfMenuRow(stringResource(R.string.shelf_settings), icon = Icons.Outlined.Tune) { options = true },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_left), icon = Icons.Outlined.ArrowBack) { DockPrefs.move(ctx, slot.id, -1, shown); dockMenu = null }.takeIf { at > 0 },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_right), icon = Icons.Outlined.ArrowForward) { DockPrefs.move(ctx, slot.id, 1, shown); dockMenu = null }.takeIf { at in 0 until visible.lastIndex },
+                ShelfMenuRow(stringResource(R.string.home_dock_remove), icon = Icons.Outlined.RemoveCircleOutline) { DockPrefs.remove(ctx, slot.id); dockMenu = null }.takeIf { slot.id != DockPrefs.LIBRARY },
             ),
         ) { dockMenu = null }
     }
     if (options) ShelfMenu(
         stringResource(R.string.shelf_settings),
         listOf(
-            ShelfMenuRow(stringResource(if (installedOnly) R.string.shelf_show_favorites else R.string.shelf_show_installed), onClick = ::filter),
-            ShelfMenuRow(stringResource(if (position.grid) R.string.shelf_focus else R.string.shelf_grid)) {
+            ShelfMenuRow(stringResource(if (installedOnly) R.string.shelf_show_favorites else R.string.shelf_show_installed),
+                icon = if (installedOnly) Icons.Outlined.StarBorder else Icons.Outlined.Download, onClick = ::filter),
+            ShelfMenuRow(stringResource(if (position.grid) R.string.shelf_focus else R.string.shelf_grid),
+                icon = if (position.grid) Icons.Outlined.CenterFocusStrong else Icons.Outlined.GridView) {
                 options = false
                 dockMenu = null
                 popup = null
@@ -527,13 +553,13 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         ShelfMenu(
             row.label,
             listOfNotNull(
-                ShelfMenuRow(stringResource(R.string.home_dock_icon)) { rowMenu = null; popup = null; iconFor = row.iconApp },
-                ShelfMenuRow(stringResource(R.string.home_dock_icon_default)) { HomeIcons.clear(ctx, row.iconApp.key); rowMenu = null }
+                ShelfMenuRow(stringResource(R.string.home_dock_icon), icon = Icons.Outlined.Image) { rowMenu = null; popup = null; iconFor = row.iconApp },
+                ShelfMenuRow(stringResource(R.string.home_dock_icon_default), icon = Icons.Outlined.Restore) { HomeIcons.clear(ctx, row.iconApp.key); rowMenu = null }
                     .takeIf { row.iconApp.key in HomeIcons.overrides },
-                ShelfMenuRow(stringResource(R.string.home_shelf_rename_item)) { dockRenaming = row },
-                ShelfMenuRow(stringResource(R.string.home_dock_move_up)) { move(-1) }.takeIf { at > 0 },
-                ShelfMenuRow(stringResource(R.string.home_dock_move_down)) { move(1) }.takeIf { at in 0 until visible.lastIndex },
-                ShelfMenuRow(stringResource(R.string.home_dock_popout_remove, parent.label)) { DockPrefs.removeFromPopout(ctx, parent.id, row.id); rowMenu = null; popup = null },
+                ShelfMenuRow(stringResource(R.string.home_shelf_rename_item), icon = Icons.Outlined.Edit) { dockRenaming = row },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_up), icon = Icons.Outlined.ArrowUpward) { move(-1) }.takeIf { at > 0 },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_down), icon = Icons.Outlined.ArrowDownward) { move(1) }.takeIf { at in 0 until visible.lastIndex },
+                ShelfMenuRow(stringResource(R.string.home_dock_popout_remove, parent.label), icon = Icons.Outlined.RemoveCircleOutline) { DockPrefs.removeFromPopout(ctx, parent.id, row.id); rowMenu = null; popup = null },
             ),
         ) { rowMenu = null }
     }
@@ -573,11 +599,12 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
         ShelfMenu(
             e.title,
             listOfNotNull(
-                ShelfMenuRow(stringResource(R.string.home_shelf_artwork)) { artFor = e },
-                ShelfMenuRow(stringResource(R.string.home_shelf_rename_item)) { renaming = e },
-                ShelfMenuRow(stringResource(if (favorite) R.string.fm_favorite_remove else R.string.fm_favorite_add)) { itemMenu = null; LibraryFavorites.toggle(ctx, e.favoriteKey) },
-                mode?.let { t -> ShelfMenuRow(stringResource(R.string.redmagic_perf_title)) { modeFor = t } },
-                ShelfMenuRow(stringResource(R.string.home_shelf_open_library)) { itemMenu = null; ShelfState.leave(e.detailKey) },
+                ShelfMenuRow(stringResource(R.string.home_shelf_artwork), icon = Icons.Outlined.PhotoLibrary) { artFor = e },
+                ShelfMenuRow(stringResource(R.string.home_shelf_rename_item), icon = Icons.Outlined.Edit) { renaming = e },
+                ShelfMenuRow(stringResource(if (favorite) R.string.fm_favorite_remove else R.string.fm_favorite_add),
+                    icon = if (favorite) Icons.Outlined.Star else Icons.Outlined.StarBorder) { itemMenu = null; LibraryFavorites.toggle(ctx, e.favoriteKey) },
+                mode?.let { t -> ShelfMenuRow(stringResource(R.string.redmagic_perf_title), icon = Icons.Outlined.Speed) { modeFor = t } },
+                ShelfMenuRow(stringResource(R.string.home_shelf_open_library), icon = Icons.Outlined.OpenInNew) { itemMenu = null; ShelfState.leave(e.detailKey) },
             ),
         ) { itemMenu = null }
     }
@@ -658,57 +685,15 @@ private fun ShelfArtChooser(e: LibraryEntry, onClose: () -> Unit) {
     ) {}
 }
 
-internal class ShelfMenuRow(val label: String, val checked: Boolean? = null, val onClick: () -> Unit)
-
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun ShelfMenuFocus(first: FocusRequester) {
+internal fun ShelfMenuFocus(first: FocusRequester) {
     val input = LocalInputModeManager.current
     LaunchedEffect(first) {
         // Android keeps touch mode through gamepad button presses.
         input.requestInputMode(InputMode.Keyboard)
         focusSoon { first }
     }
-}
-
-@Composable
-internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String? = null, onDismiss: () -> Unit) {
-    val first = remember { FocusRequester() }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.controllerBack(onDismiss),
-        title = { Text(title, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-        text = {
-            ShelfMenuFocus(first)
-            androidx.compose.foundation.layout.Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-            ) {
-                rows.forEachIndexed { i, row ->
-                    androidx.compose.material3.TextButton(
-                        onClick = row.onClick,
-                        modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier)
-                            .controllerConfirm(onClick = row.onClick)
-                            .focusGlide(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
-                    ) {
-                        Text(
-                            when (row.checked) { true -> "\u2713  "; false -> "     "; null -> "" } + row.label,
-                            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.then(if (rows.isEmpty()) Modifier.focusRequester(first) else Modifier)
-                    .controllerConfirm(onClick = onDismiss).focusGlide(androidx.compose.foundation.shape.CircleShape),
-            ) {
-                Text(confirm ?: stringResource(R.string.common_cancel))
-            }
-        },
-    )
 }
 
 @Composable
@@ -720,7 +705,7 @@ internal fun ShelfTile(e: LibraryEntry, size: Dp, focused: Boolean, modifier: Mo
     Box(
         modifier.size(size)
             .then(if (focused) Modifier.border(size * 0.022f, SHELF_RING, shape) else Modifier)
-            .clip(shape).background(Color(0xFF161616))
+            .clip(shape).background(SHELF_SURFACE)
             .semantics { contentDescription = e.title },
     ) {
         when (art) {
@@ -888,7 +873,7 @@ private fun DockPopout(
     ) {
         ShelfMenuFocus(first)
         androidx.compose.foundation.layout.Column(
-            Modifier.width(340.dp).heightIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF161616))
+            Modifier.width(340.dp).heightIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(SHELF_SURFACE)
                 .onPreviewKeyEvent { event ->
                     val code = event.nativeKeyEvent.keyCode
                     val action = shelfCommand(code, dock = true)
