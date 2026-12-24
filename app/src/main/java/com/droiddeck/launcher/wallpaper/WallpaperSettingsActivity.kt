@@ -9,24 +9,31 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.droiddeck.launcher.R
 import com.droiddeck.launcher.core.AppUiPrefs
 import com.droiddeck.launcher.ui.DroidDeckTheme
+import kotlin.math.roundToInt
 
 class WallpaperSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,8 +108,45 @@ class WallpaperSettingsActivity : ComponentActivity() {
                             )
                         }
                     }
+                    if (drift) SilkSliders(ink)
                 }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun SilkSliders(ink: androidx.compose.ui.graphics.Color) {
+        var light by remember { mutableStateOf(true) }
+        val values = remember { WallPrefs.SILK_SLIDERS.map { WallPrefs.silkValue(this, it) }.toMutableStateList() }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(true to R.string.wall_settings_light, false to R.string.wall_settings_motion_tab).forEach { (page, label) ->
+                FilterChip(selected = light == page, onClick = { light = page }, label = { Text(getString(label)) })
+            }
+            TextButton(onClick = {
+                WallPrefs.SILK_SLIDERS.forEachIndexed { i, slider ->
+                    if (slider.light == light) {
+                        values[i] = slider.default
+                        WallPrefs.setSilkValue(this@WallpaperSettingsActivity, slider, slider.default)
+                    }
+                }
+            }) { Text(getString(R.string.wall_settings_reset)) }
+        }
+        WallPrefs.SILK_SLIDERS.forEachIndexed { i, slider ->
+            if (slider.light != light) return@forEachIndexed
+            Column {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(getString(slider.label), style = MaterialTheme.typography.bodyMedium, color = ink)
+                    Text("${values[i]}%", style = MaterialTheme.typography.bodyMedium, color = ink)
+                }
+                Slider(
+                    value = values[i].toFloat(),
+                    onValueChange = {
+                        values[i] = it.roundToInt()
+                        WallPrefs.setSilkValue(this@WallpaperSettingsActivity, slider, values[i])
+                    },
+                    valueRange = slider.range.first.toFloat()..slider.range.last.toFloat(),
+                )
             }
         }
     }

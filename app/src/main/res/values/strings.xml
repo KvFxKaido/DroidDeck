@@ -43,6 +43,20 @@
     <string name="wall_settings_resolution" translatable="false">Resolution</string>
     <string name="wall_settings_auto" translatable="false">Auto</string>
     <string name="wall_settings_native" translatable="false">Native</string>
+    <string name="setup_live_wallpaper" translatable="false">Live wallpaper</string>
+    <string name="setup_live_wallpaper_hint" translatable="false">DroidDeck Wall: game covers or Drift, for the phone\'s home and lock screens. The TV Shelf draws Drift too.</string>
+    <string name="setup_live_wallpaper_open" translatable="false">Open</string>
+    <string name="wall_settings_light" translatable="false">Light</string>
+    <string name="wall_settings_motion_tab" translatable="false">Motion</string>
+    <string name="wall_settings_reset" translatable="false">Reset</string>
+    <string name="wall_silk_sharpness" translatable="false">Edge sharpness</string>
+    <string name="wall_silk_opacity" translatable="false">Material opacity</string>
+    <string name="wall_silk_glow" translatable="false">Bloom intensity</string>
+    <string name="wall_silk_radius" translatable="false">Bloom radius</string>
+    <string name="wall_silk_width" translatable="false">Ribbon width</string>
+    <string name="wall_silk_swell" translatable="false">Wave height</string>
+    <string name="wall_silk_folds" translatable="false">Fold intensity</string>
+    <string name="wall_silk_dust" translatable="false">Sparkles</string>
     <string name="loading_first_run">First launch also downloads Proton Experimental (about 400 MB) and sets Steam up. After this it starts much faster.</string>
     <string-array name="loading_hints">
         <item>DroidDeck downloads Steam in the background while you set up, so your first launch is quicker.</item>

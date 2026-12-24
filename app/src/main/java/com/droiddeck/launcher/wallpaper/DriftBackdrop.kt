@@ -27,7 +27,7 @@ class DriftBackdrop(private val context: Context) {
     fun draw(scope: DrawScope) {
         val t = time.floatValue
         scope.drawIntoCanvas {
-            painter.draw(it.nativeCanvas, scope.size.width.toInt(), scope.size.height.toInt(), t, WallPrefs.palette(context), WallPrefs.native(context))
+            painter.draw(it.nativeCanvas, scope.size.width.toInt(), scope.size.height.toInt(), t, WallPrefs.palette(context), WallPrefs.native(context), WallPrefs.silk(context))
         }
     }
 }

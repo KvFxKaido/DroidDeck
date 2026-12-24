@@ -519,6 +519,7 @@ internal fun SetupPanel(
                                 if (s.theme == Themes.GRADIENT) GradientColorRows(host)
                                 if (s.theme == Themes.CUSTOM) CustomColorRows()
                                 if (s.theme == Themes.TRUE_BLACK) HighlightColorRow()
+                                LiveWallpaperRow()
                                 if (frostRow) {
                                     ToggleRow(
                                         host, "launcher-frost", stringResource(R.string.setup_frosted_background),
@@ -1725,6 +1726,14 @@ private fun LanguageRow(host: MenuHost, chosen: String, onPick: (String) -> Unit
 private fun RgbSpeedRow() {
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     SliderRow(stringResource(R.string.theme_rgb_speed), stringResource(R.string.theme_rgb_speed_hint), Themes.rgbSpeed, 1..Themes.RGB_SPEEDS) { Themes.setRgbSpeed(ctx, it) }
+}
+
+@Composable
+private fun LiveWallpaperRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    SettingsRow(stringResource(R.string.setup_live_wallpaper), stringResource(R.string.setup_live_wallpaper_hint)) {
+        SecondaryButton(stringResource(R.string.setup_live_wallpaper_open)) { com.droiddeck.launcher.wallpaper.WallPrefs.openPicker(ctx) }
+    }
 }
 
 @Composable
