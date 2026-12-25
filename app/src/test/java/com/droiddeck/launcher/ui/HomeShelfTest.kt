@@ -18,6 +18,15 @@ class HomeShelfTest {
     }
 
     @Test
+    fun watchPrefersYouTubesTvAppThenGoogleTv() {
+        val youtube = "com.google.android.youtube.tv"
+        val googleTv = "com.google.android.videos"
+        assertEquals(youtube, watchPackage(listOf(googleTv, youtube)))
+        assertEquals(googleTv, watchPackage(listOf("com.google.android.youtube", googleTv)))
+        assertEquals(null, watchPackage(listOf("com.google.android.youtube")))
+    }
+
+    @Test
     fun onlyTurningToWatchOpensItsApp() {
         assertEquals(true, opensWatch(ShelfPage.GAMES, ShelfPage.WATCH))
         assertEquals(false, opensWatch(null, ShelfPage.WATCH))

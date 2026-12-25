@@ -350,7 +350,10 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     var previous by remember { mutableStateOf(emptyList<String>()) }
     var selection by remember { mutableStateOf(ShelfSelection(null, ShelfState.lastFocused)) }
     val resolved = remember(keys, selection) { selection.resolve(previous, keys) }
-    val watchApp = s.androidApps.firstOrNull { it.packageName == WATCH_PACKAGE && !it.work }
+    val watchApp = remember(s.androidApps) {
+        val apps = s.androidApps.filter { !it.work }.associateBy { it.packageName }
+        watchPackage(apps.keys)?.let(apps::get)
+    }
     val pager = rememberPagerState { if (watchApp != null) ShelfPage.entries.size else ShelfPage.WATCH.ordinal }
     val scope = rememberCoroutineScope()
     val dashboard = pager.currentPage == ShelfPage.DASHBOARD.ordinal
@@ -586,7 +589,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                         position, currentSlot?.let { hasShortcuts(it.id) } == true,
                         { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
                         ::menu, back, ::confirm, if (widgets) ::games else ::showDashboard,
-                        if (watchApp != null && !widgets && !separateHints) ::showWatch else null,
+                        watchApp?.label?.takeIf { !widgets && !separateHints }, ::showWatch,
                         Modifier.padding(end = hintInset).height(hintHeight).horizontalScroll(rememberScrollState()), widgets,
                     )
                 }
@@ -606,7 +609,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
             if (!input.showFocus && !blocked && !widgetInput.pageLocked) Row(Modifier.matchParentSize()) {
                 if (!dashboard) ShelfPageButton(stringResource(R.string.shelf_dashboard), Modifier.weight(1f), ::showDashboard)
                 if (dashboard) ShelfPageButton(stringResource(R.string.shelf_games), Modifier.weight(1f), ::games)
-                else if (watchApp != null) ShelfPageButton(stringResource(R.string.shelf_watch), Modifier.weight(1f), ::showWatch)
+                else if (watchApp != null) ShelfPageButton(watchApp.label, Modifier.weight(1f), ::showWatch)
             }
         }
         LaunchedEffect(activeDock, ids, step, maxWidth) {
