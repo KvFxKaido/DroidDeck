@@ -69,4 +69,76 @@ class DashboardLayoutTest {
         assertEquals(box, box.copy(x = -70, y = -20).within(500, 200))
         assertEquals(box.copy(x = 200, y = 80), box.copy(x = 390, y = 160).within(500, 200))
     }
+
+    private val start = WidgetBox(120, 140, 240, 160)
+    private val limits = WidgetLimits(100..320, 80..220)
+
+    @Test fun everyEdgeAndCornerClampsWithoutMovingItsOpposite() {
+        for (tool in limits.handles) {
+            assertEquals(tool, limits.hit(start, tool.x(start), tool.y(start), true))
+            for (step in listOf(-1000, -17, 0, 17, 1000)) {
+                val b = adjustWidget(start, tool, limits, 800, 600, step, step).box
+                assertEquals((240 + step * tool.horizontal).coerceIn(100, 320), b.width)
+                assertEquals((160 + step * tool.vertical).coerceIn(80, 220), b.height)
+                if (tool.horizontal <= 0) assertEquals(start.right, b.right)
+                if (tool.horizontal >= 0) assertEquals(start.x, b.x)
+                if (tool.vertical <= 0) assertEquals(start.bottom, b.bottom)
+                if (tool.vertical >= 0) assertEquals(start.y, b.y)
+            }
+        }
+    }
+
+    @Test fun compactTouchTargetsLeaveAnInteriorAndRespectFixedAxes() {
+        val compact = WidgetBox(0, 0, 96, 56)
+        val horizontal = WidgetLimits(96..320, 56..56)
+        assertEquals(Handle.MOVE, horizontal.hit(compact, 48f, 27f, false))
+        assertEquals(Handle.LEFT, horizontal.hit(compact, 9f, 8f, false))
+        assertEquals(Handle.RIGHT, horizontal.hit(compact, 93f, 28f, true))
+        assertEquals(null, horizontal.hit(compact, 105f, 28f, true))
+        assertEquals(listOf(Handle.RIGHT, Handle.LEFT), horizontal.anchors)
+        assertEquals(listOf(Handle.BOTTOM, Handle.TOP), WidgetLimits(96..96, 56..222).anchors)
+        assertEquals(compact, adjustWidget(compact, Handle.BOTTOM, horizontal, 400, 400, 0, 50).box)
+        assertEquals(Handle.NW, limits.hit(compact, 8f, 6f, false))
+        assertEquals(Handle.MOVE, limits.hit(compact, 48f, 28f, false))
+    }
+
+    @Test fun fractionalScaleAndScrolledCoordinatesUseAbsoluteTravelWithoutDrift() {
+        val density = 2f * 1.25f
+        val origin = start.bottom * density - 187f + 4f
+        for (px in (0..100) + (100 downTo 0)) {
+            val travel = dragDelta(origin, origin + px, density)
+            val box = adjustWidget(start, Handle.SE, limits, 800, 600, travel, travel).box
+            assertEquals(start.width + kotlin.math.round(px / 2.5f).toInt(), box.width)
+            assertEquals(start.height + travel, box.height)
+            assertEquals(start.x, box.x)
+            assertEquals(start.y, box.y)
+        }
+    }
+
+    @Test fun guidesCaptureAndReleaseIndependentlyWithoutBreakingBounds() {
+        val first = adjustWidget(start, Handle.RIGHT, limits, 800, 600, 35, 0, emptyList())
+        assertEquals(400, first.box.right)
+        val held = adjustWidget(start, Handle.RIGHT, limits, 800, 600, 51, 0, emptyList(), first)
+        assertEquals(400, held.box.right)
+        val free = adjustWidget(start, Handle.RIGHT, limits, 800, 600, 53, 0, emptyList(), held)
+        assertEquals(413, free.box.right)
+        assertEquals(395, adjustWidget(start, Handle.RIGHT, limits, 800, 600, 35, 0).box.right)
+        assertEquals(440, adjustWidget(start, Handle.RIGHT, limits, 888, 600, 84, 0, emptyList()).box.right)
+        assertEquals(start, adjustWidget(start, Handle.RIGHT, limits, 800, 600, 0, 0, emptyList(), held).box)
+    }
+
+    @Test fun resizePreviewMatchesReloadAndNeverAccumulatesNeighborDisplacement() {
+        val snapshot = DashboardSnapshot(items, 976, 520)
+        val original = snapshot.boxes.getValue(10)
+        val box = WidgetBox(0, 0, 488, 255)
+        val preview = snapshot.preview(10, box)
+        checkLayout(preview, 976)
+        assertEquals(box, preview[10])
+        assertEquals(preview, dashboardLayout(snapshot.result(10, box), 976, 520))
+        assertEquals(items, snapshot.result(10, original))
+        assertEquals(snapshot.boxes, snapshot.preview(10, original))
+        assertEquals(preview, snapshot.preview(10, box))
+        val narrow = DashboardSnapshot(items, 300, 680)
+        assertEquals(367, narrow.result(10, narrow.boxes.getValue(10).copy(y = 50)).last().widthDp)
+    }
 }

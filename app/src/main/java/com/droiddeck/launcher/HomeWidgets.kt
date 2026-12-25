@@ -18,6 +18,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.graphics.drawable.toBitmap
@@ -62,6 +63,37 @@ object HomeWidgets {
     private var landscapeDashboard by mutableStateOf<List<Placed>>(emptyList())
     fun dashboard(landscape: Boolean) = if (landscape) landscapeDashboard else dashboard
 
+    private val undo = mutableStateMapOf<Boolean, List<Placed>>()
+    var locked by mutableStateOf(false)
+        private set
+    var guides by mutableStateOf(true)
+        private set
+
+    fun lockLayout(context: Context, value: Boolean) {
+        locked = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("dashboard_locked", value).apply()
+    }
+
+    fun showGuides(context: Context, value: Boolean) {
+        guides = value
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("dashboard_guides", value).apply()
+    }
+
+    fun canUndo(landscape: Boolean) = !locked && undo.containsKey(landscape)
+
+    fun undoDashboard(context: Context, landscape: Boolean) {
+        if (!canUndo(landscape)) return
+        val previous = undo.remove(landscape) ?: return
+        if (previous.map { it.id } == dashboard(landscape).map { it.id }) save(context, previous, true, landscape)
+    }
+
+    fun commitDashboard(context: Context, landscape: Boolean, original: List<Placed>, result: List<Placed>) {
+        if (locked || original == result || original != dashboard(landscape)) return
+        if (original.map { it.id } != result.map { it.id }) return
+        save(context, result, true, landscape)
+        undo[landscape] = original
+    }
+
     private var pendingDashboard = false
     var providers by mutableStateOf<List<Provider>?>(null)
         private set
@@ -102,6 +134,7 @@ object HomeWidgets {
         }
 
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            if (onLongPress == null) return false
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     fired = false
@@ -132,8 +165,11 @@ object HomeWidgets {
     }
 
     internal fun reload(context: Context) {
+        undo.clear()
         loaded = true
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        locked = prefs.getBoolean("dashboard_locked", false)
+        guides = prefs.getBoolean("dashboard_guides", true)
         val manager = AppWidgetManager.getInstance(context)
         fun parse(key: String, initial: List<Placed>): List<Placed> {
             val raw = prefs.getString(key, null) ?: return initial
@@ -229,7 +265,7 @@ object HomeWidgets {
         loadProviders(context)
     }
 
-    private fun defaultSize(context: Context, info: AppWidgetProviderInfo): Pair<Int, Int> {
+    internal fun defaultSize(context: Context, info: AppWidgetProviderInfo): Pair<Int, Int> {
         val density = context.resources.displayMetrics.density
         var w = (info.minWidth / density).roundToInt()
         var h = (info.minHeight / density).roundToInt()
@@ -251,6 +287,7 @@ object HomeWidgets {
     fun add(activity: Activity, provider: Provider, toDashboard: Boolean = false) {
         if (pendingId != AppWidgetManager.INVALID_APPWIDGET_ID) return
         load(activity)
+        if (toDashboard && locked) return
         pendingDashboard = toDashboard
         add(activity, provider.info, null)
     }
@@ -346,23 +383,25 @@ object HomeWidgets {
     private fun place(context: Context, id: Int, info: AppWidgetProviderInfo) {
         val (w, h) = defaultSize(context, info)
         val target = pendingDashboard
+        if (target && locked) return abandon(context)
         clearPending()
         save(context, (if (target) dashboard else widgets) + Placed(id, w, h), target)
     }
 
     fun addBuiltIn(context: Context, card: BuiltIn) {
-        if (dashboard.none { it.id == card.id }) save(context, dashboard + card.placed(), true)
+        if (!locked && dashboard.none { it.id == card.id }) save(context, dashboard + card.placed(), true)
     }
 
     private fun edit(context: Context, id: Int, landscape: Boolean = false, change: (List<Placed>) -> List<Placed>) {
         val target = dashboard.any { it.id == id }
+        if (target && locked) return
         val items = if (target) dashboard(landscape) else widgets
         val result = change(items)
         if (items != result) save(context, result, target, landscape)
     }
 
     fun positionDashboard(context: Context, items: List<Placed>, landscape: Boolean = false) {
-        if (items.map { it.id } == dashboard.map { it.id }) save(context, items, true, landscape)
+        commitDashboard(context, landscape, dashboard(landscape), items)
     }
 
     fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int, landscape: Boolean = false) {
@@ -381,6 +420,7 @@ object HomeWidgets {
     fun move(context: Context, id: Int, by: Int) = edit(context, id) { moved(it, id, by) }
 
     fun remove(context: Context, id: Int) {
+        if (locked && dashboard.any { it.id == id }) return
         if (id >= 0) host(context).deleteAppWidgetId(id)
         edit(context, id) { items -> items.filterNot { it.id == id } }
     }
@@ -393,6 +433,7 @@ object HomeWidgets {
     private fun save(context: Context, items: List<Placed>, target: Boolean, landscape: Boolean = false) {
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         if (target) {
+            if (dashboard.map { it.id } != items.map { it.id }) undo.clear() else undo.remove(landscape)
             if (landscape) {
                 landscapeDashboard = items
             } else {

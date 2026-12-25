@@ -186,4 +186,16 @@ class HomeShelfTest {
             assertEquals(false, action.runOn(down = false, repeats = 0))
         }
     }
+
+    @Test fun dashboardEditKeysDoNotLeakOrRepeat() {
+        assertEquals(null, dashboardCommand(KeyEvent.KEYCODE_ESCAPE, false))
+        assertEquals(ShelfCommand.BACK, dashboardCommand(KeyEvent.KEYCODE_ESCAPE, true))
+        assertEquals(ShelfCommand.CONFIRM, dashboardCommand(KeyEvent.KEYCODE_ENTER, true))
+        assertEquals(ShelfCommand.SETTINGS, dashboardCommand(KeyEvent.KEYCODE_BUTTON_Y, false))
+        assertEquals(ShelfCommand.SWITCH, dashboardCommand(KeyEvent.KEYCODE_BUTTON_X, true))
+        for (action in listOf(ShelfCommand.BACK, ShelfCommand.CONFIRM, ShelfCommand.SWITCH)) {
+            assertEquals(false, action.runOn(true, 1))
+            assertEquals(false, action.runOn(false, 0))
+        }
+    }
 }
