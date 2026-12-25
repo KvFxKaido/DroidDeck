@@ -9,7 +9,17 @@ import androidx.compose.ui.input.pointer.PointerType
 
 internal const val SHELF_ROWS = 3
 
-internal enum class ShelfPage { DASHBOARD, GAMES }
+internal enum class ShelfPage {
+    DASHBOARD, GAMES, WATCH;
+
+    fun turn(by: Int, count: Int): ShelfPage = entries[(ordinal + by).coerceIn(0, count - 1)]
+}
+
+internal const val WATCH_PACKAGE = "com.google.android.videos"
+
+/** Turning to Watch opens its app. A page restored there does not, or DroidDeck would open the app by itself. */
+internal fun opensWatch(previous: ShelfPage?, settled: ShelfPage): Boolean =
+    previous != null && previous != ShelfPage.WATCH && settled == ShelfPage.WATCH
 
 internal data class ShelfSelection(val key: String?, val pending: String? = null) {
     fun resolve(previous: List<String>, keys: List<String>): ShelfSelection {
