@@ -215,11 +215,11 @@ private fun ShelfGrid(
 @Composable
 internal fun ShelfHints(
     position: ShelfPosition, shortcuts: Boolean, onX: () -> Unit, onMenu: () -> Unit,
-    onBack: () -> Unit, onConfirm: () -> Unit, onDashboard: () -> Unit, modifier: Modifier,
+    onBack: () -> Unit, onConfirm: () -> Unit, onDashboard: () -> Unit, modifier: Modifier, dashboard: Boolean,
 ) {
     val dock = position.dock != null
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        ShelfHint("RB", R.string.shelf_dashboard, onDashboard)
+        if (dashboard) ShelfHint("LB", R.string.shelf_games, onDashboard) else ShelfHint("RB", R.string.shelf_dashboard, onDashboard)
         if (!dock || shortcuts) ShelfHint("X", when {
             dock -> R.string.shelf_shortcuts
             position.grid -> R.string.shelf_focus
@@ -227,6 +227,7 @@ internal fun ShelfHints(
         }, onX)
         ShelfHint("Y", R.string.shelf_options, onMenu)
         ShelfHint("B", when {
+            dashboard -> R.string.shelf_dashboard
             dock -> R.string.shelf_games
             position.grid -> R.string.shelf_back
             else -> R.string.shelf_dock
