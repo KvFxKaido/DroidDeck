@@ -78,3 +78,27 @@ internal fun positionedWidgets(items: List<Placed>, boxes: Map<Int, WidgetBox>, 
         val box = boxes.getValue(item.id)
         item.copy(x = box.x.toFloat() / (width - box.width).coerceAtLeast(1), y = box.y.toFloat() / height)
     }
+
+internal fun widgetNeighbor(boxes: Map<Int, WidgetBox>, from: Int, direction: ShelfCommand): Int? {
+    val source = boxes[from] ?: return null
+    var nearest: Int? = null
+    var best = Long.MAX_VALUE
+    for ((id, box) in boxes) {
+        val dx = (box.x + box.right - source.x - source.right).toLong()
+        val dy = (box.y + box.bottom - source.y - source.bottom).toLong()
+        val (forward, side) = when (direction) {
+            ShelfCommand.RIGHT -> dx to dy
+            ShelfCommand.LEFT -> -dx to dy
+            ShelfCommand.UP -> -dy to dx
+            ShelfCommand.DOWN -> dy to dx
+            else -> return null
+        }
+        if (forward <= 0 || kotlin.math.abs(side) > forward * 2) continue
+        val distance = forward * forward + 3 * side * side
+        if (distance < best) {
+            nearest = id
+            best = distance
+        }
+    }
+    return nearest
+}
