@@ -108,7 +108,7 @@ internal fun dashboardScale(widthDp: Float, heightDp: Float): Float =
 
 @Composable
 internal fun ShelfDashboard(
-    s: FrontEndState, a: FrontEndActions, modifier: Modifier, onTv: Boolean,
+    s: FrontEndState, a: FrontEndActions, modifier: Modifier, onTv: Boolean, landscape: Boolean,
     input: DashboardInput, active: Boolean, dock: () -> Unit, close: () -> Unit,
 ) {
     BoxWithConstraints(modifier) {
@@ -116,19 +116,21 @@ internal fun ShelfDashboard(
         val scale = if (onTv) dashboardScale(maxWidth.value, maxHeight.value) else 1f
         val density = remember(base, scale) { Density(base.density * scale, base.fontScale) }
         CompositionLocalProvider(LocalDensity provides density) {
-            DashboardContent(s, a, scale, input, active, dock, close)
+            key(landscape) {
+                DashboardContent(s, a, scale, landscape, input, active, dock, close)
+            }
         }
     }
 }
 
 @Composable
 private fun DashboardContent(
-    s: FrontEndState, a: FrontEndActions, scale: Float, input: DashboardInput,
+    s: FrontEndState, a: FrontEndActions, scale: Float, landscape: Boolean, input: DashboardInput,
     active: Boolean, dock: () -> Unit, close: () -> Unit,
 ) {
     val ctx = LocalContext.current
     remember(ctx) { HomeWidgets.load(ctx) }
-    val items = HomeWidgets.dashboard
+    val items = HomeWidgets.dashboard(landscape)
     val available = BuiltIn.entries.filter { card -> items.none { it.id == card.id } }
     var adding by remember { mutableStateOf<AddStep?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) }
@@ -157,7 +159,7 @@ private fun DashboardContent(
         var moving by remember(items, limit, height, active) { mutableStateOf<WidgetMove?>(null) }
         fun finish(move: WidgetMove) {
             val placed = dashboardLayout(items, limit, height, move.id, move.box)
-            HomeWidgets.positionDashboard(ctx, positionedWidgets(items, placed, limit, height))
+            HomeWidgets.positionDashboard(ctx, positionedWidgets(items, placed, limit, height), landscape)
             moving = null
         }
         fun back() {
@@ -324,7 +326,7 @@ private fun DashboardContent(
                                     Box(Modifier.fillMaxSize().widgetScale(scale)) { HostedWidget(w, width) {} }
                                 } else BuiltInContent(card, label, s, width)
                             }
-                            if (editing == w.id) DashboardMenu(w, label, limit, card, {
+                            if (editing == w.id) DashboardMenu(w, label, limit, card, landscape, {
                                 editing = null
                                 moving = WidgetMove(w.id, bounds)
                             }) { editing = null }
@@ -444,7 +446,7 @@ private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState, width
 }
 
 @Composable
-private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, move: () -> Unit, close: () -> Unit) {
+private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, landscape: Boolean, move: () -> Unit, close: () -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx.findActivity()
     val (minW, minH) = remember(w.id) {
@@ -452,7 +454,7 @@ private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, 
     }
     val width = minOf(limit, w.widthDp)
     fun resize(x: Int, y: Int) {
-        HomeWidgets.resize(ctx, w.id, x, y)
+        HomeWidgets.resize(ctx, w.id, x, y, landscape)
         close()
     }
     ShelfMenu(
@@ -476,9 +478,11 @@ private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, 
             if (w.heightDp > minH) add(ShelfMenuRow(stringResource(R.string.apps_widget_shorter), icon = Icons.Outlined.ArrowUpward) {
                 resize(w.widthDp, maxOf(w.heightDp - 40, minH))
             })
-            if (HomeWidgets.dashboard.any { it.x != null }) {
-                add(ShelfMenuRow(stringResource(R.string.dashboard_reset), icon = Icons.Outlined.GridView) {
-                    HomeWidgets.positionDashboard(ctx, HomeWidgets.dashboard.map { it.copy(x = null, y = null) })
+            val items = HomeWidgets.dashboard(landscape)
+            if (items.any { it.x != null }) {
+                val reset = if (landscape) R.string.dashboard_reset_landscape else R.string.dashboard_reset_portrait
+                add(ShelfMenuRow(stringResource(reset), icon = Icons.Outlined.GridView) {
+                    HomeWidgets.positionDashboard(ctx, items.map { it.copy(x = null, y = null) }, landscape)
                     close()
                 })
             }

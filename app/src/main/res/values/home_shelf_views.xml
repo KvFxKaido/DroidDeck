@@ -22,5 +22,6 @@
     <string name="dashboard_empty" translatable="false">Add your first widget</string>
     <string name="dashboard_ram" translatable="false">%1$s RAM available</string>
     <string name="dashboard_move" translatable="false">Drag or use the D-pad</string>
-    <string name="dashboard_reset" translatable="false">Reset all widget positions</string>
+    <string name="dashboard_reset_portrait" translatable="false">Reset portrait positions</string>
+    <string name="dashboard_reset_landscape" translatable="false">Reset landscape positions</string>
 </resources>
