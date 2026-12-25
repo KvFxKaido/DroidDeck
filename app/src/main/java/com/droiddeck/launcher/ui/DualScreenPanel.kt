@@ -268,8 +268,15 @@ object DualScreenPanel {
     }
 
     fun yieldTo(task: Int, app: Boolean) {
-        if (ownerTask == task) ownerYielded = app
+        if (ownerTask != task) return
+        ownerYielded = app
+        if (app) openedAppAt = android.os.SystemClock.uptimeMillis()
     }
+
+    private var openedAppAt = 0L
+
+    /** Trampolines such as Gemini's hand the front end its focus back for a moment before their own screen covers it. */
+    fun openedAppWithin(ms: Long, now: Long): Boolean = openedAppAt > 0 && now - openedAppAt < ms
 
     fun opensOutside(own: String, target: String?): Boolean = target != null && target != own
 
