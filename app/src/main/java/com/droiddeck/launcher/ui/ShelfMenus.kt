@@ -76,11 +76,15 @@ internal class ShelfMenuRow(
 
 @Composable
 private fun Modifier.menuAction(onClick: () -> Unit, role: Role = Role.Button): Modifier {
+    val input = LocalShelfInput.current
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
     return this.clip(shape)
         .shelfHighlight(focused, shape)
-        .onFocusChanged { focused = it.isFocused }
+        .onFocusChanged {
+            focused = it.isFocused
+            if (focused) ShelfSounds.play(input?.focusArrived())
+        }
         .controllerConfirm(onClick = onClick)
         .clickable(role = role, onClick = onClick)
 }
@@ -90,11 +94,16 @@ internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String?
     val returnFocus = remember { FocusRequester() }
     var activated by remember { mutableStateOf(0) }
     val colors = MaterialTheme.colorScheme
-    Dialog(onDismissRequest = onDismiss) {
+    val input = LocalShelfInput.current
+    fun back() {
+        if (input != null) ShelfSounds.play(ShelfCue.BACK)
+        onDismiss()
+    }
+    Dialog(onDismissRequest = ::back) {
         if (LocalWindowInfo.current.isWindowFocused) ShelfMenuFocus(returnFocus)
         Column(
             Modifier.trackShelfInput().width(360.dp).heightIn(max = 520.dp).clip(RoundedCornerShape(24.dp))
-                .background(colors.surface).controllerBack(onDismiss).padding(10.dp),
+                .background(colors.surface).controllerBack(::back).padding(10.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 6.dp),
@@ -106,7 +115,7 @@ internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String?
                 )
                 Row(
                     Modifier.then(if (rows.isEmpty()) Modifier.focusRequester(returnFocus) else Modifier)
-                        .menuAction(onDismiss).heightIn(min = 44.dp).padding(horizontal = 10.dp),
+                        .menuAction({ if (input?.showFocus == false) back() else onDismiss() }).heightIn(min = 44.dp).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     ShelfPrompts {
