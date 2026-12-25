@@ -109,6 +109,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     }
 
     private val ui = Handler(Looper.getMainLooper())
+    private val launcherRotation by lazy { LauncherRotation(this, ui) { touchHeld } }
     private val drivers = DriverMenus(this, ui)
     private val components = ComponentsMenu(this, ui)
     private val decky = DeckyMenu(this, ui)
@@ -2071,6 +2072,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                         onLauncherOrientation = { value ->
                             com.droiddeck.launcher.core.AppUiPrefs.setOrientation(this, value)
                             launcherOrientation = value
+                            launcherRotation.update(inFront, value)
                             requestedOrientation = value
                         },
                         onHomePage = { value ->
@@ -2753,6 +2755,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     override fun onPause() {
         inFront = false
         inFrontState = false
+        launcherRotation.update(false, launcherOrientation)
         updates.onPause()
         stopRightStickScroll()
         compatLaunchVisible = false
@@ -2795,6 +2798,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         orientation = SessionPrefs.orientation(this)
         launcherOrientation = com.droiddeck.launcher.core.AppUiPrefs.orientation(this)
         requestedOrientation = launcherOrientation
+        launcherRotation.update(true, launcherOrientation)
         homePage = com.droiddeck.launcher.core.AppUiPrefs.homePage(this)
         refreshWifiDiscovery()
         com.droiddeck.launcher.stores.StoresState.refresh(this)
