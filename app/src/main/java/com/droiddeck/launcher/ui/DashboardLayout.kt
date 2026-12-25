@@ -17,7 +17,7 @@ internal data class WidgetBox(val x: Int, val y: Int, val width: Int, val height
     )
 }
 
-private const val GAP = 12
+internal const val GAP = 12
 
 private fun WidgetBox.fit(taken: Collection<WidgetBox>, widthDp: Int, heightDp: Int): WidgetBox {
     if (taken.none { overlaps(it) }) return this

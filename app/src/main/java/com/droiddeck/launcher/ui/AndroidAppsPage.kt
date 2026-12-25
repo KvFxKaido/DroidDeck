@@ -1457,7 +1457,7 @@ private fun WidgetCard(w: HomeWidgets.Placed, maxWidthDp: Int) {
 }
 
 @Composable
-internal fun HostedWidget(w: HomeWidgets.Placed, width: Int, onMenu: () -> Unit) {
+internal fun HostedWidget(w: HomeWidgets.Placed, width: Int, onMenu: (() -> Unit)?) {
     AndroidView(
         factory = { c ->
             (HomeWidgets.createView(c, w.id) ?: android.view.View(c)).apply {

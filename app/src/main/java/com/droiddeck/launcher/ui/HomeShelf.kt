@@ -587,6 +587,11 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                 }
             }
         }
+        if (onWidgets && widgetInput.pageLocked) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(dockHeight + bottomGap).pointerInput(Unit) {
+                awaitEachGesture { awaitFirstDown(false).consume() }
+            })
+        }
     }
     dockMenu?.let { opened ->
         val slot = slots.firstOrNull { it.id == opened.id } ?: opened

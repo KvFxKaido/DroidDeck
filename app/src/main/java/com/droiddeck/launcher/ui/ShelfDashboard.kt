@@ -6,8 +6,6 @@ import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,13 +53,15 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -100,8 +100,6 @@ internal class DashboardInput {
     var back: (() -> Unit)? = null
 }
 
-private data class WidgetMove(val id: Int, val box: WidgetBox)
-
 private enum class AddStep { CHOOSE, ANDROID }
 
 internal fun dashboardScale(widthDp: Float, heightDp: Float): Float =
@@ -134,9 +132,7 @@ private fun DashboardContent(
     val items = HomeWidgets.dashboard(landscape)
     val available = BuiltIn.entries.filter { card -> items.none { it.id == card.id } }
     var adding by remember { mutableStateOf<AddStep?>(null) }
-    var editing by remember { mutableStateOf<Int?>(null) }
     var selected by remember { mutableStateOf(items.firstOrNull()?.id) }
-    val blocked = adding != null || editing != null
     var previousSize by remember { mutableStateOf(items.size) }
     val current = if (items.size > previousSize) items.last() else items.firstOrNull { it.id == selected } ?: items.firstOrNull()
     SideEffect {
@@ -148,6 +144,7 @@ private fun DashboardContent(
         adding = AddStep.ANDROID
     }
     fun add() {
+        if (HomeWidgets.locked) return
         if (available.isEmpty()) pick() else adding = AddStep.CHOOSE
     }
     val scroll = rememberScrollState()
@@ -155,16 +152,27 @@ private fun DashboardContent(
         val limit = maxWidth.value.toInt().coerceAtLeast(1)
         val hint = SHELF_HINT_HEIGHT
         val height = (maxHeight - hint).value.toInt().coerceAtLeast(1)
-        val boxes = remember(items, limit, height) { dashboardLayout(items, limit, height) }
-        val extent = maxOf(height, boxes.values.maxOfOrNull { it.bottom } ?: 0)
-        var moving by remember(items, limit, height, active) { mutableStateOf<WidgetMove?>(null) }
-        fun finish(move: WidgetMove) {
-            val placed = dashboardLayout(items, limit, height, move.id, move.box)
-            HomeWidgets.positionDashboard(ctx, positionedWidgets(items, placed, limit, height), landscape)
-            moving = null
+        val density = LocalDensity.current
+        val display = LocalView.current.display?.displayId
+        val snapshot = remember(items, limit, height) { DashboardSnapshot(items, limit, height) }
+        val editor = remember(ctx, snapshot, density, display, active, HomeWidgets.locked) {
+            DashboardEditor(ctx, snapshot, landscape) { selected = it }
+        }
+        val blocked = adding != null || editor.blocked
+        val draft = editor.draft
+        val boxes = remember(snapshot, draft) {
+            if (draft == null) snapshot.boxes else snapshot.preview(draft.id, draft.box)
+        }
+        val extent = maxOf(snapshot.extent, boxes.values.maxOfOrNull { it.bottom } ?: 0)
+        val window = LocalWindowInfo.current
+        LaunchedEffect(editor, window.isWindowFocused) {
+            if (!window.isWindowFocused) editor.cancel()
         }
         fun back() {
-            if (moving != null) moving = null else close()
+            if (editor.editing) editor.cancel() else close()
+        }
+        fun options() {
+            if (selected == null || HomeWidgets.locked) editor.options = true else editor.menu = selected
         }
         fun open(id: Int) {
             when (id) {
@@ -177,37 +185,19 @@ private fun DashboardContent(
                     val app = s.androidApps.find {
                         it.packageName == info?.provider?.packageName && (it.user ?: android.os.Process.myUserHandle()) == info?.profile
                     }
-                    if (app != null) a.onAndroidApp(app, null) else editing = id
+                    if (app != null) a.onAndroidApp(app, null) else options()
                 }
             }
         }
         fun handle(k: KeyEvent): Boolean {
-            val action = when (k.keyCode) {
-                KeyEvent.KEYCODE_BUTTON_A -> ShelfCommand.CONFIRM
-                KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_MENU -> ShelfCommand.SETTINGS
-                else -> shelfCommand(k.keyCode, false) ?: return false
-            }
-            if (adding != null || editing != null || !action.runOn(k.action == KeyEvent.ACTION_DOWN, k.repeatCount)) return true
-            val move = moving
-            if (action == ShelfCommand.BACK) back()
-            else if (move != null) {
-                val delta = if (k.repeatCount > 5) 20 else 6
-                val b = move.box
-                val next = when (action) {
-                    ShelfCommand.UP -> b.copy(y = b.y - delta)
-                    ShelfCommand.DOWN -> b.copy(y = b.y + delta)
-                    ShelfCommand.LEFT -> b.copy(x = b.x - delta)
-                    ShelfCommand.RIGHT -> b.copy(x = b.x + delta)
-                    ShelfCommand.CONFIRM -> {
-                        finish(move)
-                        null
-                    }
-                    else -> null
-                }
-                if (next != null) moving = move.copy(box = next.within(limit, extent))
+            val action = dashboardCommand(k.keyCode, editor.editing) ?: return editor.editing
+            if (blocked || !action.runOn(k.action == KeyEvent.ACTION_DOWN, k.repeatCount)) return true
+            if (editor.editing) {
+                editor.command(action, k.repeatCount)
             } else when (action) {
+                ShelfCommand.BACK -> back()
                 ShelfCommand.SWITCH -> add()
-                ShelfCommand.SETTINGS -> editing = selected
+                ShelfCommand.SETTINGS -> options()
                 ShelfCommand.CONFIRM -> selected?.let(::open) ?: add()
                 else -> {
                     val next = selected?.let { widgetNeighbor(boxes, it, action) }
@@ -217,7 +207,7 @@ private fun DashboardContent(
             return true
         }
         SideEffect {
-            input.pageLocked = blocked || moving != null
+            input.pageLocked = blocked || editor.editing
             input.handle = ::handle
             input.back = { if (!blocked) back() }
         }
@@ -228,12 +218,11 @@ private fun DashboardContent(
                 input.back = null
             }
         }
-        val revealDensity = LocalDensity.current
-        val reveal = moving?.box ?: current?.id?.let { boxes[it] }
-        LaunchedEffect(active, reveal, height, revealDensity) {
-            if (!active || reveal == null) return@LaunchedEffect
-            val top = with(revealDensity) { reveal.y.dp.roundToPx() }
-            val bottom = with(revealDensity) { (reveal.bottom - height).dp.roundToPx() }
+        val reveal = draft?.box ?: current?.id?.let { boxes[it] }
+        LaunchedEffect(active, reveal, height, density, editor.dragging) {
+            if (!active || reveal == null || editor.dragging) return@LaunchedEffect
+            val top = with(density) { reveal.y.dp.roundToPx() }
+            val bottom = with(density) { (reveal.bottom - height).dp.roundToPx() }
             when {
                 top < scroll.value || reveal.height >= height -> scroll.scrollTo(top)
                 bottom > scroll.value -> scroll.scrollTo(bottom)
@@ -244,72 +233,31 @@ private fun DashboardContent(
                 Modifier.fillMaxWidth().height(hint).horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End,
             ) {
-                val move = moving
-                if (active && move != null) {
-                    Text(stringResource(R.string.dashboard_move), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
-                    ShelfHint("B", R.string.common_cancel, ::back)
-                    ShelfHint("A", R.string.home_dock_done) { finish(move) }
+                if (active && editor.editing) {
+                    val resizing = draft != null && draft.tool != Handle.MOVE
+                    val title = when {
+                        editor.choosing -> R.string.dashboard_select
+                        resizing -> R.string.dashboard_resize
+                        else -> R.string.apps_move
+                    }
+                    if (limit > 320 || !resizing) Text(stringResource(title), color = Color.White,
+                        fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
+                    if (extent > height) Icon(Icons.Outlined.ArrowDownward, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    if (resizing) ShelfHint("X", R.string.dashboard_anchor, editor::cycle)
+                    ShelfHint("B", R.string.common_cancel, editor::cancel)
+                    if (!editor.choosing) ShelfHint("A", R.string.home_dock_done, editor::save)
                 } else if (active) {
                     ShelfHint("RB", R.string.shelf_games, close)
-                    ShelfHint("X", R.string.apps_add_widget, ::add)
-                    if (current != null) ShelfHint("Y", R.string.shelf_options) { editing = current.id }
+                    if (!HomeWidgets.locked) ShelfHint("X", R.string.apps_add_widget, ::add)
+                    ShelfHint("Y", R.string.shelf_options, ::options)
                     ShelfHint("B", R.string.shelf_back, close)
                 }
             }
-            Box(Modifier.fillMaxWidth().verticalScroll(scroll)) {
+            Box(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = !editor.dragging)) {
                 Box(
                     Modifier.fillMaxWidth().height(extent.dp)
-                        .pointerInput(boxes, active) {
-                            if (!active) return@pointerInput
-                            awaitEachGesture {
-                                val down = awaitFirstDown(false, PointerEventPass.Initial)
-                                val start = down.position
-                                val held = moving
-                                val id = held?.id ?: boxes.entries.firstOrNull { (_, b) ->
-                                    start.x / density in b.x.toFloat()..b.right.toFloat() &&
-                                        start.y / density in b.y.toFloat()..b.bottom.toFloat()
-                                }?.key ?: return@awaitEachGesture
-                                if (held == null) {
-                                    val cancelled = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                                        while (true) {
-                                            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                                            if (change == null || !change.pressed || change.isConsumed ||
-                                                (change.position - start).getDistance() > viewConfiguration.touchSlop) break
-                                        }
-                                        true
-                                    }
-                                    if (cancelled == true) return@awaitEachGesture
-                                } else down.consume()
-                                selected = id
-                                val origin = held?.box ?: boxes.getValue(id)
-                                moving = WidgetMove(id, origin)
-                                var dragged = false
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                    if (change == null || event.changes.size != 1) {
-                                        moving = null
-                                        break
-                                    }
-                                    change.consume()
-                                    val delta = change.position - start
-                                    if (delta.getDistance() > viewConfiguration.touchSlop) dragged = true
-                                    val next = origin.copy(
-                                        x = origin.x + (delta.x / density).roundToInt(),
-                                        y = origin.y + (delta.y / density).roundToInt(),
-                                    ).within(limit, extent)
-                                    moving = WidgetMove(id, next)
-                                    if (!change.pressed) {
-                                        if (dragged || held != null) finish(WidgetMove(id, next))
-                                        else {
-                                            moving = null
-                                            editing = id
-                                        }
-                                        break
-                                    }
-                                }
-                            }
-                        },
+                        .dashboardGestures(editor, active, LocalHapticFeedback.current)
+                        .dashboardCursor(editor),
                 ) {
                     items.forEach { w ->
                         key(w.id) {
@@ -318,24 +266,26 @@ private fun DashboardContent(
                             val label = if (card != null) stringResource(card.label) else remember(info) {
                                 info?.loadLabel(ctx.packageManager)?.toString().orEmpty()
                             }
-                            val drag = moving?.takeIf { it.id == w.id }
-                            val bounds = drag?.box ?: boxes.getValue(w.id)
-                            val width = bounds.width
+                            val bounds = boxes.getValue(w.id)
                             DashboardTile(
-                                Modifier.offset(bounds.x.dp, bounds.y.dp).size(width.dp, w.heightDp.dp),
-                                active && current?.id == w.id, drag != null, { selected = w.id; open(w.id) },
+                                Modifier.offset(bounds.x.dp, bounds.y.dp).size(bounds.width.dp, bounds.height.dp),
+                                active && current?.id == w.id, editor.editing, { selected = w.id; open(w.id) },
                             ) {
                                 if (card == null) {
-                                    Box(Modifier.fillMaxSize().widgetScale(scale)) { HostedWidget(w, width) {} }
-                                } else BuiltInContent(card, label, s, width)
+                                    Box(Modifier.fillMaxSize().widgetScale(scale)) {
+                                        HostedWidget(w, snapshot.boxes.getValue(w.id).width, null)
+                                    }
+                                } else BuiltInContent(card, label, s, bounds.width)
                             }
-                            if (editing == w.id) DashboardMenu(w, label, limit, card, landscape, {
-                                editing = null
-                                moving = WidgetMove(w.id, bounds)
-                            }) { editing = null }
+                            if (editor.menu == w.id) DashboardMenu(w, label, card, editor, ::add)
                         }
                     }
-                    if (items.isEmpty()) {
+                    if (editor.editing) {
+                        Box(Modifier.matchParentSize().zIndex(3f).pointerInput(Unit) {}) {
+                            if (draft != null) EditorOverlay(editor, draft, Modifier.fillMaxSize())
+                        }
+                    }
+                    if (items.isEmpty() && !HomeWidgets.locked) {
                         DashboardTile(Modifier.align(Alignment.Center).size(minOf(280, limit).dp, 144.dp), active, false, ::add) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Outlined.Add, null, tint = Color.White)
@@ -345,6 +295,17 @@ private fun DashboardContent(
                     }
                 }
             }
+        }
+        if (editor.options) DashboardMenu(null, stringResource(R.string.shelf_dashboard), null, editor, ::add)
+        if (editor.resetting) {
+            val title = if (landscape) R.string.dashboard_reset_landscape else R.string.dashboard_reset_portrait
+            ShelfMenu(stringResource(title), listOf(
+                ShelfMenuRow(stringResource(R.string.common_cancel)) { editor.resetting = false },
+                ShelfMenuRow(stringResource(R.string.dashboard_reset)) {
+                    editor.resetting = false
+                    HomeWidgets.commitDashboard(ctx, landscape, items, items.map { it.copy(x = null, y = null) })
+                },
+            )) { editor.resetting = false }
         }
     }
     when (adding) {
@@ -382,17 +343,17 @@ private fun Modifier.widgetScale(scale: Float): Modifier = if (scale == 1f) this
 
 @Composable
 private fun DashboardTile(
-    modifier: Modifier, selected: Boolean, moving: Boolean, open: () -> Unit,
+    modifier: Modifier, selected: Boolean, editing: Boolean, open: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
-    val highlight = moving || (selected && shelfFocusVisible())
+    val highlight = !editing && selected && shelfFocusVisible()
     val lift by androidx.compose.animation.core.animateFloatAsState(
-        if (moving) 1.04f else if (highlight) 1.015f else 1f, Motion.tw(160), label = "Widget lift",
+        if (highlight) 1.015f else 1f, Motion.tw(160), label = "Widget lift",
     )
     Box(
-        modifier.zIndex(if (moving) 2f else if (highlight) 1f else 0f)
-            .graphicsLayer { scaleX = lift; scaleY = lift }
+        modifier.zIndex(if (highlight) 1f else 0f)
+            .graphicsLayer { scaleX = if (editing) 1f else lift; scaleY = scaleX }
             .then(if (highlight) Modifier.border(2.dp, SHELF_RING, shape).background(Color.White.copy(alpha = 0.06f), shape) else Modifier)
             .clip(shape)
             .focusProperties { canFocus = false }
@@ -449,46 +410,68 @@ private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState, width
 }
 
 @Composable
-private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, landscape: Boolean, move: () -> Unit, close: () -> Unit) {
-    val ctx = LocalContext.current
+private fun DashboardMenu(w: Placed?, label: String, card: BuiltIn?, editor: DashboardEditor, addWidget: () -> Unit) {
+    val ctx = editor.ctx
     val activity = ctx.findActivity()
-    val (minW, minH) = remember(w.id) {
-        if (card == null) HomeWidgets.minSize(ctx, w.id) else 180 to 120
-    }
-    val width = minOf(limit, w.widthDp)
-    fun resize(x: Int, y: Int) {
-        HomeWidgets.resize(ctx, w.id, x, y, landscape)
-        close()
+    val landscape = editor.landscape
+    fun close() {
+        editor.menu = null
+        editor.options = false
     }
     ShelfMenu(
         label,
         buildList {
-            add(ShelfMenuRow(stringResource(R.string.apps_move), icon = Icons.Outlined.OpenWith, onClick = move))
+            if (HomeWidgets.locked) {
+                add(ShelfMenuRow(stringResource(R.string.dashboard_unlock)) { close(); HomeWidgets.lockLayout(ctx, false) })
+                return@buildList
+            }
+            if (w != null) {
+                add(ShelfMenuRow(stringResource(R.string.apps_move), icon = Icons.Outlined.OpenWith) { editor.begin(w.id) })
+                if (editor.limits.getValue(w.id).anchors.isNotEmpty()) {
+                    add(ShelfMenuRow(stringResource(R.string.dashboard_resize)) { editor.begin(w.id, resize = true) })
+                }
+            }
+            if (editor.snapshot.items.isNotEmpty()) {
+                add(ShelfMenuRow(stringResource(R.string.dashboard_edit)) { close(); editor.choosing = true })
+            }
+            if (HomeWidgets.canUndo(landscape)) {
+                add(ShelfMenuRow(stringResource(R.string.dashboard_undo)) { close(); HomeWidgets.undoDashboard(ctx, landscape) })
+            }
+            if (w == null) add(ShelfMenuRow(stringResource(R.string.apps_add_widget)) { close(); addWidget() })
+            add(ShelfMenuRow(stringResource(R.string.dashboard_guides), checked = HomeWidgets.guides) {
+                HomeWidgets.showGuides(ctx, !HomeWidgets.guides)
+            })
+            add(ShelfMenuRow(stringResource(R.string.dashboard_lock)) { close(); HomeWidgets.lockLayout(ctx, true) })
+            if (editor.snapshot.items.any { it.x != null }) {
+                val reset = if (landscape) R.string.dashboard_reset_landscape else R.string.dashboard_reset_portrait
+                add(ShelfMenuRow(stringResource(reset), icon = Icons.Outlined.GridView) {
+                    close()
+                    editor.resetting = true
+                })
+            }
+            if (w == null) return@buildList
             if (card == BuiltIn.SOUNDTRACK && SoundtrackController.currentId != null) {
                 add(ShelfMenuRow(stringResource(R.string.rail_soundtracks), icon = card.icon) { close(); ShelfState.leave("soundtracks") })
                 add(ShelfMenuRow(stringResource(R.string.soundtracks_previous)) { SoundtrackController.previous(ctx); close() })
                 add(ShelfMenuRow(stringResource(R.string.soundtracks_next)) { SoundtrackController.next(ctx); close() })
             }
-            if (width < limit) add(ShelfMenuRow(stringResource(R.string.apps_widget_wider), icon = Icons.Outlined.East) {
-                resize(minOf(width + 48, limit), w.heightDp)
+            val bounds = editor.limits.getValue(w.id)
+            val box = editor.snapshot.boxes.getValue(w.id)
+            if (box.width < bounds.width.last) add(ShelfMenuRow(stringResource(R.string.apps_widget_wider), icon = Icons.Outlined.East) {
+                editor.setSize(w.id, box.width + 48, box.height)
             })
-            if (width > minW) add(ShelfMenuRow(stringResource(R.string.apps_widget_narrower), icon = Icons.Outlined.West) {
-                resize(maxOf(width - 48, minW), w.heightDp)
+            if (box.width > bounds.width.first) add(ShelfMenuRow(stringResource(R.string.apps_widget_narrower), icon = Icons.Outlined.West) {
+                editor.setSize(w.id, box.width - 48, box.height)
             })
-            if (w.heightDp < 480) add(ShelfMenuRow(stringResource(R.string.apps_widget_taller), icon = Icons.Outlined.ArrowDownward) {
-                resize(w.widthDp, minOf(w.heightDp + 40, 480))
+            if (box.height < bounds.height.last) add(ShelfMenuRow(stringResource(R.string.apps_widget_taller), icon = Icons.Outlined.ArrowDownward) {
+                editor.setSize(w.id, box.width, box.height + 40)
             })
-            if (w.heightDp > minH) add(ShelfMenuRow(stringResource(R.string.apps_widget_shorter), icon = Icons.Outlined.ArrowUpward) {
-                resize(w.widthDp, maxOf(w.heightDp - 40, minH))
+            if (box.height > bounds.height.first) add(ShelfMenuRow(stringResource(R.string.apps_widget_shorter), icon = Icons.Outlined.ArrowUpward) {
+                editor.setSize(w.id, box.width, box.height - 40)
             })
-            val items = HomeWidgets.dashboard(landscape)
-            if (items.any { it.x != null }) {
-                val reset = if (landscape) R.string.dashboard_reset_landscape else R.string.dashboard_reset_portrait
-                add(ShelfMenuRow(stringResource(reset), icon = Icons.Outlined.GridView) {
-                    HomeWidgets.positionDashboard(ctx, items.map { it.copy(x = null, y = null) }, landscape)
-                    close()
-                })
-            }
+            if (bounds.anchors.isNotEmpty()) add(ShelfMenuRow(stringResource(R.string.dashboard_reset_size)) {
+                editor.resetSize(w.id)
+            })
             if (card == null && activity != null && HomeWidgets.canReconfigure(ctx, w.id)) {
                 add(ShelfMenuRow(stringResource(R.string.apps_widget_configure), icon = Icons.Outlined.Tune) {
                     close()
@@ -500,6 +483,6 @@ private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, 
                 close()
             })
         },
-        onDismiss = close,
+        onDismiss = ::close,
     )
 }

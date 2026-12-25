@@ -133,4 +133,46 @@ class HomeWidgetsTest {
         assertTrue(HomeWidgets.widgets.isEmpty())
         assertTrue(!prefs.contains("widgets"))
     }
+
+    @Test fun dashboardDraftCommitsTogetherAndUndoIsScopedToOrientation() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.getSharedPreferences("home_launcher", Context.MODE_PRIVATE).edit().clear().commit()
+        HomeWidgets.reload(ctx)
+        val original = HomeWidgets.dashboard
+        val resized = original.map { it.copy(widthDp = 235, x = 0.5f, y = 0.2f) }
+        HomeWidgets.commitDashboard(ctx, false, original, resized)
+        HomeWidgets.commitDashboard(ctx, true, original, resized)
+        HomeWidgets.commitDashboard(ctx, false, original, original.reversed())
+        assertEquals(resized, HomeWidgets.dashboard)
+        HomeWidgets.undoDashboard(ctx, true)
+        assertEquals(original, HomeWidgets.dashboard(true))
+        assertEquals(resized, HomeWidgets.dashboard)
+        HomeWidgets.undoDashboard(ctx, false)
+        assertEquals(original, HomeWidgets.dashboard)
+        assertTrue(!HomeWidgets.canUndo(false))
+        HomeWidgets.commitDashboard(ctx, true, original, resized)
+        HomeWidgets.reload(ctx)
+        assertEquals(resized, HomeWidgets.dashboard(true))
+        assertEquals(original, HomeWidgets.dashboard)
+    }
+
+    @Test fun membershipChangeRejectsStaleEditsAndLayoutLockSurvivesReload() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.getSharedPreferences("home_launcher", Context.MODE_PRIVATE).edit().clear().commit()
+        HomeWidgets.reload(ctx)
+        val original = HomeWidgets.dashboard
+        val changed = original.map { it.copy(heightDp = 240) }
+        HomeWidgets.commitDashboard(ctx, true, original, changed)
+        HomeWidgets.remove(ctx, original.first().id)
+        assertTrue(!HomeWidgets.canUndo(true))
+        HomeWidgets.commitDashboard(ctx, false, original, changed)
+        assertEquals(original.drop(1), HomeWidgets.dashboard)
+        HomeWidgets.lockLayout(ctx, true)
+        HomeWidgets.reload(ctx)
+        HomeWidgets.remove(ctx, original.last().id)
+        HomeWidgets.addBuiltIn(ctx, BuiltIn.SOUNDTRACK)
+        HomeWidgets.commitDashboard(ctx, false, original.drop(1), changed.drop(1))
+        assertEquals(original.drop(1), HomeWidgets.dashboard)
+        HomeWidgets.lockLayout(ctx, false)
+    }
 }
