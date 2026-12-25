@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -593,18 +592,21 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         }
         val hintScale = if (onWidgets && onTv) dashboardScale(maxWidth.value, shelfHeight.value) else 1f
         val hintBottom = if (onWidgets) SHELF_HINT_HEIGHT * hintScale else hintHeight
-        val pageAction = if (!input.showFocus && !blocked && !widgetInput.pageLocked) {
-            Modifier.focusProperties { canFocus = false }.clickable(
-                onClickLabel = stringResource(if (dashboard) R.string.shelf_games else R.string.shelf_dashboard),
-                onClick = if (dashboard) ::games else ::showDashboard,
+        // The bar is thin and its hints are hidden from a mouse, so the click area reaches past both ends.
+        val reach = 20.dp * hintScale
+        val inset = minOf(reach, hintInset)
+        Box(Modifier.align(Alignment.TopEnd).padding(end = hintInset + 5.dp * hintScale - inset)) {
+            ShelfPageIndicator(
+                pager, Modifier.padding(start = reach, end = inset)
+                    .padding(top = hintBottom - 3.dp * hintScale, bottom = 1.dp * hintScale)
+                    .size(36.dp * hintScale, 2.dp * hintScale),
             )
-        } else Modifier
-        ShelfPageIndicator(
-            pager, Modifier.align(Alignment.TopEnd).padding(end = hintInset).then(pageAction)
-                .padding(horizontal = 5.dp * hintScale)
-                .padding(top = hintBottom - 3.dp * hintScale, bottom = 1.dp * hintScale)
-                .size(36.dp * hintScale, 2.dp * hintScale),
-        )
+            if (!input.showFocus && !blocked && !widgetInput.pageLocked) Row(Modifier.matchParentSize()) {
+                if (!dashboard) ShelfPageButton(stringResource(R.string.shelf_dashboard), Modifier.weight(1f), ::showDashboard)
+                if (dashboard) ShelfPageButton(stringResource(R.string.shelf_games), Modifier.weight(1f), ::games)
+                else if (watchApp != null) ShelfPageButton(stringResource(R.string.shelf_watch), Modifier.weight(1f), ::showWatch)
+            }
+        }
         LaunchedEffect(activeDock, ids, step, maxWidth) {
             val center = with(density) { (step * (ids.indexOf(activeDock ?: DockPrefs.LIBRARY) + 0.5f) - maxWidth / 2).roundToPx() }
             scroll.scrollTo(center.coerceAtLeast(0))

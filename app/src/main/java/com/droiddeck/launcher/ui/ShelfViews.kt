@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -253,6 +254,11 @@ internal fun ShelfPageIndicator(pager: PagerState, modifier: Modifier) {
         drawRoundRect(Color.White.copy(alpha = 0.24f), cornerRadius = radius)
         drawRoundRect(SHELF_RING, Offset(width * position, 0f), Size(width, size.height), radius)
     }
+}
+
+@Composable
+internal fun ShelfPageButton(label: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.fillMaxHeight().focusProperties { canFocus = false }.clickable(onClickLabel = label, role = Role.Button, onClick = onClick))
 }
 
 /** Seen only while the page slides in: settling on it opens the app. */
