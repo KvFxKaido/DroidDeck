@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Mouse
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
@@ -123,6 +124,7 @@ import com.droiddeck.launcher.R
 import com.droiddeck.launcher.core.AppUiPrefs
 import com.droiddeck.launcher.frontend.AndroidEmulators
 import com.droiddeck.launcher.frontend.ShelfArt
+import com.droiddeck.launcher.input.StickPointer
 import com.droiddeck.launcher.stores.Store
 import com.droiddeck.launcher.stores.StoresState
 import kotlinx.coroutines.flow.first
@@ -645,6 +647,10 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
             })
         }
     }
+    val pointerLabel = stringResource(R.string.lab_stick_pointer)
+    fun pointerRow(app: HomeApp.LaunchableApp?): ShelfMenuRow? = app?.packageName?.takeIf { onTv && StickPointer.available(ctx) }?.let { pkg ->
+        ShelfMenuRow(pointerLabel, checked = StickPointer.uses(ctx, pkg), icon = Icons.Outlined.Mouse) { StickPointer.toggle(ctx, pkg) }
+    }
     dockMenu?.let { opened ->
         val slot = slots.firstOrNull { it.id == opened.id } ?: opened
         val shown: (String) -> Boolean = { dockResolvable(it, s.androidApps) }
@@ -657,6 +663,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                 ShelfMenuRow(stringResource(R.string.home_dock_icon_default), icon = Icons.Outlined.Restore) { HomeIcons.clear(ctx, slot.iconApp.key); dockMenu = null }
                     .takeIf { slot.iconApp.key in HomeIcons.overrides },
                 ShelfMenuRow(stringResource(R.string.home_shelf_rename_item), icon = Icons.Outlined.Edit) { dockRenaming = slot },
+                pointerRow(slot.app),
                 ShelfMenuRow(stringResource(R.string.home_dock_popout), icon = Icons.Outlined.Layers) { popoutFor = slot },
                 ShelfMenuRow(stringResource(R.string.home_dock_add), icon = Icons.Outlined.Add) { addingToDock = true },
                 ShelfMenuRow(stringResource(R.string.shelf_settings), icon = Icons.Outlined.Tune) { options = true },
@@ -696,6 +703,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                 ShelfMenuRow(stringResource(R.string.home_dock_icon_default), icon = Icons.Outlined.Restore) { HomeIcons.clear(ctx, row.iconApp.key); rowMenu = null }
                     .takeIf { row.iconApp.key in HomeIcons.overrides },
                 ShelfMenuRow(stringResource(R.string.home_shelf_rename_item), icon = Icons.Outlined.Edit) { dockRenaming = row },
+                pointerRow(row.app),
                 ShelfMenuRow(stringResource(R.string.home_dock_move_up), icon = Icons.Outlined.ArrowUpward) { move(-1) }.takeIf { at > 0 },
                 ShelfMenuRow(stringResource(R.string.home_dock_move_down), icon = Icons.Outlined.ArrowDownward) { move(1) }.takeIf { at in 0 until visible.lastIndex },
                 ShelfMenuRow(stringResource(R.string.home_dock_popout_remove, parent.label), icon = Icons.Outlined.RemoveCircleOutline) { DockPrefs.removeFromPopout(ctx, parent.id, row.id); rowMenu = null; popup = null },
@@ -743,6 +751,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                 ShelfMenuRow(stringResource(if (favorite) R.string.fm_favorite_remove else R.string.fm_favorite_add),
                     icon = if (favorite) Icons.Outlined.Star else Icons.Outlined.StarBorder) { itemMenu = null; LibraryFavorites.toggle(ctx, e.favoriteKey) },
                 mode?.let { t -> ShelfMenuRow(stringResource(R.string.redmagic_perf_title), icon = Icons.Outlined.Speed) { modeFor = t } },
+                pointerRow(e.app),
                 ShelfMenuRow(stringResource(R.string.home_shelf_open_library), icon = Icons.AutoMirrored.Outlined.OpenInNew) { itemMenu = null; ShelfState.leave(e.detailKey) },
             ),
         ) { itemMenu = null }

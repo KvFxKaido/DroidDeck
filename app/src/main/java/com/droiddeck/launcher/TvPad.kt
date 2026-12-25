@@ -18,6 +18,8 @@ object TvPad {
     private const val KEY = "tv-pad-pinned"
     /** The input port scuf-bridge gives its virtual pad (UI_SET_PHYS). */
     private const val PORT = "scuf-bridge/input0"
+    /** And its mouse, which exists only while the stick pointer is on ([com.droiddeck.launcher.input.StickPointer]). */
+    private const val POINTER = "scuf-bridge/pointer"
 
     private val main = Handler(Looper.getMainLooper())
     private var applied: Int? = null
@@ -52,7 +54,7 @@ object TvPad {
         if (tv != null) app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, true).apply()
         TvMouse.worker.execute {
             runCatching {
-                val out = if (tv != null) TvMouse.assoc(app, "add $tv '$PORT'") else TvMouse.assoc(app, "remove '$PORT'")
+                val out = if (tv != null) TvMouse.assoc(app, "add $tv '$PORT' '$POINTER'") else TvMouse.assoc(app, "remove '$PORT' '$POINTER'")
                 app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, tv != null).apply()
                 TvOutput.log(app, "pad: ${if (tv != null) "pinned $PORT to TV $tv" else "released $PORT"} (${out.trim()})")
             }.onFailure {

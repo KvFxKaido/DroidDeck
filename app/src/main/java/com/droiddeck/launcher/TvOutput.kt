@@ -189,6 +189,7 @@ object TvOutput {
                 if (!docked(app)) {
                     TvMouse.clear(app)
                     CompanionQuit.clear()
+                    com.droiddeck.launcher.input.StickPointer.off(app)
                     DualScreenPanel.hidePhonePanel()
                 }
             }
