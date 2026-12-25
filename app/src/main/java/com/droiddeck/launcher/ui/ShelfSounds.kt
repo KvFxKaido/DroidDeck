@@ -41,7 +41,7 @@ internal object ShelfSounds {
         val folder = File(LinuxRuntime.rootDir(context), "root/.local/share/droiddeck/shelf-sounds")
         if (!folder.isDirectory) return
         val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val pool = runCatching {
