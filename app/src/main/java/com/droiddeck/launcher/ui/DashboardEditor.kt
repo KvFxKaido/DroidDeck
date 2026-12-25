@@ -1,7 +1,9 @@
 package com.droiddeck.launcher.ui
 
+import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
+import android.graphics.Rect
 import android.os.Build
 import android.view.KeyEvent
 import android.view.PointerIcon as Cursor
@@ -42,6 +44,9 @@ internal fun hostedWidgetLimits(ctx: Context, info: AppWidgetProviderInfo?, box:
     val fixedProviderHeight = if (info != null && info.resizeMode == AppWidgetProviderInfo.RESIZE_HORIZONTAL) {
         HomeWidgets.defaultSize(ctx, info).second
     } else null
+    val padding = info?.provider?.takeIf { fixedProviderHeight != null }?.let {
+        AppWidgetHostView.getDefaultPaddingForWidget(ctx, it, null)
+    } ?: Rect()
     fun range(axis: Int, current: Int, min: Int, small: Int, large: Int, floor: Int, ceiling: Int): IntRange {
         val resizeFrame = axis == AppWidgetProviderInfo.RESIZE_VERTICAL && fixedProviderHeight != null
         if (info == null || (!resizeFrame && info.resizeMode and axis == 0)) return current..current
@@ -58,6 +63,8 @@ internal fun hostedWidgetLimits(ctx: Context, info: AppWidgetProviderInfo?, box:
         range(AppWidgetProviderInfo.RESIZE_VERTICAL, box.height, info?.minHeight ?: 0, info?.minResizeHeight ?: 0,
             maxH, HomeWidgets.MIN_HEIGHT_DP, 480),
         fixedProviderHeight = fixedProviderHeight,
+        preferredWidth = (((info?.minWidth ?: 0) + padding.left + padding.right) / density).roundToInt(),
+        verticalPadding = ((padding.top + padding.bottom) / density).roundToInt(),
     )
 }
 
