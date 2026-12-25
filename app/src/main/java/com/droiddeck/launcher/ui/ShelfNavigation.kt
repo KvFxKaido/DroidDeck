@@ -12,7 +12,9 @@ internal const val SHELF_ROWS = 3
 internal enum class ShelfPage {
     DASHBOARD, GAMES, WATCH;
 
-    fun turn(by: Int, count: Int): ShelfPage = entries[(ordinal + by).coerceIn(0, count - 1)]
+    /** All three pages go round; without the Watch page's app the other two stop at the ends. */
+    fun turn(by: Int, count: Int): ShelfPage =
+        entries[if (count == entries.size) (ordinal + by).mod(count) else (ordinal + by).coerceIn(0, count - 1)]
 }
 
 /** YouTube's TV build, sideloaded and made for a controller, then Google TV; the first one installed is the Watch page. */

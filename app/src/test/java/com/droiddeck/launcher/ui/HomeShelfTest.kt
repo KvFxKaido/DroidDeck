@@ -9,12 +9,16 @@ import org.junit.Test
 
 class HomeShelfTest {
     @Test
-    fun bumpersStopAtTheEndsAndSkipWatchWithoutItsApp() {
+    fun bumpersGoRoundAndSkipWatchWithoutItsApp() {
         assertEquals(ShelfPage.GAMES, ShelfPage.DASHBOARD.turn(1, 3))
         assertEquals(ShelfPage.WATCH, ShelfPage.GAMES.turn(1, 3))
-        assertEquals(ShelfPage.WATCH, ShelfPage.WATCH.turn(1, 3))
+        assertEquals(ShelfPage.DASHBOARD, ShelfPage.WATCH.turn(1, 3))
+        assertEquals(ShelfPage.WATCH, ShelfPage.DASHBOARD.turn(-1, 3))
         assertEquals(ShelfPage.GAMES, ShelfPage.GAMES.turn(1, 2))
-        assertEquals(ShelfPage.DASHBOARD, ShelfPage.DASHBOARD.turn(-1, 3))
+        assertEquals(ShelfPage.DASHBOARD, ShelfPage.DASHBOARD.turn(-1, 2))
+        assertEquals(ShelfPage.GAMES, WatchBumpers.target(KeyEvent.KEYCODE_BUTTON_L1))
+        assertEquals(ShelfPage.DASHBOARD, WatchBumpers.target(KeyEvent.KEYCODE_BUTTON_R1))
+        assertEquals(null, WatchBumpers.target(KeyEvent.KEYCODE_BUTTON_A))
     }
 
     @Test

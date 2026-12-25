@@ -165,7 +165,7 @@ internal object CompanionQuit {
         }, "companion-quit-game").start()
     }
 
-    private fun showFrontEnd(context: Context) {
+    internal fun showFrontEnd(context: Context) {
         val intent = Intent(context, FrontEndActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val page = AppUiPrefs.homePage(context)
