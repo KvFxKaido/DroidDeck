@@ -12,7 +12,10 @@ internal enum class Handle(val horizontal: Int, val vertical: Int) {
     fun y(box: WidgetBox) = box.y + (vertical + 1) * box.height / 2f
 }
 
-internal data class WidgetLimits(val width: IntRange, val height: IntRange, val fixedProviderHeight: Int? = null) {
+internal data class WidgetLimits(
+    val width: IntRange, val height: IntRange, val fixedProviderHeight: Int? = null,
+    val preferredWidth: Int = 0, val verticalPadding: Int = 0,
+) {
     private val horizontal = width.first < width.last
     private val vertical = height.first < height.last
     val anchors = when {
@@ -27,7 +30,9 @@ internal data class WidgetLimits(val width: IntRange, val height: IntRange, val 
 
     fun contentScale(box: WidgetBox): Float {
         val nativeHeight = fixedProviderHeight ?: return 1f
-        return minOf(box.height.toFloat() / nativeHeight, box.width.toFloat() / width.first).coerceAtLeast(1f)
+        val byHeight = box.height.toFloat() / (nativeHeight + verticalPadding)
+        val byWidth = box.width.toFloat() / maxOf(width.first, preferredWidth)
+        return minOf(byHeight, byWidth).coerceAtLeast(1f)
     }
 
     fun providerWidth(box: WidgetBox) = (box.width / contentScale(box)).roundToInt()

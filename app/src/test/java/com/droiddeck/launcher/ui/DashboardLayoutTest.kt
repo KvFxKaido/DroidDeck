@@ -117,6 +117,16 @@ class DashboardLayoutTest {
         assertEquals(560, flexible.providerWidth(portrait))
     }
 
+    @Test fun scalingLeavesSpaceForHostPaddingAndTheFullRowOfControls() {
+        val music = WidgetLimits(192..560, 56..480, fixedProviderHeight = 80, preferredWidth = 364, verticalPadding = 16)
+        val portrait = WidgetBox(0, 260, 560, 199)
+        assertEquals(364, music.providerWidth(portrait))
+        assertEquals(560f / 364, music.contentScale(portrait), 0.001f)
+        val landscape = WidgetBox(0, 0, 555, 109)
+        assertEquals(109f / 96, music.contentScale(landscape), 0.001f)
+        assertEquals(1f, music.contentScale(portrait.copy(width = 300)), 0f)
+    }
+
     @Test fun fractionalScaleAndScrolledCoordinatesUseAbsoluteTravelWithoutDrift() {
         val density = 2f * 1.25f
         val origin = start.bottom * density - 187f + 4f
