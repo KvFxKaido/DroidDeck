@@ -14,7 +14,6 @@
     <string name="shelf_back" translatable="false">Back</string>
     <string name="shelf_games" translatable="false">Games</string>
     <string name="shelf_dashboard" translatable="false">Dashboard</string>
-    <string name="shelf_watch" translatable="false">Google TV</string>
     <string name="dashboard_widgets" translatable="false">Android widgets</string>
     <string name="dashboard_system" translatable="false">System stats</string>
     <string name="dashboard_active" translatable="false">%1$d active</string>

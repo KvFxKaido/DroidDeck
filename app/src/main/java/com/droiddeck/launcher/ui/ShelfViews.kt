@@ -299,12 +299,12 @@ internal fun ShelfPrompts(modifier: Modifier = Modifier, content: @Composable ()
 @Composable
 internal fun ShelfHints(
     position: ShelfPosition, shortcuts: Boolean, onX: () -> Unit, onMenu: () -> Unit,
-    onBack: () -> Unit, onConfirm: () -> Unit, onPage: () -> Unit, onWatch: (() -> Unit)?, modifier: Modifier, dashboard: Boolean,
+    onBack: () -> Unit, onConfirm: () -> Unit, onPage: () -> Unit, watch: String?, onWatch: () -> Unit, modifier: Modifier, dashboard: Boolean,
 ) {
     val dock = position.dock != null
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         if (dashboard) ShelfHint("RB", R.string.shelf_games, onPage) else ShelfHint("LB", R.string.shelf_dashboard, onPage)
-        if (onWatch != null) ShelfHint("RB", R.string.shelf_watch, onWatch)
+        if (watch != null) ShelfHint("RB", watch, onWatch)
         if (!dock || shortcuts) ShelfHint("X", when {
             dock -> R.string.shelf_shortcuts
             position.grid -> R.string.shelf_focus
@@ -322,7 +322,11 @@ internal fun ShelfHints(
 }
 
 @Composable
-internal fun ShelfHint(button: String, label: Int, action: () -> Unit, keepLabel: Boolean = false) {
+internal fun ShelfHint(button: String, label: Int, action: () -> Unit, keepLabel: Boolean = false) =
+    ShelfHint(button, stringResource(label), action, keepLabel)
+
+@Composable
+internal fun ShelfHint(button: String, label: String, action: () -> Unit, keepLabel: Boolean = false) {
     val touchButton = keepLabel && !shelfFocusVisible()
     Row(
         Modifier.padding(start = if (keepLabel) 4.dp else 0.dp).clip(CircleShape)
@@ -340,6 +344,6 @@ internal fun ShelfHint(button: String, label: Int, action: () -> Unit, keepLabel
                 Text(button, fontSize = 11.sp, lineHeight = 12.sp, color = Color.White, style = detailStyle)
             }
         }
-        Text(stringResource(label), color = Color(0xFFDDDDDD), style = detailStyle, fontSize = 12.sp, maxLines = 1)
+        Text(label, color = Color(0xFFDDDDDD), style = detailStyle, fontSize = 12.sp, maxLines = 1)
     }
 }

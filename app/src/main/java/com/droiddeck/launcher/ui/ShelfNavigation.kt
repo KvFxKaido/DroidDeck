@@ -15,7 +15,10 @@ internal enum class ShelfPage {
     fun turn(by: Int, count: Int): ShelfPage = entries[(ordinal + by).coerceIn(0, count - 1)]
 }
 
-internal const val WATCH_PACKAGE = "com.google.android.videos"
+/** YouTube's TV build, sideloaded and made for a controller, then Google TV; the first one installed is the Watch page. */
+private val WATCH_PACKAGES = listOf("com.google.android.youtube.tv", "com.google.android.videos")
+
+internal fun watchPackage(installed: Collection<String>): String? = WATCH_PACKAGES.firstOrNull { it in installed }
 
 /** Turning to Watch opens its app. A page restored there does not, or DroidDeck would open the app by itself. */
 internal fun opensWatch(previous: ShelfPage?, settled: ShelfPage): Boolean =
