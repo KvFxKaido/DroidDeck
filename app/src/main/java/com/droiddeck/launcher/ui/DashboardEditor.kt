@@ -34,10 +34,17 @@ import kotlin.math.roundToInt
 
 internal fun widgetLimits(ctx: Context, id: Int, box: WidgetBox, width: Int): WidgetLimits {
     if (id < 0) return WidgetLimits(minOf(width, 180)..width, 120..480)
-    val info = HomeWidgets.info(ctx, id)
+    return hostedWidgetLimits(ctx, HomeWidgets.info(ctx, id), box, width)
+}
+
+internal fun hostedWidgetLimits(ctx: Context, info: AppWidgetProviderInfo?, box: WidgetBox, width: Int): WidgetLimits {
     val density = ctx.resources.displayMetrics.density
+    val fixedProviderHeight = if (info != null && info.resizeMode == AppWidgetProviderInfo.RESIZE_HORIZONTAL) {
+        HomeWidgets.defaultSize(ctx, info).second
+    } else null
     fun range(axis: Int, current: Int, min: Int, small: Int, large: Int, floor: Int, ceiling: Int): IntRange {
-        if (info == null || info.resizeMode and axis == 0) return current..current
+        val resizeFrame = axis == AppWidgetProviderInfo.RESIZE_VERTICAL && fixedProviderHeight != null
+        if (info == null || (!resizeFrame && info.resizeMode and axis == 0)) return current..current
         val smallest = if (small > 0 && (min <= 0 || small < min)) small else min
         val low = (smallest / density).roundToInt().coerceIn(minOf(floor, ceiling), ceiling)
         val high = if (large > 0 && large >= min) (large / density).roundToInt() else ceiling
@@ -50,6 +57,7 @@ internal fun widgetLimits(ctx: Context, id: Int, box: WidgetBox, width: Int): Wi
             maxW, HomeWidgets.MIN_WIDTH_DP, width),
         range(AppWidgetProviderInfo.RESIZE_VERTICAL, box.height, info?.minHeight ?: 0, info?.minResizeHeight ?: 0,
             maxH, HomeWidgets.MIN_HEIGHT_DP, 480),
+        fixedProviderHeight = fixedProviderHeight,
     )
 }
 

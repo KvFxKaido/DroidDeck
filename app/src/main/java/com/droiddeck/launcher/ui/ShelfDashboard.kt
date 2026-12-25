@@ -282,8 +282,10 @@ private fun DashboardContent(
                                         val hold = remember(editor, w.id) {
                                             editor.hostedHold(w.id, density.density) { openWidget() }
                                         }
+                                        val fixedHeight = editor.limits.getValue(w.id).fixedProviderHeight
                                         HostedWidget(
-                                            w, snapshot.boxes.getValue(w.id).width,
+                                            if (fixedHeight == null) w else w.copy(heightDp = fixedHeight),
+                                            snapshot.boxes.getValue(w.id).width,
                                             hold.takeIf { active && !HomeWidgets.locked }, null,
                                         )
                                     }

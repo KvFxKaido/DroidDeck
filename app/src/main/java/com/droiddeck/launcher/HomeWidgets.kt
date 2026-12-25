@@ -28,7 +28,10 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 object HomeWidgets {
-    data class Placed(val id: Int, val widthDp: Int, val heightDp: Int, val x: Float? = null, val y: Float? = null)
+    data class Placed(
+        val id: Int, val widthDp: Int, val heightDp: Int, val x: Float? = null, val y: Float? = null,
+        val minCanvasWidth: Int = 0, val minCanvasHeight: Int = 0,
+    )
 
     enum class BuiltIn(val id: Int, val width: Int) {
         SOUNDTRACK(-1, 300), DOWNLOADS(-2, 212), SYSTEM(-3, 236);
@@ -263,6 +266,7 @@ object HomeWidgets {
                         o.getInt("id"), o.getInt("w"), o.getInt("h"),
                         o.optDouble("x").toFloat().takeIf { it.isFinite() },
                         o.optDouble("y").toFloat().takeIf { it.isFinite() },
+                        o.optInt("minCanvasWidth", 0), o.optInt("minCanvasHeight", 0),
                     )
                 }
             }.getOrElse { return initial }
@@ -535,6 +539,8 @@ object HomeWidgets {
         for (w in items) {
             val entry = JSONObject().put("id", w.id).put("w", w.widthDp).put("h", w.heightDp)
             if (w.x != null && w.y != null) entry.put("x", w.x.toDouble()).put("y", w.y.toDouble())
+            if (w.minCanvasWidth > 0) entry.put("minCanvasWidth", w.minCanvasWidth)
+            if (w.minCanvasHeight > 0) entry.put("minCanvasHeight", w.minCanvasHeight)
             array.put(entry)
         }
         return array.toString()

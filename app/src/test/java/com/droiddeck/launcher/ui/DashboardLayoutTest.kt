@@ -176,6 +176,17 @@ class DashboardLayoutTest {
         }
     }
 
+    @Test fun shrinkingAFullWidthWidgetKeepsThePreviewScaleAcrossEdits() {
+        val fit = fitDashboard(listOf(Placed(1, 560, 185, 0f, 0f)), 342, 646)
+        val smaller = WidgetBox(0, 0, 440, 140)
+        val saved = fitDashboard(fit.result(1, smaller), 342, 646)
+        assertEquals(fit.scale, saved.scale, 0.001f)
+        assertEquals(smaller, saved.boxes[1])
+        val again = fitDashboard(saved.result(1, smaller.copy(width = 400)), 342, 646)
+        assertEquals(fit.scale, again.scale, 0.001f)
+        assertEquals(1f, fitDashboard(again.items, 920, 520).scale, 0.001f)
+    }
+
     @Test fun normalLayoutsStayInPlaceAndCrowdedLayoutsRemainReachable() {
         val placed = listOf(Placed(1, 270, 80, 0.5f, 0.7f), Placed(2, 160, 110, 0.1f, 0.1f))
         val fit = fitDashboard(placed, 450, 600)

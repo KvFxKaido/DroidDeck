@@ -12,7 +12,7 @@ internal enum class Handle(val horizontal: Int, val vertical: Int) {
     fun y(box: WidgetBox) = box.y + (vertical + 1) * box.height / 2f
 }
 
-internal data class WidgetLimits(val width: IntRange, val height: IntRange) {
+internal data class WidgetLimits(val width: IntRange, val height: IntRange, val fixedProviderHeight: Int? = null) {
     private val horizontal = width.first < width.last
     private val vertical = height.first < height.last
     val anchors = when {
@@ -121,6 +121,8 @@ internal class DashboardSnapshot(val items: List<Placed>, val width: Int, val he
             if (item.id != id) item else item.copy(
                 widthDp = if (box.width == original.width) item.widthDp else box.width,
                 heightDp = box.height,
+                minCanvasWidth = if (scale < 1f && original.width == width && box.width < width) width else item.minCanvasWidth,
+                minCanvasHeight = if (scale < 1f && original.height == height && box.height < height) height else item.minCanvasHeight,
                 x = if (item.widthDp > width && original.width == box.width) items.first { it.id == id }.x ?: item.x else item.x,
             )
         }
@@ -130,8 +132,9 @@ internal class DashboardSnapshot(val items: List<Placed>, val width: Int, val he
 private const val MIN_BOARD_SCALE = 0.6f
 
 internal fun fitDashboard(items: List<Placed>, width: Int, height: Int): DashboardSnapshot {
-    val widest = items.maxOfOrNull { it.widthDp } ?: width
-    val tallest = items.maxOfOrNull { it.heightDp } ?: height
+    // Shrinking a full-span widget must not zoom the board back in on save.
+    val widest = items.maxOfOrNull { maxOf(it.widthDp, it.minCanvasWidth) } ?: width
+    val tallest = items.maxOfOrNull { maxOf(it.heightDp, it.minCanvasHeight) } ?: height
     var scale = minOf(1f, width.toFloat() / widest, height.toFloat() / tallest).coerceAtLeast(MIN_BOARD_SCALE)
     while (true) {
         val logicalWidth = (width / scale + 0.0001f).toInt()
