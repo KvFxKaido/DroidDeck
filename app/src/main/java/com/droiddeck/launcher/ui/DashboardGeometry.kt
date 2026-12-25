@@ -25,6 +25,13 @@ internal data class WidgetLimits(val width: IntRange, val height: IntRange, val 
         it != Handle.MOVE && (horizontal || it.horizontal == 0) && (vertical || it.vertical == 0)
     }
 
+    fun contentScale(box: WidgetBox): Float {
+        val nativeHeight = fixedProviderHeight ?: return 1f
+        return minOf(box.height.toFloat() / nativeHeight, box.width.toFloat() / width.first).coerceAtLeast(1f)
+    }
+
+    fun providerWidth(box: WidgetBox) = (box.width / contentScale(box)).roundToInt()
+
     fun hit(box: WidgetBox, x: Float, y: Float, mouse: Boolean, scale: Float = 1f): Handle? {
         val radius = (if (mouse) 8f else 24f) / scale
         val dx = abs(x - box.x).coerceAtMost(abs(x - box.right))

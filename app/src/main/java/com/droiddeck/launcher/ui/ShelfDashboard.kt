@@ -277,15 +277,17 @@ private fun DashboardContent(
                                 active && current?.id == w.id, editor.editing, { selected = w.id; open(w.id) },
                             ) {
                                 if (card == null) {
-                                    Box(Modifier.fillMaxSize().widgetScale(scale * snapshot.scale)) {
+                                    val limits = editor.limits.getValue(w.id)
+                                    val contentScale = scale * snapshot.scale * limits.contentScale(bounds)
+                                    Box(Modifier.fillMaxSize().widgetScale(contentScale)) {
                                         val openWidget by rememberUpdatedState { selected = w.id; open(w.id) }
                                         val hold = remember(editor, w.id) {
                                             editor.hostedHold(w.id, density.density) { openWidget() }
                                         }
-                                        val fixedHeight = editor.limits.getValue(w.id).fixedProviderHeight
+                                        val fixedHeight = limits.fixedProviderHeight
                                         HostedWidget(
                                             if (fixedHeight == null) w else w.copy(heightDp = fixedHeight),
-                                            snapshot.boxes.getValue(w.id).width,
+                                            limits.providerWidth(snapshot.boxes.getValue(w.id)),
                                             hold.takeIf { active && !HomeWidgets.locked }, null,
                                         )
                                     }
