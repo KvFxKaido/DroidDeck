@@ -102,6 +102,21 @@ class DashboardLayoutTest {
         assertEquals(Handle.MOVE, limits.hit(compact, 48f, 28f, false))
     }
 
+    @Test fun tallerFramesEnlargeFixedHeightContentWithoutStretchingIt() {
+        val music = WidgetLimits(192..560, 56..480, fixedProviderHeight = 80)
+        val portrait = WidgetBox(0, 260, 560, 199)
+        val scale = music.contentScale(portrait)
+        assertEquals(199f, scale * 80, 0.01f)
+        assertEquals(560f, scale * music.providerWidth(portrait), 1.5f)
+        val narrow = portrait.copy(width = 288, height = 360)
+        assertEquals(1.5f, music.contentScale(narrow), 0.001f)
+        assertEquals(192, music.providerWidth(narrow))
+        assertEquals(1f, music.contentScale(portrait.copy(height = 56)), 0f)
+        val flexible = music.copy(fixedProviderHeight = null)
+        assertEquals(1f, flexible.contentScale(portrait), 0f)
+        assertEquals(560, flexible.providerWidth(portrait))
+    }
+
     @Test fun fractionalScaleAndScrolledCoordinatesUseAbsoluteTravelWithoutDrift() {
         val density = 2f * 1.25f
         val origin = start.bottom * density - 187f + 4f
