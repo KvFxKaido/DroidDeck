@@ -4,6 +4,8 @@ import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 
 internal const val SHELF_ROWS = 3
 
@@ -50,7 +52,12 @@ internal class ShelfInput(showFocus: Boolean) {
     var showFocus by mutableStateOf(showFocus)
         private set
 
-    fun touch() { showFocus = false }
+    fun pointer(event: PointerEventType, type: PointerType) {
+        if (event == PointerEventType.Press || type == PointerType.Mouse &&
+            (event == PointerEventType.Move || event == PointerEventType.Scroll)
+        ) showFocus = false
+    }
+
     fun navigate() { showFocus = true }
 
     fun key(code: Int) {

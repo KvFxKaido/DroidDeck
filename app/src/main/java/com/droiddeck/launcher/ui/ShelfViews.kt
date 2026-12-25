@@ -1,10 +1,13 @@
 package com.droiddeck.launcher.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -95,7 +99,7 @@ internal fun ShelfViews(
                     rememberSharedContentState(entry.key), visibility, boundsTransform = { _, _ -> shelfTween(220) },
                 ) else Modifier
                 ShelfTile(
-                    entry, size, showFocus && active && position.dock == null,
+                    entry, size, active && position.dock == null,
                     placement.then(shared).focusProperties { canFocus = false }
                         .combinedClickable(role = Role.Button, onClick = { onTap(entry) }, onLongClick = { onMenu(entry) }),
                 )
@@ -231,6 +235,29 @@ internal fun ShelfPageIndicator(pager: PagerState, modifier: Modifier) {
 }
 
 @Composable
+internal fun Modifier.shelfHighlight(
+    selected: Boolean, shape: Shape, width: Dp = 2.dp, fill: Color = Color.White.copy(alpha = 0.08f),
+    dragging: Boolean = false,
+): Modifier {
+    if (!selected && !dragging) return this
+    val visible = dragging || shelfFocusVisible()
+    val alpha by animateFloatAsState(
+        if (visible) 1f else 0f, if (visible) snap() else Motion.tw(150), label = "Shelf focus",
+    )
+    if (alpha == 0f) return this
+    return border(width, SHELF_RING.copy(alpha = alpha), shape)
+        .background(fill.copy(alpha = fill.alpha * alpha), shape)
+}
+
+@Composable
+internal fun ShelfPrompts(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = shelfFocusVisible(), modifier = modifier,
+        enter = EnterTransition.None, exit = fadeOut(Motion.tw(150)),
+    ) { content() }
+}
+
+@Composable
 internal fun ShelfHints(
     position: ShelfPosition, shortcuts: Boolean, onX: () -> Unit, onMenu: () -> Unit,
     onBack: () -> Unit, onConfirm: () -> Unit, onPage: () -> Unit, modifier: Modifier, dashboard: Boolean,
@@ -255,13 +282,23 @@ internal fun ShelfHints(
 }
 
 @Composable
-internal fun ShelfHint(button: String, label: Int, action: () -> Unit) {
+internal fun ShelfHint(button: String, label: Int, action: () -> Unit, keepLabel: Boolean = false) {
+    val touchButton = keepLabel && !shelfFocusVisible()
     Row(
-        Modifier.focusProperties { canFocus = false }.clickable(onClick = action).padding(horizontal = 5.dp, vertical = 5.dp),
+        Modifier.padding(start = if (keepLabel) 4.dp else 0.dp).clip(CircleShape)
+            .background(if (touchButton) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+            .focusProperties { canFocus = false }.clickable(role = Role.Button, onClick = action)
+            .height(if (keepLabel) 34.dp else 28.dp).padding(horizontal = if (touchButton) 14.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.size(if (button.length > 1) 28.dp else 18.dp, 18.dp).border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape), contentAlignment = Alignment.Center) {
-            Text(button, fontSize = 11.sp, lineHeight = 12.sp, color = Color.White, style = detailStyle)
+        if (!touchButton) {
+            Box(
+                Modifier.size(if (button.length > 1) 28.dp else 18.dp, 18.dp)
+                    .border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(button, fontSize = 11.sp, lineHeight = 12.sp, color = Color.White, style = detailStyle)
+            }
         }
         Text(stringResource(label), color = Color(0xFFDDDDDD), style = detailStyle, fontSize = 12.sp, maxLines = 1)
     }
