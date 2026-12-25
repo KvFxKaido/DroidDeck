@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -126,8 +127,27 @@ private fun ShelfStack(
     onStep: (ShelfCommand) -> Unit, tile: @Composable (Int, Dp, Modifier) -> Unit,
 ) {
     val step by rememberUpdatedState(onStep)
+    val at by rememberUpdatedState(index)
     BoxWithConstraints(
-        Modifier.fillMaxSize().pointerInput(Unit) {
+        Modifier.fillMaxSize().pointerInput(count) {
+            var wheel = 0f
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.type != PointerEventType.Scroll) continue
+                    event.changes.forEach { wheel += it.scrollDelta.y; it.consume() }
+                    var i = at
+                    while (wheel >= 1f) {
+                        wheel -= 1f
+                        if (i < count - 1) { i++; step(ShelfCommand.DOWN) }
+                    }
+                    while (wheel <= -1f) {
+                        wheel += 1f
+                        if (i > 0) { i--; step(ShelfCommand.UP) }
+                    }
+                }
+            }
+        }.pointerInput(Unit) {
             var drag = 0f
             detectVerticalDragGestures(
                 onDragStart = { drag = 0f },
