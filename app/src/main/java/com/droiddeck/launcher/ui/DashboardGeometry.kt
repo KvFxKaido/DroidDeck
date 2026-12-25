@@ -25,8 +25,8 @@ internal data class WidgetLimits(val width: IntRange, val height: IntRange) {
         it != Handle.MOVE && (horizontal || it.horizontal == 0) && (vertical || it.vertical == 0)
     }
 
-    fun hit(box: WidgetBox, x: Float, y: Float, mouse: Boolean): Handle? {
-        val radius = if (mouse) 8f else 24f
+    fun hit(box: WidgetBox, x: Float, y: Float, mouse: Boolean, scale: Float = 1f): Handle? {
+        val radius = (if (mouse) 8f else 24f) / scale
         val dx = abs(x - box.x).coerceAtMost(abs(x - box.right))
         val dy = abs(y - box.y).coerceAtMost(abs(y - box.bottom))
         val inside = box.contains(x, y)
@@ -104,12 +104,14 @@ internal fun adjustWidget(
 internal fun dragDelta(startPx: Float, currentPx: Float, density: Float) =
     ((currentPx - startPx) / density).roundToInt()
 
-internal class DashboardSnapshot(val items: List<Placed>, val width: Int, val height: Int) {
+internal class DashboardSnapshot(val items: List<Placed>, val width: Int, val height: Int, val scale: Float = 1f) {
     val boxes = dashboardLayout(items, width, height)
     val extent = maxOf(height, boxes.values.maxOfOrNull { it.bottom } ?: 0)
 
+    private val visible = positionedWidgets(items, boxes, width, height)
+
     fun preview(id: Int, box: WidgetBox) =
-        if (boxes[id] == box) boxes else dashboardLayout(items, width, height, id, box)
+        if (boxes[id] == box) boxes else dashboardLayout(visible, width, height, id, box)
 
     fun result(id: Int, box: WidgetBox): List<Placed> {
         val original = boxes.getValue(id)
@@ -122,5 +124,20 @@ internal class DashboardSnapshot(val items: List<Placed>, val width: Int, val he
                 x = if (item.widthDp > width && original.width == box.width) items.first { it.id == id }.x ?: item.x else item.x,
             )
         }
+    }
+}
+
+private const val MIN_BOARD_SCALE = 0.6f
+
+internal fun fitDashboard(items: List<Placed>, width: Int, height: Int): DashboardSnapshot {
+    val widest = items.maxOfOrNull { it.widthDp } ?: width
+    val tallest = items.maxOfOrNull { it.heightDp } ?: height
+    var scale = minOf(1f, width.toFloat() / widest, height.toFloat() / tallest).coerceAtLeast(MIN_BOARD_SCALE)
+    while (true) {
+        val logicalWidth = (width / scale + 0.0001f).toInt()
+        val logicalHeight = (height / scale + 0.0001f).toInt()
+        val snapshot = DashboardSnapshot(items, logicalWidth, logicalHeight, scale)
+        if (snapshot.extent == snapshot.height || scale == MIN_BOARD_SCALE) return snapshot
+        scale = (scale - 0.05f).coerceAtLeast(MIN_BOARD_SCALE)
     }
 }

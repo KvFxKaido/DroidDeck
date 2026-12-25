@@ -172,7 +172,7 @@ internal class DashboardEditor(
         return boxes.entries.firstOrNull { it.value.contains(x, y) }?.key
     }
 
-    fun hit(x: Float, y: Float, mouse: Boolean) = draft?.let { limits.getValue(it.id).hit(it.box, x, y, mouse) }
+    fun hit(x: Float, y: Float, mouse: Boolean) = draft?.let { limits.getValue(it.id).hit(it.box, x, y, mouse, snapshot.scale) }
 
     fun drag(origin: WidgetDraft, dx: Int, dy: Int, snap: Boolean) {
         val neighbors = if (snap) snapshot.boxes.filterKeys { it != origin.id }.values else null
