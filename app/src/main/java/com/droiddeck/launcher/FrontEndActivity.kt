@@ -2732,6 +2732,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
 
     override fun onPause() {
         inFront = false
+        com.droiddeck.launcher.input.StickPointer.frontEnd(this, false)
         launcherRotation.update(false, launcherOrientation)
         updates.onPause()
         stopRightStickScroll()
@@ -2753,6 +2754,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         TvPad.watch(this)
         TvPad.sync(this)
         com.droiddeck.launcher.ui.CompanionQuit.returned(this)
+        com.droiddeck.launcher.input.StickPointer.frontEnd(this, true)
         com.droiddeck.launcher.power.PowerManager.syncGameSpaceFan(this)
         if (!homeChoiceOpen) {
             HomeApp.releaseUnusedHomeEntry(this)
@@ -3050,7 +3052,10 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             try {
                 // LauncherApps is not told which activity asks, so a Play pressed on the phone's panel names the TV itself.
                 HomeApp.launch(this, app, displayId ?: own.takeIf { onTv })
-                if (onTv && onOwnScreen) com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
+                if (onTv && onOwnScreen) {
+                    com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
+                    com.droiddeck.launcher.input.StickPointer.opened(this, app.packageName)
+                }
             } catch (_: Exception) {
                 com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(taskId, false)
                 val label = secondScreenDisplays.firstOrNull { it.id == displayId }?.label
