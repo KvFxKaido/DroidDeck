@@ -431,7 +431,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     }
     // [covers] is a swipe on the covers, which moves through the games even while a dock slot is selected.
     fun command(action: ShelfCommand, covers: Boolean = false) {
-        if (dashboard && (action == ShelfCommand.BACK || action == ShelfCommand.UP)) {
+        // The covers' remembered swipe reference can outlive the composition that read the page.
+        if (pager.currentPage == ShelfPage.DASHBOARD.ordinal && (action == ShelfCommand.BACK || action == ShelfCommand.UP)) {
             dockId = null
             return
         }
