@@ -174,7 +174,10 @@ private fun DashboardContent(
             if (!window.isWindowFocused) editor.cancel()
         }
         fun back() {
-            if (editor.editing) editor.cancel() else close()
+            if (editor.editing) {
+                ShelfSounds.play(ShelfCue.BACK)
+                editor.cancel()
+            } else close()
         }
         fun options() {
             if (selected == null || HomeWidgets.locked) editor.options = true else editor.menu = selected
@@ -197,16 +200,20 @@ private fun DashboardContent(
         fun handle(k: KeyEvent): Boolean {
             val action = dashboardCommand(k.keyCode, editor.editing) ?: return editor.editing
             if (blocked || !action.runOn(k.action == KeyEvent.ACTION_DOWN, k.repeatCount)) return true
-            if (editor.editing) {
+            if (action == ShelfCommand.BACK) {
+                back()
+            } else if (editor.editing) {
                 editor.command(action, k.repeatCount)
             } else when (action) {
-                ShelfCommand.BACK -> back()
                 ShelfCommand.SWITCH -> add()
                 ShelfCommand.SETTINGS -> options()
                 ShelfCommand.CONFIRM -> selected?.let(::open) ?: add()
                 else -> {
                     val next = selected?.let { widgetNeighbor(boxes, it, action) }
-                    if (next != null) selected = next else if (action == ShelfCommand.DOWN) dock()
+                    if (next != null || action == ShelfCommand.DOWN) {
+                        ShelfSounds.play(ShelfCue.MOVE)
+                        if (next != null) selected = next else dock()
+                    }
                 }
             }
             return true
@@ -249,7 +256,7 @@ private fun DashboardContent(
                         fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
                     if (extent > height) Icon(Icons.Outlined.ArrowDownward, null, tint = Color.White, modifier = Modifier.size(16.dp))
                     if (resizing) ShelfPrompts { ShelfHint("X", R.string.dashboard_anchor, editor::cycle) }
-                    ShelfHint("B", R.string.common_cancel, editor::cancel, keepLabel = true)
+                    ShelfHint("B", R.string.common_cancel, ::back, keepLabel = true)
                     if (!editor.choosing) ShelfHint("A", R.string.home_dock_done, editor::save, keepLabel = true)
                 } else if (active) {
                     ShelfPrompts {

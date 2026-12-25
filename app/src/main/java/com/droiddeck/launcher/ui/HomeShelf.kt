@@ -222,7 +222,7 @@ internal fun shelfDockStep(width: Dp, height: Dp, slots: Int): Dp {
     return ((width - 16.dp) / slots).coerceIn(54.dp, 86.dp)
 }
 
-private val LocalShelfInput = staticCompositionLocalOf<ShelfInput?> { null }
+internal val LocalShelfInput = staticCompositionLocalOf<ShelfInput?> { null }
 
 @Composable
 internal fun shelfFocusVisible() = LocalShelfInput.current?.showFocus ?: true
@@ -238,7 +238,8 @@ internal fun Modifier.trackShelfInput(): Modifier {
             }
         }
     }.onPreviewKeyEvent { event ->
-        if (event.type == KeyEventType.KeyDown) input.key(event.nativeKeyEvent.keyCode)
+        val key = event.nativeKeyEvent
+        ShelfSounds.play(input.key(key.keyCode, event.type == KeyEventType.KeyDown, key.repeatCount))
         false
     }
 }
@@ -255,6 +256,9 @@ internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
 @Composable
 private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput) {
     val ctx = LocalContext.current
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ShelfSounds.prepare(ctx) }
+    }
     val onTv = rememberShelfOnTv()
     if (!onTv) ShelfWallpaper()
     val drift = if (onTv) com.droiddeck.launcher.wallpaper.rememberDriftBackdrop() else null
@@ -442,6 +446,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     fun command(action: ShelfCommand, covers: Boolean = false) {
         // The covers' remembered swipe reference can outlive the composition that read the page.
         if (pager.currentPage == ShelfPage.DASHBOARD.ordinal && (action == ShelfCommand.BACK || action == ShelfCommand.UP)) {
+            ShelfSounds.play(stepCue(action, dockId != null, covers))
             dockId = null
             return
         }
@@ -452,6 +457,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
             else -> {
                 val cursor = ShelfPosition(keys.indexOf(selection.resolve(previous, keys).key), ShelfPrefs.grid, if (covers) null else dockNow())
                 val next = cursor.move(action, entries.size, ids)
+                ShelfSounds.play(stepCue(action, next != cursor, covers))
                 // A restored game that has not loaded yet stays wanted unless the selection itself moved.
                 if (next.index != cursor.index) selection = ShelfSelection(keys.getOrNull(next.index))
                 dockId = next.dock
@@ -464,8 +470,10 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     val canvas = Modifier.fillMaxSize().drawBehind {
         if (drift != null) drift.draw(this) else if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear)
     }.windowInsetsPadding(WindowInsets.safeDrawing)
+    val pageCues = remember(pager) { ShelfPageCues() }
     fun turnTo(page: ShelfPage) {
         if (blockedNow() || widgetInput.pageLocked) return
+        ShelfSounds.play(pageCues.turn(page))
         scope.launch { pager.animateScrollToPage(page.ordinal, animationSpec = Motion.tw(240)) }
     }
     fun games() = turnTo(ShelfPage.GAMES)
@@ -485,7 +493,14 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         onDispose { lifecycle.removeObserver(watch) }
     }
     DisposableEffect(pager, watchApp?.packageName) {
-        val page = watchApp?.let { app -> WatchBumpers.Page(app.packageName) { scope.launch { pager.scrollToPage(it.ordinal) } } }
+        val page = watchApp?.let { app ->
+            WatchBumpers.Page(app.packageName) { target ->
+                scope.launch {
+                    ShelfSounds.play(pageCues.turn(target, fromWatch = true))
+                    pager.scrollToPage(target.ordinal)
+                }
+            }
+        }
         WatchBumpers.page = page
         onDispose { if (WatchBumpers.page === page) WatchBumpers.page = null }
     }
@@ -494,6 +509,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         var last: ShelfPage? = null
         androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { index ->
             val page = ShelfPage.entries[index]
+            ShelfSounds.play(pageCues.turn(page))
             val opens = opensWatch(last, page)
             last = page
             if (page != ShelfPage.WATCH) return@collect
@@ -781,9 +797,13 @@ private fun ShelfRenameDialog(current: String, renamed: Boolean, onSave: (String
     var text by remember { mutableStateOf(current) }
     val field = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+    fun back() {
+        ShelfSounds.play(ShelfCue.BACK)
+        onDismiss()
+    }
     androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.controllerBack(onDismiss),
+        onDismissRequest = ::back,
+        modifier = Modifier.trackShelfInput().controllerBack(::back),
         title = { Text(stringResource(R.string.home_shelf_rename)) },
         text = {
             androidx.compose.foundation.layout.Column(
@@ -1025,8 +1045,12 @@ private fun DockPopout(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val provider = remember(density) { with(density) { AboveAnchor(12.dp.roundToPx(), 16.dp.roundToPx()) } }
     val first = remember { FocusRequester() }
+    fun back() {
+        ShelfSounds.play(ShelfCue.BACK)
+        onDismiss()
+    }
     androidx.compose.ui.window.Popup(
-        popupPositionProvider = provider, onDismissRequest = onDismiss,
+        popupPositionProvider = provider, onDismissRequest = ::back,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
     ) {
         ShelfMenuFocus(first)
@@ -1037,7 +1061,7 @@ private fun DockPopout(
                     val action = shelfCommand(code, dock = true)
                     val handled = action == ShelfCommand.BACK || action == ShelfCommand.SHORTCUTS || action == ShelfCommand.SETTINGS
                     if (handled && event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                        if (action == ShelfCommand.SETTINGS) onSettings() else onDismiss()
+                        if (action == ShelfCommand.SETTINGS) onSettings() else back()
                     }
                     handled
                 }
@@ -1065,6 +1089,7 @@ private fun PopoutRow(
     icon: Bitmap?, glyph: DockGlyph?, label: String, header: Boolean, focus: Modifier, onMenu: (() -> Unit)?,
     index: Int = 0, count: Int = 1, onMove: (Int) -> Unit = {}, onClick: () -> Unit,
 ) {
+    val input = LocalShelfInput.current
     val bring = remember { BringIntoViewRequester() }
     var drag by remember { mutableStateOf<Float?>(null) }
     var focused by remember { mutableStateOf(false) }
@@ -1077,7 +1102,10 @@ private fun PopoutRow(
             .shelfHighlight(focused, shape, dragging = drag != null,
                 fill = if (drag != null) Color(0xFF303030) else Color.White.copy(alpha = 0.08f))
             .clip(shape).then(focus)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (focused) ShelfSounds.play(input?.focusArrived())
+            }
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onMenu)
             .then(if (onMenu != null) Modifier.menuKey(onMenu) else Modifier)
             .controllerConfirm(onClick = onClick)

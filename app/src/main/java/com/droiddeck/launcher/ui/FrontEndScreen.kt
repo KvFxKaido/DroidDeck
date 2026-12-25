@@ -1093,6 +1093,7 @@ private fun FrontEndScreenBody(s: FrontEndState, a: FrontEndActions, page: (@Com
     BackHandler(enabled = exitArmed && DevPreview.drawer == null) {
         // With the rail on the phone panel there is no rail to back into here; Back returns to the Shelf it was left from.
         if (s.dualScreen && s.homePage == com.droiddeck.launcher.core.AppUiPrefs.HOME_PAGE_SHELF && !s.shortcutPicker) {
+            ShelfSounds.play(ShelfCue.BACK)
             ShelfState.showing = true
             return@BackHandler
         }

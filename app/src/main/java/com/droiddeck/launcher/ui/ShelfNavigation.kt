@@ -59,9 +59,11 @@ internal fun shelfCommand(code: Int, dock: Boolean): ShelfCommand? = when (code)
     else -> null
 }
 
+internal val ShelfCommand.isDirection: Boolean
+    get() = this == ShelfCommand.UP || this == ShelfCommand.DOWN || this == ShelfCommand.LEFT || this == ShelfCommand.RIGHT
+
 internal fun ShelfCommand.runOn(down: Boolean, repeats: Int): Boolean =
-    down && (repeats == 0 || this == ShelfCommand.UP || this == ShelfCommand.DOWN ||
-        this == ShelfCommand.LEFT || this == ShelfCommand.RIGHT)
+    down && (repeats == 0 || isDirection)
 
 internal class ShelfInput(showFocus: Boolean) {
     var showFocus by mutableStateOf(showFocus)
@@ -75,12 +77,23 @@ internal class ShelfInput(showFocus: Boolean) {
 
     fun navigate() { showFocus = true }
 
-    fun key(code: Int) {
-        if (code == KeyEvent.KEYCODE_BACK) return
-        if (shelfCommand(code, dock = false) != null || code == KeyEvent.KEYCODE_BUTTON_A ||
+    private var movingFocus = false
+
+    fun focusArrived(): ShelfCue? {
+        if (!movingFocus || !showFocus) return null
+        movingFocus = false
+        return ShelfCue.MOVE
+    }
+
+    fun key(code: Int, down: Boolean = true, repeats: Int = 0): ShelfCue? {
+        val action = shelfCommand(code, dock = false)
+        movingFocus = down && action?.isDirection == true
+        if (!down || code == KeyEvent.KEYCODE_BACK) return null
+        if (action != null || code == KeyEvent.KEYCODE_BUTTON_A ||
             code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_BUTTON_L1 ||
             code == KeyEvent.KEYCODE_BUTTON_R1 || code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_TAB
         ) navigate()
+        return ShelfCue.CONFIRM.takeIf { code == KeyEvent.KEYCODE_BUTTON_A && repeats == 0 }
     }
 }
 
