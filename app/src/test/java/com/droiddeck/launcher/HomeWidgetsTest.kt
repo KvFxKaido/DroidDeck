@@ -1,6 +1,10 @@
 package com.droiddeck.launcher
 
+import android.app.Activity
 import android.content.Context
+import android.os.Looper
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -13,12 +17,57 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class HomeWidgetsTest {
+    @Test fun hostedHoldConsumesReleaseAndReturnsTapsToTheWidget() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup()
+        val host = HomeWidgets.HomeWidgetView(activity.get())
+        val events = mutableListOf<String>()
+        host.dashboardHold = object : HomeWidgets.DashboardHold {
+            override fun tap() { events.add("background") }
+            override fun start() { events.add("start") }
+            override fun move(dx: Float, dy: Float) { events.add("move") }
+            override fun release(moved: Boolean) { events.add(if (moved) "drop" else "options") }
+            override fun cancel() { events.add("cancel") }
+        }
+        val child = View(activity.get())
+        child.setOnClickListener { events.add("widget") }
+        host.addView(child, FrameLayout.LayoutParams(280, 180))
+        activity.get().setContentView(host)
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
+        val timeout = Duration.ofMillis(ViewConfiguration.getLongPressTimeout() + 20L)
+        fun dispatch(action: Int, x: Float = 80f) {
+            val e = MotionEvent.obtain(0, 0, action, x, 80f, 0)
+            host.dispatchTouchEvent(e)
+            e.recycle()
+            main.idle()
+        }
+        dispatch(MotionEvent.ACTION_DOWN)
+        main.idleFor(timeout)
+        dispatch(MotionEvent.ACTION_UP)
+        assertEquals(listOf("start", "options"), events)
+        events.clear()
+        dispatch(MotionEvent.ACTION_DOWN)
+        dispatch(MotionEvent.ACTION_UP)
+        main.idleFor(timeout)
+        assertEquals(listOf("widget"), events)
+        events.clear()
+        dispatch(MotionEvent.ACTION_DOWN)
+        main.idleFor(timeout)
+        dispatch(MotionEvent.ACTION_MOVE, 210f)
+        dispatch(MotionEvent.ACTION_CANCEL, 210f)
+        assertEquals(listOf("start", "move", "cancel"), events)
+        activity.pause().stop().destroy()
+    }
+
     @Test fun oversizedProviderFitsTheHostAndRecoversWhenEnlarged() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val host = HomeWidgets.HomeWidgetView(context)

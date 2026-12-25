@@ -135,7 +135,43 @@ internal class DashboardEditor(
         draft = d.copy(change = adjustWidget(d.box, d.tool, limits.getValue(d.id), snapshot.width, snapshot.extent, dx, dy))
     }
 
-    fun widget(x: Float, y: Float) = snapshot.boxes.entries.firstOrNull { it.value.contains(x, y) }?.key
+    fun hostedHold(id: Int, density: Float, open: () -> Unit) = object : HomeWidgets.DashboardHold {
+        override fun tap() = open()
+        private val origin = WidgetDraft(id, Adjustment(snapshot.boxes.getValue(id)), Handle.MOVE)
+
+        override fun start() {
+            if (blocked || editing || HomeWidgets.locked) return
+            begin(id)
+            dragging = true
+        }
+
+        override fun move(dx: Float, dy: Float) {
+            if (dragging && draft?.id == id) {
+                drag(origin, dragDelta(0f, dx, density), dragDelta(0f, dy, density), HomeWidgets.guides)
+            }
+        }
+
+        override fun release(moved: Boolean) {
+            if (!dragging || draft?.id != id) return
+            dragging = false
+            if (moved) draft = draft?.let { it.copy(change = Adjustment(it.box)) }
+            else {
+                this@DashboardEditor.cancel()
+                menu = id
+            }
+        }
+
+        override fun cancel() {
+            if (dragging && draft?.id == id) this@DashboardEditor.cancel()
+        }
+    }
+
+    fun widget(x: Float, y: Float): Int? {
+        val d = draft
+        val boxes = if (d == null) snapshot.boxes else snapshot.preview(d.id, d.box)
+        return boxes.entries.firstOrNull { it.value.contains(x, y) }?.key
+    }
+
     fun hit(x: Float, y: Float, mouse: Boolean) = draft?.let { limits.getValue(it.id).hit(it.box, x, y, mouse) }
 
     fun drag(origin: WidgetDraft, dx: Int, dy: Int, snap: Boolean) {
@@ -201,9 +237,10 @@ internal fun Modifier.dashboardGestures(editor: DashboardEditor, active: Boolean
                 return@awaitEachGesture
             }
             if (mouse && !event.buttons.isPrimaryPressed) return@awaitEachGesture
+            if (!mouse) editor.hover = null
             val hold = !editor.editing
             if (hold) {
-                if (mouse || HomeWidgets.locked && id != null) return@awaitEachGesture
+                if (mouse || id != null && (id >= 0 || HomeWidgets.locked)) return@awaitEachGesture
                 val cancelled = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                     while (true) {
                         val p = awaitPointerEvent(pass).changes.singleOrNull()
@@ -231,6 +268,7 @@ internal fun Modifier.dashboardGestures(editor: DashboardEditor, active: Boolean
                 while (editor.dragging) {
                     val next = awaitPointerEvent(pass)
                     val p = next.changes.singleOrNull()
+                    if (p != null && !p.pressed && p.isConsumed) break
                     next.changes.forEach { it.consume() }
                     if (p == null || p.id != down.id || next.buttons.isSecondaryPressed) break
                     if (next.type == PointerEventType.Scroll) continue

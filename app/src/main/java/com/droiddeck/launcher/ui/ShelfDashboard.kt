@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -256,8 +257,7 @@ private fun DashboardContent(
             Box(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = !editor.dragging)) {
                 Box(
                     Modifier.fillMaxWidth().height(extent.dp)
-                        .dashboardGestures(editor, active, LocalHapticFeedback.current)
-                        .dashboardCursor(editor),
+                        .dashboardGestures(editor, active, LocalHapticFeedback.current),
                 ) {
                     items.forEach { w ->
                         key(w.id) {
@@ -273,7 +273,14 @@ private fun DashboardContent(
                             ) {
                                 if (card == null) {
                                     Box(Modifier.fillMaxSize().widgetScale(scale)) {
-                                        HostedWidget(w, snapshot.boxes.getValue(w.id).width, null)
+                                        val openWidget by rememberUpdatedState { selected = w.id; open(w.id) }
+                                        val hold = remember(editor, w.id) {
+                                            editor.hostedHold(w.id, density.density) { openWidget() }
+                                        }
+                                        HostedWidget(
+                                            w, snapshot.boxes.getValue(w.id).width,
+                                            hold.takeIf { active && !HomeWidgets.locked }, null,
+                                        )
                                     }
                                 } else BuiltInContent(card, label, s, bounds.width)
                             }
@@ -281,7 +288,7 @@ private fun DashboardContent(
                         }
                     }
                     if (editor.editing) {
-                        Box(Modifier.matchParentSize().zIndex(3f).pointerInput(Unit) {}) {
+                        Box(Modifier.matchParentSize().zIndex(3f).dashboardCursor(editor).pointerInput(Unit) {}) {
                             if (draft != null) EditorOverlay(editor, draft, Modifier.fillMaxSize())
                         }
                     }
