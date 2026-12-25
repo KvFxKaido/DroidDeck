@@ -1,10 +1,30 @@
 package com.droiddeck.launcher.ui
 
+import android.view.KeyEvent
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HomeShelfTest {
+    @Test
+    fun touchHidesFocusUntilNavigationResumes() {
+        val input = ShelfInput(showFocus = true)
+        input.touch()
+        input.key(KeyEvent.KEYCODE_VOLUME_UP)
+        input.key(KeyEvent.KEYCODE_BACK)
+        assertEquals(false, input.showFocus)
+        val keys = listOf(
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER,
+        )
+        for (key in keys) {
+            input.key(key)
+            assertEquals(true, input.showFocus)
+            input.touch()
+            assertEquals(false, input.showFocus)
+        }
+    }
+
     @Test
     fun portraitDockFitsVisibleSlotsWithSideMargins() {
         assertEquals(71.6.dp, shelfDockStep(374.dp, 827.dp, 5))

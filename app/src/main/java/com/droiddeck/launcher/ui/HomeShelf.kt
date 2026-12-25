@@ -58,6 +58,7 @@ import androidx.compose.material.icons.outlined.West
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -67,6 +68,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -213,13 +215,36 @@ internal fun shelfDockStep(width: Dp, height: Dp, slots: Int): Dp {
     return ((width - 16.dp) / slots).coerceIn(54.dp, 86.dp)
 }
 
+private val LocalShelfInput = staticCompositionLocalOf<ShelfInput?> { null }
+
 @Composable
-internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
-    ShelfTheme { ShelfContent(s, a) }
+internal fun shelfFocusVisible() = LocalShelfInput.current?.showFocus ?: true
+
+@Composable
+internal fun Modifier.trackShelfInput(): Modifier {
+    val input = LocalShelfInput.current ?: return this
+    return pointerInput(input) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            input.touch()
+        }
+    }.onPreviewKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown) input.key(event.nativeKeyEvent.keyCode)
+        false
+    }
 }
 
 @Composable
-private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
+internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
+    val mode = LocalInputModeManager.current
+    val input = remember { ShelfInput(mode.inputMode == InputMode.Keyboard) }
+    CompositionLocalProvider(LocalShelfInput provides input) {
+        ShelfTheme { ShelfContent(s, a, input) }
+    }
+}
+
+@Composable
+private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput) {
     val ctx = LocalContext.current
     val onTv = rememberShelfOnTv()
     if (!onTv) ShelfWallpaper()
@@ -453,7 +478,14 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         }
     }
     val controls = Modifier
-        .bumpers({ if (onWidgets) widgetInput.back?.invoke() else if (dashboard) games() }, ::showDashboard)
+        .trackShelfInput()
+        .bumpers({
+            input.navigate()
+            if (onWidgets) widgetInput.back?.invoke() else if (dashboard) games()
+        }, {
+            input.navigate()
+            showDashboard()
+        })
         .onPreviewKeyEvent { event ->
             val k = event.nativeKeyEvent
             if (onWidgets) return@onPreviewKeyEvent widgetInput.handle?.invoke(k) ?: true
@@ -499,10 +531,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
             }
         } else ShelfViews(
             entries, position, companionEngine, axis, filterName, ::filter, ::swipe,
-            onTap = { e ->
-                select(e)
-                if (e.key == resolved.key && currentSlot == null) open(e)
-            },
+            onTap = { e -> select(e); open(e) },
             onMenu = { e -> select(e); itemMenu = e },
             modifier = content,
         )
@@ -521,7 +550,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
                     val shortcuts = hasShortcuts(id)
                     Box(Modifier.width(step), contentAlignment = Alignment.Center) {
                         DockItem(
-                            slot.glyph, slot.icon, slot.label, id == activeDock, minOf(step, dockHeight) * 0.89f,
+                            slot.glyph, slot.icon, slot.label, id == activeDock && input.showFocus, minOf(step, dockHeight) * 0.89f,
                             step = with(density) { step.toPx() },
                             onMenu = { dockId = id; dockMenu = slot },
                             onPopout = if (!shortcuts) null else ({ dockId = id; popup = id }),
@@ -533,7 +562,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
                                     onSettings = { options = true },
                                 ) { popup = null }
                             },
-                        ) { if (id == activeDock) activate(slot) else dockId = id }
+                        ) { activate(slot) }
                     }
                 }
             }
@@ -912,7 +941,7 @@ private fun DockPopout(
     ) {
         ShelfMenuFocus(first)
         androidx.compose.foundation.layout.Column(
-            Modifier.width(340.dp).heightIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(SHELF_SURFACE)
+            Modifier.trackShelfInput().width(340.dp).heightIn(max = 420.dp).clip(RoundedCornerShape(24.dp)).background(SHELF_SURFACE)
                 .onPreviewKeyEvent { event ->
                     val code = event.nativeKeyEvent.keyCode
                     val action = shelfCommand(code, dock = true)
@@ -956,7 +985,7 @@ private fun PopoutRow(
             .zIndex(if (drag != null) 1f else 0f).graphicsLayer { translationY = drag ?: 0f }
             .padding(horizontal = 10.dp, vertical = 2.dp)
             .then(if (drag != null) Modifier.background(Color(0xFF303030), shape).border(2.dp, SHELF_RING, shape)
-                else if (focused) Modifier.background(Color.White.copy(alpha = 0.08f), shape).border(2.dp, SHELF_RING, shape) else Modifier)
+                else if (focused && shelfFocusVisible()) Modifier.background(Color.White.copy(alpha = 0.08f), shape).border(2.dp, SHELF_RING, shape) else Modifier)
             .clip(shape).then(focus)
             .onFocusChanged { focused = it.isFocused }
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onMenu)

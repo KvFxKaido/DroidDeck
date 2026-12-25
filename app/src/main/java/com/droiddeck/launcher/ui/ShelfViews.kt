@@ -75,6 +75,7 @@ internal fun ShelfViews(
     modifier: Modifier,
 ) {
     val selected = entries[position.index]
+    val showFocus = shelfFocusVisible()
     SharedTransitionLayout(modifier) {
         AnimatedContent(
             targetState = position.grid, modifier = Modifier.fillMaxSize(),
@@ -88,13 +89,13 @@ internal fun ShelfViews(
                     rememberSharedContentState(entry.key), visibility, boundsTransform = { _, _ -> shelfTween(220) },
                 ) else Modifier
                 ShelfTile(
-                    entry, size, active && position.dock == null,
+                    entry, size, showFocus && active && position.dock == null,
                     placement.then(shared).focusProperties { canFocus = false }
                         .combinedClickable(role = Role.Button, onClick = { onTap(entry) }, onLongClick = { onMenu(entry) }),
                 )
             }
             val label = "$filter   ·   ${position.index + 1} / ${entries.size}  ▾"
-            if (grid) ShelfGrid(entries, position.index, engine, label, onFilter, tile)
+            if (grid) ShelfGrid(entries, position.index, engine, label, onFilter, showFocus, tile)
             else ShelfStack(entries.size, position.index, selected.title, engine, axis, label, onFilter, onStep, tile)
         }
     }
@@ -173,7 +174,7 @@ private fun ShelfStack(
 
 @Composable
 private fun ShelfGrid(
-    entries: List<LibraryEntry>, index: Int, engine: ShelfEngine?, filter: String, onFilter: () -> Unit,
+    entries: List<LibraryEntry>, index: Int, engine: ShelfEngine?, filter: String, onFilter: () -> Unit, showFocus: Boolean,
     tile: @Composable (Int, Dp, Modifier) -> Unit,
 ) {
     val state = rememberLazyGridState(initialFirstVisibleItemIndex = (index / SHELF_ROWS - 4).coerceAtLeast(0) * SHELF_ROWS)
@@ -193,7 +194,7 @@ private fun ShelfGrid(
             horizontalArrangement = Arrangement.spacedBy(columnGap), verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
             itemsIndexed(entries, key = { _, e -> e.key }) { i, _ ->
-                val scale by animateFloatAsState(if (i == index) 1.07f else 1f, shelfTween(200), label = "Grid selection")
+                val scale by animateFloatAsState(if (showFocus && i == index) 1.07f else 1f, shelfTween(200), label = "Grid selection")
                 tile(i, side, Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
             }
         }

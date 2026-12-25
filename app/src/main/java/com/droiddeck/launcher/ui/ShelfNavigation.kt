@@ -1,6 +1,9 @@
 package com.droiddeck.launcher.ui
 
 import android.view.KeyEvent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 internal const val SHELF_ROWS = 3
 
@@ -40,6 +43,22 @@ internal fun shelfCommand(code: Int, dock: Boolean): ShelfCommand? = when (code)
 internal fun ShelfCommand.runOn(down: Boolean, repeats: Int): Boolean =
     down && (repeats == 0 || this == ShelfCommand.UP || this == ShelfCommand.DOWN ||
         this == ShelfCommand.LEFT || this == ShelfCommand.RIGHT)
+
+internal class ShelfInput(showFocus: Boolean) {
+    var showFocus by mutableStateOf(showFocus)
+        private set
+
+    fun touch() { showFocus = false }
+    fun navigate() { showFocus = true }
+
+    fun key(code: Int) {
+        if (code == KeyEvent.KEYCODE_BACK) return
+        if (shelfCommand(code, dock = false) != null || code == KeyEvent.KEYCODE_BUTTON_A ||
+            code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_BUTTON_L1 ||
+            code == KeyEvent.KEYCODE_BUTTON_R1 || code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_TAB
+        ) navigate()
+    }
+}
 
 internal data class ShelfPosition(val index: Int, val grid: Boolean, val dock: String? = null) {
     fun move(command: ShelfCommand, count: Int, slots: List<String>): ShelfPosition {
