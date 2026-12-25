@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.West
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -53,21 +54,29 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import com.droiddeck.launcher.HomeWidgets
 import com.droiddeck.launcher.HomeWidgets.BuiltIn
 import com.droiddeck.launcher.HomeWidgets.Placed
 import com.droiddeck.launcher.R
 import com.droiddeck.launcher.playback.SoundtrackController
 import com.droiddeck.launcher.stores.StoresState
+import kotlin.math.roundToInt
 
 private val BuiltIn.label get() = when (this) {
     BuiltIn.SOUNDTRACK -> R.string.rail_soundtracks
@@ -83,9 +92,24 @@ private val BuiltIn.icon get() = when (this) {
 
 private enum class AddStep { CHOOSE, ANDROID }
 
+internal fun dashboardScale(widthDp: Float, heightDp: Float): Float =
+    minOf(widthDp / 928f, heightDp / 510f).coerceAtLeast(1f)
+
+@Composable
+internal fun ShelfDashboard(s: FrontEndState, a: FrontEndActions, modifier: Modifier, onTv: Boolean, close: () -> Unit) {
+    BoxWithConstraints(modifier) {
+        val base = LocalDensity.current
+        val scale = if (onTv) dashboardScale(maxWidth.value, maxHeight.value) else 1f
+        val density = remember(base, scale) { Density(base.density * scale, base.fontScale) }
+        CompositionLocalProvider(LocalDensity provides density) {
+            DashboardContent(s, a, scale, close)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ShelfDashboard(s: FrontEndState, a: FrontEndActions, modifier: Modifier, close: () -> Unit) {
+private fun DashboardContent(s: FrontEndState, a: FrontEndActions, scale: Float, close: () -> Unit) {
     val ctx = LocalContext.current
     remember(ctx) { HomeWidgets.load(ctx) }
     val items = HomeWidgets.dashboard
@@ -113,7 +137,7 @@ internal fun ShelfDashboard(s: FrontEndState, a: FrontEndActions, modifier: Modi
         key(items) { ShelfMenuFocus(target) }
     }
     BoxWithConstraints(
-        modifier.background(Color.Black.copy(alpha = 0.36f))
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.36f))
             .bumpers({ if (!blocked) close() }, {})
             .controllerBack(close)
             .onPreviewKeyEvent { event ->
@@ -123,7 +147,7 @@ internal fun ShelfDashboard(s: FrontEndState, a: FrontEndActions, modifier: Modi
                     true
                 }
             }
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = if (scale > 1f) 40.dp else 22.dp, vertical = if (scale > 1f) 20.dp else 0.dp),
     ) {
         val limit = maxWidth.value.toInt().coerceAtLeast(1)
         Column(Modifier.fillMaxSize()) {
@@ -176,8 +200,9 @@ internal fun ShelfDashboard(s: FrontEndState, a: FrontEndActions, modifier: Modi
                             width, w.heightDp, target.takeIf { current?.id == w.id },
                             { selected = w.id }, ::open, ::menu,
                         ) {
-                            if (card == null) HostedWidget(w, width, ::menu)
-                            else BuiltInContent(card, label, s)
+                            if (card == null) {
+                                Box(Modifier.fillMaxSize().widgetScale(scale)) { HostedWidget(w, width, ::menu) }
+                            } else BuiltInContent(card, label, s)
                         }
                         if (editing == w.id) DashboardMenu(w, label, limit, card) { editing = null }
                     }
@@ -212,6 +237,20 @@ internal fun ShelfDashboard(s: FrontEndState, a: FrontEndActions, modifier: Modi
     }
 }
 
+// Android RemoteViews use the display density even when Compose scales the TV layout.
+private fun Modifier.widgetScale(scale: Float): Modifier = if (scale == 1f) this else layout { measurable, constraints ->
+    val width = constraints.maxWidth
+    val height = constraints.maxHeight
+    val child = measurable.measure(Constraints.fixed((width / scale).roundToInt(), (height / scale).roundToInt()))
+    layout(width, height) {
+        child.placeWithLayer(0, 0) {
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = scale
+            scaleY = scale
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DashboardTile(
@@ -237,6 +276,13 @@ private fun DashboardTile(
 @Composable
 private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState) {
     val ctx = LocalContext.current
+    val album = if (card == BuiltIn.SOUNDTRACK) {
+        if (SoundtrackController.currentId == null) s.soundtracks.singleOrNull()
+        else s.soundtracks.firstOrNull { SoundtrackController.belongs(it.gameFiles) }
+    } else null
+    album?.art?.let {
+        AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.25f)
+    }
     Column(
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -249,7 +295,7 @@ private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState) {
             BuiltIn.SOUNDTRACK -> {
                 val active = SoundtrackController.currentId != null
                 val name = SoundtrackController.title.takeIf { active && it.isNotBlank() }
-                    ?: stringResource(R.string.dashboard_albums, s.soundtracks.size)
+                    ?: album?.name ?: s.soundtracks.singleOrNull()?.name ?: stringResource(R.string.dashboard_albums, s.soundtracks.size)
                 name to stringResource(when {
                     !active -> R.string.shelf_open
                     SoundtrackController.playing -> R.string.soundtracks_pause

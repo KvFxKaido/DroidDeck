@@ -406,7 +406,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         if (drift != null) drift.draw(this) else if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear)
     }.windowInsetsPadding(WindowInsets.safeDrawing)
     if (dashboard) {
-        ShelfDashboard(s, a, canvas) { dashboard = false }
+        ShelfDashboard(s, a, canvas, onTv) { dashboard = false }
         return
     }
     fun showDashboard() {
