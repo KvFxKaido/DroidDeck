@@ -85,6 +85,18 @@ object HomeWidgets {
             onLongPress?.invoke()
         }
 
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            // Some providers size their centered RemoteViews in phone pixels even on an external display.
+            val child = getChildAt(0) ?: return
+            if (child.width <= 0 || child.height <= 0) return
+            val availableWidth = (width - paddingLeft - paddingRight).coerceAtLeast(0)
+            val availableHeight = (height - paddingTop - paddingBottom).coerceAtLeast(0)
+            val scale = minOf(1f, availableWidth.toFloat() / child.width, availableHeight.toFloat() / child.height)
+            child.scaleX = scale
+            child.scaleY = scale
+        }
+
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {

@@ -1,6 +1,9 @@
 package com.droiddeck.launcher
 
 import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.droiddeck.launcher.HomeWidgets.BuiltIn
 import com.droiddeck.launcher.HomeWidgets.Placed
@@ -15,6 +18,29 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class HomeWidgetsTest {
+    @Test fun oversizedProviderFitsTheHostAndRecoversWhenEnlarged() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val host = HomeWidgets.HomeWidgetView(context)
+        host.setPadding(8, 8, 8, 8)
+        val content = View(context)
+        host.addView(content, FrameLayout.LayoutParams(845, 845, Gravity.CENTER))
+        fun resize(width: Int, height: Int) {
+            host.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+            )
+            host.layout(0, 0, width, height)
+        }
+        resize(489, 378)
+        assertEquals(362f / 845, content.scaleX, 0.001f)
+        assertEquals(content.scaleX, content.scaleY, 0.001f)
+        resize(416, 720)
+        assertEquals(400f / 845, content.scaleY, 0.001f)
+        resize(920, 920)
+        assertEquals(1f, content.scaleX, 0.001f)
+        assertEquals(1f, content.scaleY, 0.001f)
+    }
+
     @Test fun reorderingKeepsAndroidWidgetsAndBuiltInsIntact() {
         val first = BuiltIn.SYSTEM.placed()
         val android = Placed(42, 340, 220)
