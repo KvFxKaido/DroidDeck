@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 
 internal const val SHELF_ROWS = 3
 
+internal enum class ShelfPage { DASHBOARD, GAMES }
+
 internal data class ShelfSelection(val key: String?, val pending: String? = null) {
     fun resolve(previous: List<String>, keys: List<String>): ShelfSelection {
         if (keys.isEmpty()) return ShelfSelection(null, pending ?: key)

@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -66,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -122,6 +125,7 @@ import com.droiddeck.launcher.frontend.AndroidEmulators
 import com.droiddeck.launcher.frontend.ShelfArt
 import com.droiddeck.launcher.stores.Store
 import com.droiddeck.launcher.stores.StoresState
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 internal object ShelfState {
@@ -341,8 +345,10 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     var previous by remember { mutableStateOf(emptyList<String>()) }
     var selection by remember { mutableStateOf(ShelfSelection(null, ShelfState.lastFocused)) }
     val resolved = remember(keys, selection) { selection.resolve(previous, keys) }
-    var dashboard by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var dockId by remember { mutableStateOf<String?>(null) }
+    val pager = rememberPagerState { ShelfPage.entries.size }
+    val scope = rememberCoroutineScope()
+    val dashboard = pager.currentPage == ShelfPage.DASHBOARD.ordinal
+    var dockId by remember(dashboard) { mutableStateOf<String?>(null) }
     val activeDock = dockId?.takeIf { it in ids } ?: DockPrefs.LIBRARY.takeIf { (!dashboard && entries.isEmpty()) || dockId != null }
     val position = ShelfPosition(keys.indexOf(resolved.key), ShelfPrefs.grid, activeDock)
     val companion = entries.getOrNull(position.index)
@@ -363,7 +369,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     val onWidgets = dashboard && activeDock == null
     val blocked by rememberUpdatedState(modal || popup != null)
     val widgetInput = remember { DashboardInput() }
-    LaunchedEffect(companion, companionEngine?.kind, companionEngine?.name, companionArt) {
+    LaunchedEffect(companion, companionEngine?.kind, companionEngine?.name, companionArt, dashboard) {
         ShelfCompanion.focused = companion?.let { e ->
             val now = { entriesNow.firstOrNull { !blocked && !dashboard && it.key == e.key } }
             CompanionTile(
@@ -445,18 +451,12 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     val canvas = Modifier.fillMaxSize().drawBehind {
         if (drift != null) drift.draw(this) else if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear)
     }.windowInsetsPadding(WindowInsets.safeDrawing)
-    fun showDashboard() {
-        if (!blockedNow()) {
-            dockId = null
-            dashboard = true
-        }
+    fun turnTo(page: ShelfPage) {
+        if (blockedNow() || widgetInput.pageLocked) return
+        scope.launch { pager.animateScrollToPage(page.ordinal, animationSpec = Motion.tw(240)) }
     }
-    fun games() {
-        if (!blockedNow()) {
-            dockId = null
-            dashboard = false
-        }
-    }
+    fun games() = turnTo(ShelfPage.GAMES)
+    fun showDashboard() = turnTo(ShelfPage.DASHBOARD)
     BackHandler(!blocked) { if (onWidgets) widgetInput.back?.invoke() else back() }
     val focus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
@@ -481,10 +481,10 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         .trackShelfInput()
         .bumpers({
             input.navigate()
-            if (onWidgets) widgetInput.back?.invoke() else if (dashboard) games()
+            showDashboard()
         }, {
             input.navigate()
-            showDashboard()
+            games()
         })
         .onPreviewKeyEvent { event ->
             val k = event.nativeKeyEvent
@@ -497,9 +497,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         }
         .menuKey(::menu).controllerConfirm(onClick = ::confirm)
         .focusRequester(focus).onFocusChanged { hasFocus = it.hasFocus }.focusable()
-    val blade by animateFloatAsState(if (dashboard) 1f else 0f, Motion.tw(240), label = "Shelf blade")
     BoxWithConstraints(canvas.then(controls)) {
-        val hintHeight = (maxHeight * 0.09f).coerceIn(32.dp, 48.dp)
+        val hintHeight = if (onTv) (maxHeight * 0.09f).coerceIn(32.dp, 48.dp) else SHELF_HINT_HEIGHT
         val dockHeight = (maxHeight * 0.12f).coerceIn(56.dp, 94.dp)
         val bottomGap = (maxHeight * 0.018f).coerceAtMost(14.dp)
         val shelfHeight = (maxHeight - dockHeight - bottomGap).coerceAtLeast(1.dp)
@@ -509,31 +508,52 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         val axis = maxWidth * 0.19f
         val separateHints = maxWidth < 660.dp * density.fontScale ||
             (!position.grid && axis + shelfHeight * 0.13f > maxWidth - 438.dp * density.fontScale)
-        val surface = Modifier.fillMaxWidth().height(shelfHeight).graphicsLayer {
-            val shift = if (dashboard) 1f - blade else -blade
-            translationX = size.width * shift * 0.18f
-            alpha = 1f - kotlin.math.abs(shift)
-        }
-        val content = surface.padding(top = if (separateHints) hintHeight else 0.dp)
         val filterName = stringResource(if (installedOnly) R.string.shelf_installed else R.string.shelf_favorites)
-        if (dashboard) {
-            ShelfDashboard(s, a, surface, onTv, landscape, widgetInput, onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games)
-        } else if (entries.isEmpty()) {
-            Column(
-                content.padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                ShelfFilter("$filterName  ▾", ::filter)
-                Text(
-                    stringResource(if (installedOnly) R.string.home_shelf_empty_installed else R.string.home_shelf_empty),
-                    color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center,
+        val hintInset = maxWidth * 0.035f
+        HorizontalPager(
+            state = pager, modifier = Modifier.fillMaxWidth().height(shelfHeight),
+            userScrollEnabled = !blocked && !widgetInput.pageLocked,
+        ) { page ->
+            val widgets = page == ShelfPage.DASHBOARD.ordinal
+            Box(Modifier.fillMaxSize()) {
+                val content = Modifier.fillMaxSize().padding(top = if (separateHints) hintHeight else 0.dp)
+                if (widgets) {
+                    ShelfDashboard(
+                        s, a, Modifier.fillMaxSize(), onTv, landscape, widgetInput,
+                        onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games,
+                    )
+                } else if (entries.isEmpty()) {
+                    Column(
+                        content.padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        ShelfFilter("$filterName  ▾", ::filter)
+                        Text(
+                            stringResource(if (installedOnly) R.string.home_shelf_empty_installed else R.string.home_shelf_empty),
+                            color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center,
+                        )
+                    }
+                } else ShelfViews(
+                    entries, position, companionEngine, axis, filterName, ::filter, ::swipe,
+                    onTap = { e -> select(e); open(e) },
+                    onMenu = { e -> select(e); itemMenu = e },
+                    modifier = content,
+                )
+                if (!widgets || activeDock != null) ShelfHints(
+                    position, currentSlot?.let { hasShortcuts(it.id) } == true,
+                    { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
+                    ::menu, back, ::confirm, if (widgets) ::games else ::showDashboard,
+                    Modifier.align(Alignment.TopEnd).padding(end = hintInset).height(hintHeight)
+                        .horizontalScroll(rememberScrollState()), widgets,
                 )
             }
-        } else ShelfViews(
-            entries, position, companionEngine, axis, filterName, ::filter, ::swipe,
-            onTap = { e -> select(e); open(e) },
-            onMenu = { e -> select(e); itemMenu = e },
-            modifier = content,
+        }
+        val hintScale = if (onWidgets && onTv) dashboardScale(maxWidth.value, shelfHeight.value) else 1f
+        val hintBottom = if (onWidgets) SHELF_HINT_HEIGHT * hintScale else hintHeight
+        ShelfPageIndicator(
+            pager, Modifier.align(Alignment.TopEnd)
+                .padding(top = hintBottom - 3.dp * hintScale, end = hintInset + 5.dp * hintScale)
+                .size(36.dp * hintScale, 2.dp * hintScale),
         )
         LaunchedEffect(activeDock, ids, step, maxWidth) {
             val center = with(density) { (step * (ids.indexOf(activeDock ?: DockPrefs.LIBRARY) + 0.5f) - maxWidth / 2).roundToPx() }
@@ -567,12 +587,6 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                 }
             }
         }
-        if (!onWidgets) ShelfHints(
-            position, currentSlot?.let { hasShortcuts(it.id) } == true,
-            { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
-            ::menu, back, ::confirm, if (dashboard) ::games else ::showDashboard, Modifier.align(Alignment.TopEnd).padding(end = maxWidth * 0.035f).height(hintHeight)
-                .horizontalScroll(rememberScrollState()), dashboard,
-        )
     }
     dockMenu?.let { opened ->
         val slot = slots.firstOrNull { it.id == opened.id } ?: opened

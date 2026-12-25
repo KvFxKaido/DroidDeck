@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,6 +66,7 @@ import com.droiddeck.launcher.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+internal val SHELF_HINT_HEIGHT = 40.dp
 internal val SHELF_RING = Color(0xFFF2F2F2)
 
 /** Follows Android's animation scale and DroidDeck's own animation switch; at 0 the Shelf snaps. */
@@ -214,13 +220,24 @@ private fun ShelfGrid(
 }
 
 @Composable
+internal fun ShelfPageIndicator(pager: PagerState, modifier: Modifier) {
+    Canvas(modifier) {
+        val radius = CornerRadius(size.height / 2)
+        val width = size.width / pager.pageCount
+        val position = pager.currentPage + pager.currentPageOffsetFraction
+        drawRoundRect(Color.White.copy(alpha = 0.24f), cornerRadius = radius)
+        drawRoundRect(SHELF_RING, Offset(width * position, 0f), Size(width, size.height), radius)
+    }
+}
+
+@Composable
 internal fun ShelfHints(
     position: ShelfPosition, shortcuts: Boolean, onX: () -> Unit, onMenu: () -> Unit,
-    onBack: () -> Unit, onConfirm: () -> Unit, onDashboard: () -> Unit, modifier: Modifier, dashboard: Boolean,
+    onBack: () -> Unit, onConfirm: () -> Unit, onPage: () -> Unit, modifier: Modifier, dashboard: Boolean,
 ) {
     val dock = position.dock != null
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        if (dashboard) ShelfHint("LB", R.string.shelf_games, onDashboard) else ShelfHint("RB", R.string.shelf_dashboard, onDashboard)
+        if (dashboard) ShelfHint("RB", R.string.shelf_games, onPage) else ShelfHint("LB", R.string.shelf_dashboard, onPage)
         if (!dock || shortcuts) ShelfHint("X", when {
             dock -> R.string.shelf_shortcuts
             position.grid -> R.string.shelf_focus

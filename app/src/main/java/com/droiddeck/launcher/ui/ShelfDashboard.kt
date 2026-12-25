@@ -95,6 +95,7 @@ private val BuiltIn.icon get() = when (this) {
 }
 
 internal class DashboardInput {
+    var pageLocked by mutableStateOf(false)
     var handle: ((KeyEvent) -> Boolean)? = null
     var back: (() -> Unit)? = null
 }
@@ -152,7 +153,7 @@ private fun DashboardContent(
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = if (scale > 1f) 32.dp else 16.dp)) {
         val limit = maxWidth.value.toInt().coerceAtLeast(1)
-        val hint = 40.dp
+        val hint = SHELF_HINT_HEIGHT
         val height = (maxHeight - hint).value.toInt().coerceAtLeast(1)
         val boxes = remember(items, limit, height) { dashboardLayout(items, limit, height) }
         val extent = maxOf(height, boxes.values.maxOfOrNull { it.bottom } ?: 0)
@@ -216,11 +217,13 @@ private fun DashboardContent(
             return true
         }
         SideEffect {
+            input.pageLocked = blocked || moving != null
             input.handle = ::handle
             input.back = { if (!blocked) back() }
         }
         DisposableEffect(input) {
             onDispose {
+                input.pageLocked = false
                 input.handle = null
                 input.back = null
             }
@@ -247,7 +250,7 @@ private fun DashboardContent(
                     ShelfHint("B", R.string.common_cancel, ::back)
                     ShelfHint("A", R.string.home_dock_done) { finish(move) }
                 } else if (active) {
-                    ShelfHint("LB", R.string.shelf_games, close)
+                    ShelfHint("RB", R.string.shelf_games, close)
                     ShelfHint("X", R.string.apps_add_widget, ::add)
                     if (current != null) ShelfHint("Y", R.string.shelf_options) { editing = current.id }
                     ShelfHint("B", R.string.shelf_back, close)
