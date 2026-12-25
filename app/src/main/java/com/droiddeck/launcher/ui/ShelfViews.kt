@@ -215,10 +215,11 @@ private fun ShelfGrid(
 @Composable
 internal fun ShelfHints(
     position: ShelfPosition, shortcuts: Boolean, onX: () -> Unit, onMenu: () -> Unit,
-    onBack: () -> Unit, onConfirm: () -> Unit, modifier: Modifier,
+    onBack: () -> Unit, onConfirm: () -> Unit, onDashboard: () -> Unit, modifier: Modifier,
 ) {
     val dock = position.dock != null
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        ShelfHint("RB", R.string.shelf_dashboard, onDashboard)
         if (!dock || shortcuts) ShelfHint("X", when {
             dock -> R.string.shelf_shortcuts
             position.grid -> R.string.shelf_focus
@@ -235,12 +236,12 @@ internal fun ShelfHints(
 }
 
 @Composable
-private fun ShelfHint(button: String, label: Int, action: () -> Unit) {
+internal fun ShelfHint(button: String, label: Int, action: () -> Unit) {
     Row(
         Modifier.focusProperties { canFocus = false }.clickable(onClick = action).padding(horizontal = 5.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.size(18.dp).border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (button.length > 1) 28.dp else 18.dp, 18.dp).border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape), contentAlignment = Alignment.Center) {
             Text(button, fontSize = 11.sp, lineHeight = 12.sp, color = Color.White, style = detailStyle)
         }
         Text(stringResource(label), color = Color(0xFFDDDDDD), style = detailStyle, fontSize = 12.sp, maxLines = 1)

@@ -1423,25 +1423,7 @@ private fun WidgetCard(w: HomeWidgets.Placed, maxWidthDp: Int) {
                 .controllerConfirm { menu = true }
                 .menuKey { menu = true },
         ) {
-            AndroidView(
-                factory = { c ->
-                    (HomeWidgets.createView(c, w.id) ?: android.view.View(c)).apply {
-                        val radius = 16 * c.resources.displayMetrics.density
-                        outlineProvider = object : android.view.ViewOutlineProvider() {
-                            override fun getOutline(view: android.view.View, outline: android.graphics.Outline) =
-                                outline.setRoundRect(0, 0, view.width, view.height, radius)
-                        }
-                        clipToOutline = true
-                    }
-                },
-                update = { v ->
-                    if (v is HomeWidgets.HomeWidgetView) {
-                        v.onLongPress = { menu = true }
-                        HomeWidgets.applySize(v, width, w.heightDp)
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
+            HostedWidget(w, width) { menu = true }
         }
         val (minW, minH) = remember(w.id) { HomeWidgets.minSize(ctx, w.id) }
         val index = HomeWidgets.widgets.indexOfFirst { it.id == w.id }
@@ -1475,7 +1457,30 @@ private fun WidgetCard(w: HomeWidgets.Placed, maxWidthDp: Int) {
 }
 
 @Composable
-private fun WidgetPicker(padH: androidx.compose.ui.unit.Dp, onClose: () -> Unit) {
+internal fun HostedWidget(w: HomeWidgets.Placed, width: Int, onMenu: () -> Unit) {
+    AndroidView(
+        factory = { c ->
+            (HomeWidgets.createView(c, w.id) ?: android.view.View(c)).apply {
+                val radius = 16 * c.resources.displayMetrics.density
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: android.view.View, outline: android.graphics.Outline) =
+                        outline.setRoundRect(0, 0, view.width, view.height, radius)
+                }
+                clipToOutline = true
+            }
+        },
+        update = { v ->
+            if (v is HomeWidgets.HomeWidgetView) {
+                v.onLongPress = onMenu
+                HomeWidgets.applySize(v, width, w.heightDp)
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+internal fun WidgetPicker(padH: androidx.compose.ui.unit.Dp, dashboard: Boolean = false, onClose: () -> Unit) {
     SwipeLock()
     val ctx = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -1483,7 +1488,9 @@ private fun WidgetPicker(padH: androidx.compose.ui.unit.Dp, onClose: () -> Unit)
     val activity = remember(ctx) { ctx.findActivity() }
     BackHandler { onClose() }
     val providers = HomeWidgets.providers
-    Column(Modifier.fillMaxSize().background(colors.background).pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } }) {
+    val initial = remember { FocusRequester() }
+    if (dashboard && !providers.isNullOrEmpty()) ShelfMenuFocus(initial)
+    Column(Modifier.fillMaxSize().background(colors.background).controllerBack(onClose).pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false) } }) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1493,7 +1500,7 @@ private fun WidgetPicker(padH: androidx.compose.ui.unit.Dp, onClose: () -> Unit)
         ) {
             item(key = "back", span = { GridItemSpan(maxLineSpan) }) {
                 Column {
-                    Box(Modifier.padding(bottom = 10.dp)) { BackLink(stringResource(R.string.rail_apps), compact = true, onClick = onClose) }
+                    Box(Modifier.padding(bottom = 10.dp)) { BackLink(stringResource(if (dashboard) R.string.shelf_dashboard else R.string.rail_apps), compact = true, onClick = onClose) }
                     PageHeader(stringResource(R.string.apps_add_widget)) {
                         if (providers != null) Chip(providers.size.toString(), ok = false)
                     }
@@ -1502,10 +1509,11 @@ private fun WidgetPicker(padH: androidx.compose.ui.unit.Dp, onClose: () -> Unit)
             when {
                 providers == null -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) { Note(stringResource(R.string.apps_widgets_loading)) }
                 providers.isEmpty() -> item(key = "none", span = { GridItemSpan(maxLineSpan) }) { Note(stringResource(R.string.apps_widgets_none)) }
-                else -> items(providers, key = { it.info.provider.flattenToString() }) { p ->
-                    ProviderCard(p, first = p === providers.first()) {
+                else -> items(providers, key = { "${it.info.profile}:${it.info.provider.flattenToString()}" }) { p ->
+                    val first = p === providers.first()
+                    ProviderCard(p, first = first && !dashboard, focus = initial.takeIf { dashboard && first }) {
                         onClose()
-                        if (activity != null) HomeWidgets.add(activity, p)
+                        if (activity != null) HomeWidgets.add(activity, p, dashboard)
                     }
                 }
             }
@@ -1514,13 +1522,14 @@ private fun WidgetPicker(padH: androidx.compose.ui.unit.Dp, onClose: () -> Unit)
 }
 
 @Composable
-private fun ProviderCard(p: HomeWidgets.Provider, first: Boolean, onClick: () -> Unit) {
+private fun ProviderCard(p: HomeWidgets.Provider, first: Boolean, focus: FocusRequester?, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val pal = LocalPalette.current
     val src = remember { MutableInteractionSource() }
     val hot = rememberHot(src)
     Column(
-        modifier = Modifier.fillMaxWidth().paneItem("widget:" + p.info.provider.flattenToString()).then(if (first) Modifier.firstTile() else Modifier)
+        modifier = Modifier.fillMaxWidth().paneItem("widget:" + p.info.provider.flattenToString())
+            .then(if (focus != null) Modifier.focusRequester(focus) else if (first) Modifier.firstTile() else Modifier)
             .clip(Shape12).background(colors.surface)
             .glideBorder(hot, Shape12, pal.signal, hotWidth = 2.5.dp)
             .hoverable(src)

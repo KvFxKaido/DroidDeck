@@ -325,7 +325,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
     val modal = options || itemMenu != null || dockMenu != null || rowMenu != null || addingToDock ||
         renaming != null || dockRenaming != null || modeFor != null || artFor != null || iconFor != null || popoutFor != null
     var popup by remember { mutableStateOf<String?>(null) }
-    val blocked by rememberUpdatedState(modal || popup != null)
+    var dashboard by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val blocked by rememberUpdatedState(modal || popup != null || dashboard)
     LaunchedEffect(companion, companionEngine?.kind, companionEngine?.name, companionArt) {
         ShelfCompanion.focused = companion?.let { e ->
             val now = { entriesNow.firstOrNull { !blocked && it.key == e.key } }
@@ -401,6 +402,16 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
     }
     val back = { command(ShelfCommand.BACK) }
     fun swipe(action: ShelfCommand) = command(action, covers = true)
+    val canvas = Modifier.fillMaxSize().drawBehind {
+        if (drift != null) drift.draw(this) else if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear)
+    }.windowInsetsPadding(WindowInsets.safeDrawing)
+    if (dashboard) {
+        ShelfDashboard(s, a, canvas) { dashboard = false }
+        return
+    }
+    fun showDashboard() {
+        if (!blockedNow()) dashboard = true
+    }
     BackHandler(!blocked, back)
     val focus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
@@ -422,8 +433,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         }
     }
     BoxWithConstraints(
-        Modifier.fillMaxSize().drawBehind { if (drift != null) drift.draw(this) else if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear) }
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+        canvas.bumpers({}, ::showDashboard)
             .onPreviewKeyEvent { event ->
                 val k = event.nativeKeyEvent
                 val action = shelfCommand(k.keyCode, slotNow() != null)
@@ -443,8 +453,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         val scroll = rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
         val axis = maxWidth * 0.19f
-        val separateHints = maxWidth < 560.dp * density.fontScale ||
-            (!position.grid && axis + shelfHeight * 0.13f > maxWidth - 340.dp * density.fontScale)
+        val separateHints = maxWidth < 660.dp * density.fontScale ||
+            (!position.grid && axis + shelfHeight * 0.13f > maxWidth - 438.dp * density.fontScale)
         val content = Modifier.fillMaxWidth().height(shelfHeight).padding(top = if (separateHints) hintHeight else 0.dp)
         val filterName = stringResource(if (installedOnly) R.string.shelf_installed else R.string.shelf_favorites)
         if (entries.isEmpty()) {
@@ -502,7 +512,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         ShelfHints(
             position, currentSlot?.let { hasShortcuts(it.id) } == true,
             { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
-            ::menu, back, ::confirm, Modifier.align(Alignment.TopEnd).padding(end = maxWidth * 0.035f).height(hintHeight)
+            ::menu, back, ::confirm, ::showDashboard, Modifier.align(Alignment.TopEnd).padding(end = maxWidth * 0.035f).height(hintHeight)
                 .horizontalScroll(rememberScrollState()),
         )
     }

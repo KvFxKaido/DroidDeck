@@ -13,4 +13,12 @@
     <string name="shelf_dock" translatable="false">Dock</string>
     <string name="shelf_back" translatable="false">Back</string>
     <string name="shelf_games" translatable="false">Games</string>
+    <string name="shelf_dashboard" translatable="false">Dashboard</string>
+    <string name="dashboard_widgets" translatable="false">Android widgets</string>
+    <string name="dashboard_system" translatable="false">System stats</string>
+    <string name="dashboard_active" translatable="false">%1$d active</string>
+    <string name="dashboard_albums" translatable="false">%1$d albums</string>
+    <string name="dashboard_idle" translatable="false">Queue empty</string>
+    <string name="dashboard_empty" translatable="false">Add your first widget</string>
+    <string name="dashboard_ram" translatable="false">%1$s RAM available</string>
 </resources>

@@ -208,14 +208,22 @@ object SoundtrackController {
             if (root != null && root.path in removed) return@run
             val mine = if (collection != null) belongsCollection(collection) else belongs(root)
             if (mine && c.mediaItemCount > 0) {
-                if (c.isPlaying) c.pause() else {
-                    if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition(0)
-                    c.play()
-                }
+                toggleCurrent(c)
             } else {
                 val saved = if (collection != null) null else root?.let { r -> SoundtrackSettings.resume(context)?.takeIf { it.root == r.path && album.tracks.any { t -> t.id == it.id } } }
                 play(context, album, albumTitle, saved?.id ?: album.tracks.firstOrNull()?.id, root = root, startMs = saved?.positionMs ?: 0L, collection = collection)
             }
+        }
+    }
+
+    fun toggleCurrent() {
+        controller?.takeIf { it.mediaItemCount > 0 }?.let { toggleCurrent(it) }
+    }
+
+    private fun toggleCurrent(player: Player) {
+        if (player.isPlaying) player.pause() else {
+            if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition(0)
+            player.play()
         }
     }
 
