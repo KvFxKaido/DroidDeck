@@ -29,6 +29,12 @@ import kotlin.math.roundToInt
 object HomeWidgets {
     data class Placed(val id: Int, val widthDp: Int, val heightDp: Int)
 
+    enum class BuiltIn(val id: Int, val width: Int) {
+        SOUNDTRACK(-1, 300), DOWNLOADS(-2, 212), SYSTEM(-3, 236);
+
+        fun placed() = Placed(id, width, 144)
+    }
+
     data class Provider(
         val info: AppWidgetProviderInfo,
         val label: String,
@@ -41,6 +47,7 @@ object HomeWidgets {
     private const val HOST_ID = 0x0DDE
     private const val PREFS = "home_launcher"
     private const val KEY = "widgets"
+    private const val DASHBOARD = "dashboard_widgets"
     private const val REQUEST_BIND = 0x0DD1
     private const val REQUEST_CONFIGURE = 0x0DD2
     private const val REQUEST_RECONFIGURE = 0x0DD3
@@ -49,6 +56,9 @@ object HomeWidgets {
 
     var widgets by mutableStateOf<List<Placed>>(emptyList())
         private set
+    var dashboard by mutableStateOf<List<Placed>>(emptyList())
+        private set
+    private var pendingDashboard = false
     var providers by mutableStateOf<List<Provider>?>(null)
         private set
     private var loaded = false
@@ -103,19 +113,29 @@ object HomeWidgets {
     fun load(context: Context) {
         if (loaded) return
         loaded = true
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val manager = AppWidgetManager.getInstance(context)
-        val parsed = runCatching {
-            val array = JSONArray(raw)
-            (0 until array.length()).map { i ->
-                val o = array.getJSONObject(i)
-                Placed(o.getInt("id"), o.getInt("w"), o.getInt("h"))
+        fun read(key: String, initial: List<Placed>): List<Placed> {
+            val raw = prefs.getString(key, null) ?: return initial
+            val parsed = runCatching {
+                val array = JSONArray(raw)
+                List(array.length()) { i ->
+                    val o = array.getJSONObject(i)
+                    Placed(o.getInt("id"), o.getInt("w"), o.getInt("h"))
+                }
+            }.getOrElse { return initial }
+            val live = parsed.filter {
+                if (it.id < 0) key == DASHBOARD && BuiltIn.entries.any { card -> card.id == it.id }
+                else manager.getAppWidgetInfo(it.id) != null
             }
-        }.getOrDefault(emptyList())
-        val live = parsed.filter { manager.getAppWidgetInfo(it.id) != null }
-        parsed.filterNot { it in live }.forEach { host(context).deleteAppWidgetId(it.id) }
-        widgets = live
-        if (live.size != parsed.size) save(context)
+            if (parsed.size != live.size) {
+                parsed.filter { it.id >= 0 && it !in live }.forEach { host(context).deleteAppWidgetId(it.id) }
+                save(context, live, key == DASHBOARD)
+            }
+            return live
+        }
+        widgets = read(KEY, emptyList())
+        dashboard = read(DASHBOARD, BuiltIn.entries.map { it.placed() })
     }
 
     private val listeners: MutableSet<Any> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
@@ -199,8 +219,11 @@ object HomeWidgets {
         return w.roundToInt().coerceAtLeast(MIN_WIDTH_DP) to h.roundToInt().coerceAtLeast(MIN_HEIGHT_DP)
     }
 
-    fun add(activity: Activity, provider: Provider) {
-        if (pendingId == AppWidgetManager.INVALID_APPWIDGET_ID) add(activity, provider.info, null)
+    fun add(activity: Activity, provider: Provider, toDashboard: Boolean = false) {
+        if (pendingId != AppWidgetManager.INVALID_APPWIDGET_ID) return
+        load(activity)
+        pendingDashboard = toDashboard
+        add(activity, provider.info, null)
     }
 
     fun addPinned(activity: Activity, request: LauncherApps.PinItemRequest): Boolean {
@@ -281,42 +304,57 @@ object HomeWidgets {
 
     private fun abandon(context: Context) {
         if (pendingId != AppWidgetManager.INVALID_APPWIDGET_ID) host(context).deleteAppWidgetId(pendingId)
+        clearPending()
+    }
+
+    private fun clearPending() {
         pending = null
         pinRequest = null
+        pendingDashboard = false
         pendingId = AppWidgetManager.INVALID_APPWIDGET_ID
     }
 
     private fun place(context: Context, id: Int, info: AppWidgetProviderInfo) {
         val (w, h) = defaultSize(context, info)
-        pending = null
-        pinRequest = null
-        pendingId = AppWidgetManager.INVALID_APPWIDGET_ID
-        widgets = widgets + Placed(id, w, h)
-        save(context)
+        val target = pendingDashboard
+        clearPending()
+        save(context, (if (target) dashboard else widgets) + Placed(id, w, h), target)
     }
 
-    fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int) {
-        widgets = widgets.map { if (it.id == id) it.copy(widthDp = widthDp, heightDp = heightDp) else it }
-        save(context)
+    fun addBuiltIn(context: Context, card: BuiltIn) {
+        if (dashboard.none { it.id == card.id }) save(context, dashboard + card.placed(), true)
     }
 
-    fun move(context: Context, id: Int, by: Int) {
-        val i = widgets.indexOfFirst { it.id == id }
+    private fun edit(context: Context, id: Int, change: (List<Placed>) -> List<Placed>) {
+        val target = dashboard.any { it.id == id }
+        val items = if (target) dashboard else widgets
+        val result = change(items)
+        if (items != result) save(context, result, target)
+    }
+
+    fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int) = edit(context, id) { items ->
+        items.map { if (it.id == id) it.copy(widthDp = widthDp, heightDp = heightDp) else it }
+    }
+
+    internal fun moved(items: List<Placed>, id: Int, by: Int): List<Placed> {
+        val i = items.indexOfFirst { it.id == id }
         val j = i + by
-        if (i < 0 || j !in widgets.indices) return
-        widgets = widgets.toMutableList().apply { add(j, removeAt(i)) }
-        save(context)
+        if (i < 0 || j !in items.indices) return items
+        return items.toMutableList().apply { add(j, removeAt(i)) }
     }
+
+    fun move(context: Context, id: Int, by: Int) = edit(context, id) { moved(it, id, by) }
 
     fun remove(context: Context, id: Int) {
-        host(context).deleteAppWidgetId(id)
-        widgets = widgets.filterNot { it.id == id }
-        save(context)
+        if (id >= 0) host(context).deleteAppWidgetId(id)
+        edit(context, id) { items -> items.filterNot { it.id == id } }
     }
 
-    private fun save(context: Context) {
+    private fun save(context: Context, items: List<Placed>, target: Boolean) {
+        if (target) dashboard = items else widgets = items
         val array = JSONArray()
-        for (w in widgets) array.put(JSONObject().put("id", w.id).put("w", w.widthDp).put("h", w.heightDp))
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
+        for (w in items) array.put(JSONObject().put("id", w.id).put("w", w.widthDp).put("h", w.heightDp))
+        val key = if (target) DASHBOARD else KEY
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key, array.toString()).apply()
     }
 }
