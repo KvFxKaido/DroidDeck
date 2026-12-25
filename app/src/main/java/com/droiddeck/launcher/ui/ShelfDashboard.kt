@@ -3,7 +3,6 @@ package com.droiddeck.launcher.ui
 import android.app.ActivityManager
 import android.text.format.Formatter
 import android.view.KeyEvent
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +40,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,14 +51,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.TransformOrigin
@@ -65,8 +62,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +94,11 @@ private val BuiltIn.icon get() = when (this) {
     BuiltIn.SYSTEM -> Icons.Outlined.Speed
 }
 
+internal class DashboardInput {
+    var handle: ((KeyEvent) -> Boolean)? = null
+    var back: (() -> Unit)? = null
+}
+
 private data class WidgetMove(val id: Int, val box: WidgetBox)
 
 private enum class AddStep { CHOOSE, ANDROID }
@@ -109,21 +109,22 @@ internal fun dashboardScale(widthDp: Float, heightDp: Float): Float =
 @Composable
 internal fun ShelfDashboard(
     s: FrontEndState, a: FrontEndActions, modifier: Modifier, onTv: Boolean,
-    active: Boolean, dock: () -> Unit, close: () -> Unit,
+    input: DashboardInput, active: Boolean, dock: () -> Unit, close: () -> Unit,
 ) {
     BoxWithConstraints(modifier) {
         val base = LocalDensity.current
         val scale = if (onTv) dashboardScale(maxWidth.value, maxHeight.value) else 1f
         val density = remember(base, scale) { Density(base.density * scale, base.fontScale) }
         CompositionLocalProvider(LocalDensity provides density) {
-            DashboardContent(s, a, scale, active, dock, close)
+            DashboardContent(s, a, scale, input, active, dock, close)
         }
     }
 }
 
 @Composable
 private fun DashboardContent(
-    s: FrontEndState, a: FrontEndActions, scale: Float, active: Boolean, dock: () -> Unit, close: () -> Unit,
+    s: FrontEndState, a: FrontEndActions, scale: Float, input: DashboardInput,
+    active: Boolean, dock: () -> Unit, close: () -> Unit,
 ) {
     val ctx = LocalContext.current
     remember(ctx) { HomeWidgets.load(ctx) }
@@ -132,7 +133,6 @@ private fun DashboardContent(
     var adding by remember { mutableStateOf<AddStep?>(null) }
     var editing by remember { mutableStateOf<Int?>(null) }
     var selected by remember { mutableStateOf(items.firstOrNull()?.id) }
-    val target = remember { FocusRequester() }
     val blocked = adding != null || editing != null
     var previousSize by remember { mutableStateOf(items.size) }
     val current = if (items.size > previousSize) items.last() else items.firstOrNull { it.id == selected } ?: items.firstOrNull()
@@ -147,10 +147,6 @@ private fun DashboardContent(
     fun add() {
         if (available.isEmpty()) pick() else adding = AddStep.CHOOSE
     }
-    if (active && !blocked && LocalWindowInfo.current.isWindowFocused) {
-        key(items) { ShelfMenuFocus(target) }
-    }
-    val focus = LocalFocusManager.current
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = if (scale > 1f) 32.dp else 16.dp)) {
         val limit = maxWidth.value.toInt().coerceAtLeast(1)
@@ -167,45 +163,78 @@ private fun DashboardContent(
         fun back() {
             if (moving != null) moving = null else close()
         }
-        BackHandler(active && !blocked, ::back)
-        val inputs = if (!active) Modifier else Modifier
-            .bumpers({ if (!blocked) back() }, {})
-            .controllerBack(::back)
-            .onPreviewKeyEvent { event ->
-                val k = event.nativeKeyEvent
-                val move = moving
-                if (blocked) return@onPreviewKeyEvent true
-                if (move != null) {
-                    if (k.action == KeyEvent.ACTION_DOWN) {
-                        val delta = if (k.repeatCount > 5) 20 else 6
-                        val b = move.box
-                        val next = when (k.keyCode) {
-                            KeyEvent.KEYCODE_DPAD_UP -> b.copy(y = b.y - delta)
-                            KeyEvent.KEYCODE_DPAD_DOWN -> b.copy(y = b.y + delta)
-                            KeyEvent.KEYCODE_DPAD_LEFT -> b.copy(x = b.x - delta)
-                            KeyEvent.KEYCODE_DPAD_RIGHT -> b.copy(x = b.x + delta)
-                            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                                if (k.repeatCount == 0) finish(move)
-                                null
-                            }
-                            else -> null
-                        }
-                        if (next != null) moving = move.copy(box = next.within(limit, extent))
+        fun open(id: Int) {
+            when (id) {
+                BuiltIn.SOUNDTRACK.id -> if (SoundtrackController.currentId != null) SoundtrackController.toggleCurrent()
+                    else ShelfState.leave("soundtracks")
+                BuiltIn.DOWNLOADS.id -> ShelfState.leave("downloads")
+                BuiltIn.SYSTEM.id -> ShelfState.leave("storage")
+                else -> {
+                    val info = HomeWidgets.info(ctx, id)
+                    val app = s.androidApps.find {
+                        it.packageName == info?.provider?.packageName && (it.user ?: android.os.Process.myUserHandle()) == info?.profile
                     }
-                    true
-                } else when (k.keyCode) {
-                    KeyEvent.KEYCODE_BUTTON_X -> {
-                        if (k.action == KeyEvent.ACTION_DOWN && k.repeatCount == 0) add()
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (k.action == KeyEvent.ACTION_DOWN && !focus.moveFocus(FocusDirection.Down)) dock()
-                        true
-                    }
-                    else -> false
+                    if (app != null) a.onAndroidApp(app, null) else editing = id
                 }
             }
-        Column(Modifier.fillMaxSize().then(inputs)) {
+        }
+        fun handle(k: KeyEvent): Boolean {
+            val action = when (k.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_A -> ShelfCommand.CONFIRM
+                KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_MENU -> ShelfCommand.SETTINGS
+                else -> shelfCommand(k.keyCode, false) ?: return false
+            }
+            if (adding != null || editing != null || !action.runOn(k.action == KeyEvent.ACTION_DOWN, k.repeatCount)) return true
+            val move = moving
+            if (action == ShelfCommand.BACK) back()
+            else if (move != null) {
+                val delta = if (k.repeatCount > 5) 20 else 6
+                val b = move.box
+                val next = when (action) {
+                    ShelfCommand.UP -> b.copy(y = b.y - delta)
+                    ShelfCommand.DOWN -> b.copy(y = b.y + delta)
+                    ShelfCommand.LEFT -> b.copy(x = b.x - delta)
+                    ShelfCommand.RIGHT -> b.copy(x = b.x + delta)
+                    ShelfCommand.CONFIRM -> {
+                        finish(move)
+                        null
+                    }
+                    else -> null
+                }
+                if (next != null) moving = move.copy(box = next.within(limit, extent))
+            } else when (action) {
+                ShelfCommand.SWITCH -> add()
+                ShelfCommand.SETTINGS -> editing = selected
+                ShelfCommand.CONFIRM -> selected?.let(::open) ?: add()
+                else -> {
+                    val next = selected?.let { widgetNeighbor(boxes, it, action) }
+                    if (next != null) selected = next else if (action == ShelfCommand.DOWN) dock()
+                }
+            }
+            return true
+        }
+        SideEffect {
+            input.handle = ::handle
+            input.back = { if (!blocked) back() }
+        }
+        DisposableEffect(input) {
+            onDispose {
+                input.handle = null
+                input.back = null
+            }
+        }
+        val density = LocalDensity.current
+        val reveal = moving?.box ?: current?.id?.let { boxes[it] }
+        LaunchedEffect(active, reveal, height, density) {
+            if (!active || reveal == null) return@LaunchedEffect
+            val top = with(density) { reveal.y.dp.roundToPx() }
+            val bottom = with(density) { (reveal.bottom - height).dp.roundToPx() }
+            when {
+                top < scroll.value || reveal.height >= height -> scroll.scrollTo(top)
+                bottom > scroll.value -> scroll.scrollTo(bottom)
+            }
+        }
+        Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().height(hint).horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End,
@@ -287,28 +316,9 @@ private fun DashboardContent(
                             val drag = moving?.takeIf { it.id == w.id }
                             val bounds = drag?.box ?: boxes.getValue(w.id)
                             val width = bounds.width
-                            fun menu() {
-                                selected = w.id
-                                editing = w.id
-                            }
-                            fun open() {
-                                when (card) {
-                                    BuiltIn.SOUNDTRACK -> if (SoundtrackController.currentId != null) SoundtrackController.toggleCurrent()
-                                        else ShelfState.leave("soundtracks")
-                                    BuiltIn.DOWNLOADS -> ShelfState.leave("downloads")
-                                    BuiltIn.SYSTEM -> ShelfState.leave("storage")
-                                    null -> {
-                                        val app = s.androidApps.find {
-                                            it.packageName == info?.provider?.packageName && (it.user ?: android.os.Process.myUserHandle()) == info?.profile
-                                        }
-                                        if (app != null) a.onAndroidApp(app, null) else menu()
-                                    }
-                                }
-                            }
                             DashboardTile(
                                 Modifier.offset(bounds.x.dp, bounds.y.dp).size(width.dp, w.heightDp.dp),
-                                active, drag != null, target.takeIf { current?.id == w.id },
-                                { selected = w.id }, ::open, ::menu,
+                                active && current?.id == w.id, drag != null, { selected = w.id; open(w.id) },
                             ) {
                                 if (card == null) {
                                     Box(Modifier.fillMaxSize().widgetScale(scale)) { HostedWidget(w, width) {} }
@@ -321,7 +331,7 @@ private fun DashboardContent(
                         }
                     }
                     if (items.isEmpty()) {
-                        DashboardTile(Modifier.align(Alignment.Center).size(minOf(280, limit).dp, 144.dp), active, false, target, {}, ::add, ::add) {
+                        DashboardTile(Modifier.align(Alignment.Center).size(minOf(280, limit).dp, 144.dp), active, false, ::add) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Outlined.Add, null, tint = Color.White)
                                 Text(stringResource(R.string.dashboard_empty), color = Color.White)
@@ -367,13 +377,11 @@ private fun Modifier.widgetScale(scale: Float): Modifier = if (scale == 1f) this
 
 @Composable
 private fun DashboardTile(
-    modifier: Modifier, active: Boolean, moving: Boolean, target: FocusRequester?,
-    select: () -> Unit, open: () -> Unit, menu: () -> Unit,
+    modifier: Modifier, selected: Boolean, moving: Boolean, open: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(20.dp)
-    val highlight = active && (moving || focused)
+    val highlight = moving || selected
     val lift by androidx.compose.animation.core.animateFloatAsState(
         if (moving) 1.04f else if (highlight) 1.015f else 1f, Motion.tw(160), label = "Widget lift",
     )
@@ -382,12 +390,7 @@ private fun DashboardTile(
             .graphicsLayer { scaleX = lift; scaleY = lift }
             .then(if (highlight) Modifier.border(2.dp, SHELF_RING, shape).background(Color.White.copy(alpha = 0.06f), shape) else Modifier)
             .clip(shape)
-            .then(if (target != null) Modifier.focusRequester(target) else Modifier)
-            .onFocusChanged {
-                focused = it.hasFocus
-                if (it.hasFocus) select()
-            }
-            .menuKey(menu).controllerConfirm(onClick = open)
+            .focusProperties { canFocus = false }
             .clickable(onClick = open),
         contentAlignment = Alignment.Center,
     ) { content() }

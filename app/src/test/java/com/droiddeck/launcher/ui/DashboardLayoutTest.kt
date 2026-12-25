@@ -43,6 +43,27 @@ class DashboardLayoutTest {
         assertTrue(boxes.values.any { it.bottom > 300 })
     }
 
+    @Test fun movingDownPastTheLastWidgetEntersTheDock() {
+        val boxes = dashboardLayout(items, 976, 520)
+        assertEquals(BuiltIn.DOWNLOADS.id, widgetNeighbor(boxes, BuiltIn.SOUNDTRACK.id, ShelfCommand.DOWN))
+        assertEquals(null, widgetNeighbor(boxes, BuiltIn.DOWNLOADS.id, ShelfCommand.DOWN))
+        assertEquals(BuiltIn.SOUNDTRACK.id, widgetNeighbor(boxes, BuiltIn.DOWNLOADS.id, ShelfCommand.UP))
+        assertEquals(10, widgetNeighbor(boxes, BuiltIn.SOUNDTRACK.id, ShelfCommand.RIGHT))
+        assertEquals(BuiltIn.SYSTEM.id, widgetNeighbor(boxes, 10, ShelfCommand.RIGHT))
+    }
+
+    @Test fun navigationUsesPositionsAfterADrag() {
+        val boxes = mapOf(
+            5 to WidgetBox(400, 100, 140, 90),
+            3 to WidgetBox(185, 300, 140, 90),
+            7 to WidgetBox(190, 100, 140, 90),
+        )
+        assertEquals(7, widgetNeighbor(boxes, 5, ShelfCommand.LEFT))
+        assertEquals(3, widgetNeighbor(boxes, 7, ShelfCommand.DOWN))
+        assertEquals(null, widgetNeighbor(boxes, 7, ShelfCommand.LEFT))
+        assertEquals(null, widgetNeighbor(boxes, 42, ShelfCommand.RIGHT))
+    }
+
     @Test fun movingClampsToEveryEdge() {
         val box = WidgetBox(0, 0, 300, 120)
         assertEquals(box, box.copy(x = -70, y = -20).within(500, 200))

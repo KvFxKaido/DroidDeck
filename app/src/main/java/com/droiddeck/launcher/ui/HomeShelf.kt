@@ -327,7 +327,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         renaming != null || dockRenaming != null || modeFor != null || artFor != null || iconFor != null || popoutFor != null
     var popup by remember { mutableStateOf<String?>(null) }
     val onWidgets = dashboard && activeDock == null
-    val blocked by rememberUpdatedState(modal || popup != null || onWidgets)
+    val blocked by rememberUpdatedState(modal || popup != null)
+    val widgetInput = remember { DashboardInput() }
     LaunchedEffect(companion, companionEngine?.kind, companionEngine?.name, companionArt) {
         ShelfCompanion.focused = companion?.let { e ->
             val now = { entriesNow.firstOrNull { !blocked && !dashboard && it.key == e.key } }
@@ -422,9 +423,9 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
             dashboard = false
         }
     }
-    BackHandler(!blocked, back)
+    BackHandler(!blocked) { if (onWidgets) widgetInput.back?.invoke() else back() }
     val focus = remember { FocusRequester() }
-    var hasFocus by remember(onWidgets) { mutableStateOf(false) }
+    var hasFocus by remember { mutableStateOf(false) }
     var resumes by remember { mutableStateOf(0) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -442,10 +443,11 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
             runCatching { focus.requestFocus() }
         }
     }
-    val controls = if (onWidgets) Modifier else Modifier
-        .bumpers({ if (dashboard) games() }, ::showDashboard)
+    val controls = Modifier
+        .bumpers({ if (onWidgets) widgetInput.back?.invoke() else if (dashboard) games() }, ::showDashboard)
         .onPreviewKeyEvent { event ->
             val k = event.nativeKeyEvent
+            if (onWidgets) return@onPreviewKeyEvent widgetInput.handle?.invoke(k) ?: true
             val action = shelfCommand(k.keyCode, slotNow() != null)
             if (blockedNow()) true else if (action == null) false else {
                 if (action.runOn(event.type == KeyEventType.KeyDown, k.repeatCount)) command(action)
@@ -474,7 +476,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         val content = surface.padding(top = if (separateHints) hintHeight else 0.dp)
         val filterName = stringResource(if (installedOnly) R.string.shelf_installed else R.string.shelf_favorites)
         if (dashboard) {
-            ShelfDashboard(s, a, surface, onTv, onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games)
+            ShelfDashboard(s, a, surface, onTv, widgetInput, onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games)
         } else if (entries.isEmpty()) {
             Column(
                 content.padding(horizontal = 24.dp),
