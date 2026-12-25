@@ -80,7 +80,7 @@ private fun Modifier.menuAction(onClick: () -> Unit, role: Role = Role.Button): 
     val shape = RoundedCornerShape(16.dp)
     val ring = MaterialTheme.colorScheme.primary
     return this.clip(shape)
-        .then(if (focused) Modifier.background(ring.copy(alpha = 0.08f)).border(2.dp, ring, shape) else Modifier)
+        .then(if (focused && shelfFocusVisible()) Modifier.background(ring.copy(alpha = 0.08f)).border(2.dp, ring, shape) else Modifier)
         .onFocusChanged { focused = it.isFocused }
         .controllerConfirm(onClick = onClick)
         .clickable(role = role, onClick = onClick)
@@ -94,7 +94,7 @@ internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String?
     Dialog(onDismissRequest = onDismiss) {
         if (LocalWindowInfo.current.isWindowFocused) ShelfMenuFocus(returnFocus)
         Column(
-            Modifier.width(360.dp).heightIn(max = 520.dp).clip(RoundedCornerShape(24.dp))
+            Modifier.trackShelfInput().width(360.dp).heightIn(max = 520.dp).clip(RoundedCornerShape(24.dp))
                 .background(colors.surface).controllerBack(onDismiss).padding(10.dp),
         ) {
             Row(

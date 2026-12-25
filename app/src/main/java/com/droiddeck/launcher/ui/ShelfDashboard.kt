@@ -383,7 +383,7 @@ private fun DashboardTile(
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
-    val highlight = moving || selected
+    val highlight = moving || (selected && shelfFocusVisible())
     val lift by androidx.compose.animation.core.animateFloatAsState(
         if (moving) 1.04f else if (highlight) 1.015f else 1f, Motion.tw(160), label = "Widget lift",
     )
