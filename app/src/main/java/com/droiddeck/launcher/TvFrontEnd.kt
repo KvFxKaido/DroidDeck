@@ -70,7 +70,7 @@ internal class TvFrontEnd(
         val what = covered(
             leaving = activity.isFinishing || activity.isChangingConfigurations,
             panelOnPhone = panelOnPhone,
-            panelFocused = DualScreenPanel.focusTask(true) == activity.taskId,
+            panelFocused = DualScreenPanel.focusTask(true) == activity.taskId && !DualScreenPanel.openedAppWithin(APP_OPENS_MS, now),
             sessionCovers = session,
         ) { budget.take(now) }
         when (what) {
@@ -127,6 +127,7 @@ internal class TvFrontEnd(
     companion object {
         private const val RECLAIM_MS = 350L
         private const val GIVE_UP_MS = 2_500L
+        private const val APP_OPENS_MS = 3_000L
         const val SESSION_COVERS_MS = 15_000L
 
         /**
