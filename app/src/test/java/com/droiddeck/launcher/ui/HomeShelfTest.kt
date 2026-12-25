@@ -9,6 +9,23 @@ import org.junit.Test
 
 class HomeShelfTest {
     @Test
+    fun bumpersStopAtTheEndsAndSkipWatchWithoutItsApp() {
+        assertEquals(ShelfPage.GAMES, ShelfPage.DASHBOARD.turn(1, 3))
+        assertEquals(ShelfPage.WATCH, ShelfPage.GAMES.turn(1, 3))
+        assertEquals(ShelfPage.WATCH, ShelfPage.WATCH.turn(1, 3))
+        assertEquals(ShelfPage.GAMES, ShelfPage.GAMES.turn(1, 2))
+        assertEquals(ShelfPage.DASHBOARD, ShelfPage.DASHBOARD.turn(-1, 3))
+    }
+
+    @Test
+    fun onlyTurningToWatchOpensItsApp() {
+        assertEquals(true, opensWatch(ShelfPage.GAMES, ShelfPage.WATCH))
+        assertEquals(false, opensWatch(null, ShelfPage.WATCH))
+        assertEquals(false, opensWatch(ShelfPage.WATCH, ShelfPage.WATCH))
+        assertEquals(false, opensWatch(ShelfPage.WATCH, ShelfPage.GAMES))
+    }
+
+    @Test
     fun touchHidesFocusUntilNavigationResumes() {
         val input = ShelfInput(showFocus = true)
         input.pointer(PointerEventType.Press, PointerType.Touch)

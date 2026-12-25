@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -254,6 +255,18 @@ internal fun ShelfPageIndicator(pager: PagerState, modifier: Modifier) {
     }
 }
 
+/** Seen only while the page slides in: settling on it opens the app. */
+@Composable
+internal fun ShelfWatch(label: String, icon: android.graphics.Bitmap?) {
+    Column(
+        Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        if (icon != null) androidx.compose.foundation.Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(96.dp))
+        Text(label, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, style = detailStyle)
+    }
+}
+
 @Composable
 internal fun Modifier.shelfHighlight(
     selected: Boolean, shape: Shape, width: Dp = 2.dp, fill: Color = Color.White.copy(alpha = 0.08f),
@@ -280,11 +293,12 @@ internal fun ShelfPrompts(modifier: Modifier = Modifier, content: @Composable ()
 @Composable
 internal fun ShelfHints(
     position: ShelfPosition, shortcuts: Boolean, onX: () -> Unit, onMenu: () -> Unit,
-    onBack: () -> Unit, onConfirm: () -> Unit, onPage: () -> Unit, modifier: Modifier, dashboard: Boolean,
+    onBack: () -> Unit, onConfirm: () -> Unit, onPage: () -> Unit, onWatch: (() -> Unit)?, modifier: Modifier, dashboard: Boolean,
 ) {
     val dock = position.dock != null
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         if (dashboard) ShelfHint("RB", R.string.shelf_games, onPage) else ShelfHint("LB", R.string.shelf_dashboard, onPage)
+        if (onWatch != null) ShelfHint("RB", R.string.shelf_watch, onWatch)
         if (!dock || shortcuts) ShelfHint("X", when {
             dock -> R.string.shelf_shortcuts
             position.grid -> R.string.shelf_focus
