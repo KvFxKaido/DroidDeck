@@ -1,9 +1,24 @@
 package com.droiddeck.launcher.ui
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HomeShelfTest {
+    @Test
+    fun portraitDockFitsVisibleSlotsWithSideMargins() {
+        assertEquals(71.6.dp, shelfDockStep(374.dp, 827.dp, 5))
+        assertEquals(56.dp, shelfDockStep(352.dp, 720.dp, 6))
+        assertEquals(86.dp, shelfDockStep(374.dp, 827.dp, 4))
+    }
+
+    @Test
+    fun crowdedPortraitDocksKeepTouchTargetsAndLandscapeKeepsItsSpacing() {
+        assertEquals(54.dp, shelfDockStep(360.dp, 720.dp, 10))
+        assertEquals(86.dp, shelfDockStep(827.dp, 374.dp, 10))
+        assertEquals(86.dp, shelfDockStep(374.dp, 827.dp, 0))
+    }
+
     @Test fun dashboardScalesForDistanceWithoutShrinkingCompactLayouts() {
         assertEquals(1f, dashboardScale(740f, 340f), 0.001f)
         assertEquals(1f, dashboardScale(1500f, 480f), 0.001f)

@@ -206,6 +206,11 @@ internal fun shelfEntries(
     all.filter { (if (installedOnly) it.installed else it.favoriteKey in favorites) && !hidden(it) }
         .distinctBy { it.favoriteKey }.sortedWith(compareBy({ shelfSortKey(it.title) }, { it.key }))
 
+internal fun shelfDockStep(width: Dp, height: Dp, slots: Int): Dp {
+    if (width >= height || slots <= 0) return 86.dp
+    return ((width - 16.dp) / slots).coerceIn(54.dp, 86.dp)
+}
+
 @Composable
 internal fun HomeShelf(s: FrontEndState, a: FrontEndActions) {
     ShelfTheme { ShelfContent(s, a) }
@@ -462,7 +467,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         val dockHeight = (maxHeight * 0.12f).coerceIn(56.dp, 94.dp)
         val bottomGap = (maxHeight * 0.018f).coerceAtMost(14.dp)
         val shelfHeight = (maxHeight - dockHeight - bottomGap).coerceAtLeast(1.dp)
-        val step = 86.dp
+        val step = shelfDockStep(maxWidth, maxHeight, slots.size)
         val scroll = rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
         val axis = maxWidth * 0.19f
