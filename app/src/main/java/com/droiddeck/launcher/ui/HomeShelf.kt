@@ -1,5 +1,6 @@
 package com.droiddeck.launcher.ui
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
@@ -94,6 +95,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
@@ -306,7 +308,9 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
             else -> ShelfState.leave(e.key)
         }
     }
-    val slots = DockPrefs.items.mapNotNull { id -> key(id) { rememberDockSlot(id, s) } }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val dockItems = DockPrefs.items(landscape)
+    val slots = dockItems.mapNotNull { id -> key(id) { rememberDockSlot(id, s) } }
     val ids = slots.map { it.id }
     val keys = remember(entries) { entries.map { it.key } }
     var previous by remember { mutableStateOf(emptyList<String>()) }
@@ -481,7 +485,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         val content = surface.padding(top = if (separateHints) hintHeight else 0.dp)
         val filterName = stringResource(if (installedOnly) R.string.shelf_installed else R.string.shelf_favorites)
         if (dashboard) {
-            ShelfDashboard(s, a, surface, onTv, widgetInput, onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games)
+            ShelfDashboard(s, a, surface, onTv, landscape, widgetInput, onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games)
         } else if (entries.isEmpty()) {
             Column(
                 content.padding(horizontal = 24.dp),
@@ -512,7 +516,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             slots.forEach { slot ->
-                key(slot.id) {
+                key(landscape, slot.id) {
                     val id = slot.id
                     val shortcuts = hasShortcuts(id)
                     Box(Modifier.width(step), contentAlignment = Alignment.Center) {
@@ -521,7 +525,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
                             step = with(density) { step.toPx() },
                             onMenu = { dockId = id; dockMenu = slot },
                             onPopout = if (!shortcuts) null else ({ dockId = id; popup = id }),
-                            onDragStep = { delta -> DockPrefs.move(ctx, id, delta) { it in ids } },
+                            onDragStep = { delta -> DockPrefs.move(ctx, id, delta, landscape) { it in ids } },
                             anchored = {
                                 if (popup == id && shortcuts) DockPopout(slot, visibleShortcuts(id), s,
                                     onHeader = { activate(slot) }, onRow = ::activate,
@@ -544,7 +548,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
     dockMenu?.let { opened ->
         val slot = slots.firstOrNull { it.id == opened.id } ?: opened
         val shown: (String) -> Boolean = { dockResolvable(it, s.androidApps) }
-        val visible = DockPrefs.items.filter(shown)
+        val visible = dockItems.filter(shown)
         val at = visible.indexOf(slot.id)
         ShelfMenu(
             slot.label,
@@ -556,8 +560,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
                 ShelfMenuRow(stringResource(R.string.home_dock_popout), icon = Icons.Outlined.Layers) { popoutFor = slot },
                 ShelfMenuRow(stringResource(R.string.home_dock_add), icon = Icons.Outlined.Add) { addingToDock = true },
                 ShelfMenuRow(stringResource(R.string.shelf_settings), icon = Icons.Outlined.Tune) { options = true },
-                ShelfMenuRow(stringResource(R.string.home_dock_move_left), icon = Icons.Outlined.West) { DockPrefs.move(ctx, slot.id, -1, shown); dockMenu = null }.takeIf { at > 0 },
-                ShelfMenuRow(stringResource(R.string.home_dock_move_right), icon = Icons.Outlined.East) { DockPrefs.move(ctx, slot.id, 1, shown); dockMenu = null }.takeIf { at in 0 until visible.lastIndex },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_left), icon = Icons.Outlined.West) { DockPrefs.move(ctx, slot.id, -1, landscape, shown); dockMenu = null }.takeIf { at > 0 },
+                ShelfMenuRow(stringResource(R.string.home_dock_move_right), icon = Icons.Outlined.East) { DockPrefs.move(ctx, slot.id, 1, landscape, shown); dockMenu = null }.takeIf { at in 0 until visible.lastIndex },
                 ShelfMenuRow(stringResource(R.string.home_dock_remove), icon = Icons.Outlined.RemoveCircleOutline) { DockPrefs.remove(ctx, slot.id); dockMenu = null }.takeIf { slot.id != DockPrefs.LIBRARY },
             ),
         ) { dockMenu = null }
@@ -605,7 +609,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         }) { dockRenaming = null }
     }
     if (addingToDock) {
-        val inDock = DockPrefs.items.toSet()
+        val inDock = dockItems.toSet()
         val pages = DockPrefs.PAGES.filter { "page:$it" !in inDock && dockPageGlyph(it) != null }.map { page ->
             ShelfMenuRow(stringResource(dockPageLabel(page))) { DockPrefs.add(ctx, "page:$page"); addingToDock = false }
         }

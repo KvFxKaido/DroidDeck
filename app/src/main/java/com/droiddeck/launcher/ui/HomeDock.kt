@@ -9,6 +9,7 @@ import com.droiddeck.launcher.core.AppUiPrefs
 internal object DockPrefs {
     private const val FILE = "home_dock"
     private const val KEY = "items"
+    private const val LANDSCAPE = "items_landscape"
     const val LIBRARY = "page:games"
     // Dev Harness ("agent") is offered only while its rail tab is switched on; the shelf checks that when it draws.
     const val AGENT = "agent"
@@ -20,8 +21,10 @@ internal object DockPrefs {
     private const val NAME = "name:"
     const val PAGE_ICON_PACKAGE = "droiddeck.dock"
 
-    var items by mutableStateOf(DEFAULT)
-        private set
+    private var portraitItems by mutableStateOf(DEFAULT)
+    private var landscapeItems by mutableStateOf(DEFAULT)
+    fun items(landscape: Boolean) = if (landscape) landscapeItems else portraitItems
+
     var popouts by mutableStateOf<Map<String, List<String>>>(emptyMap())
         private set
     var names by mutableStateOf<Map<String, String>>(emptyMap())
@@ -30,9 +33,16 @@ internal object DockPrefs {
 
     fun load(context: Context) {
         if (loaded) return
+        reload(context)
+    }
+
+    internal fun reload(context: Context) {
         loaded = true
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        items = dockParse(prefs.getString(KEY, null))
+        portraitItems = dockParse(prefs.getString(KEY, null))
+        val saved = prefs.getString(LANDSCAPE, null)?.let(::dockParse) ?: portraitItems
+        val retained = saved.filter { it in portraitItems }
+        landscapeItems = retained + (portraitItems - retained.toSet())
         popouts = prefs.all.mapNotNull { (k, v) ->
             if (!k.startsWith(POPOUT)) null else (v as? String)?.let { popoutParse(it) }?.takeIf { it.isNotEmpty() }?.let { k.removePrefix(POPOUT) to it }
         }.toMap()
@@ -58,10 +68,10 @@ internal object DockPrefs {
     fun removeFromPopout(context: Context, itemId: String, id: String) =
         savePopout(context, itemId, popouts[itemId].orEmpty() - id)
 
-    fun add(context: Context, id: String) = save(context, dockAdd(items, id))
+    fun add(context: Context, id: String) = save(context, dockAdd(portraitItems, id), dockAdd(landscapeItems, id))
 
     fun remove(context: Context, id: String) {
-        save(context, dockRemove(items, id))
+        save(context, dockRemove(portraitItems, id), dockRemove(landscapeItems, id))
         if (id != LIBRARY) savePopout(context, id, emptyList())
     }
 
@@ -75,11 +85,18 @@ internal object DockPrefs {
         edit.apply()
     }
 
-    fun move(context: Context, id: String, delta: Int, shown: (String) -> Boolean = { true }) = save(context, dockMove(items, id, delta, shown))
+    fun move(context: Context, id: String, delta: Int, landscape: Boolean, shown: (String) -> Boolean = { true }) {
+        val next = dockMove(items(landscape), id, delta, shown)
+        if (landscape) save(context, portraitItems, next) else save(context, next, landscapeItems)
+    }
 
-    private fun save(context: Context, next: List<String>) {
-        items = next
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, next.joinToString("\n")).apply()
+    private fun save(context: Context, portrait: List<String>, landscape: List<String>) {
+        portraitItems = portrait
+        landscapeItems = landscape
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString(KEY, portrait.joinToString("\n"))
+            .putString(LANDSCAPE, landscape.joinToString("\n"))
+            .apply()
     }
 }
 

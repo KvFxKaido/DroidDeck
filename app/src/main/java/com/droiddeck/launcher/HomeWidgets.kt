@@ -48,6 +48,7 @@ object HomeWidgets {
     private const val PREFS = "home_launcher"
     private const val KEY = "widgets"
     private const val DASHBOARD = "dashboard_widgets"
+    private const val LANDSCAPE = "dashboard_widgets_landscape"
     private const val REQUEST_BIND = 0x0DD1
     private const val REQUEST_CONFIGURE = 0x0DD2
     private const val REQUEST_RECONFIGURE = 0x0DD3
@@ -58,6 +59,9 @@ object HomeWidgets {
         private set
     var dashboard by mutableStateOf<List<Placed>>(emptyList())
         private set
+    private var landscapeDashboard by mutableStateOf<List<Placed>>(emptyList())
+    fun dashboard(landscape: Boolean) = if (landscape) landscapeDashboard else dashboard
+
     private var pendingDashboard = false
     var providers by mutableStateOf<List<Provider>?>(null)
         private set
@@ -124,12 +128,16 @@ object HomeWidgets {
 
     fun load(context: Context) {
         if (loaded) return
+        reload(context)
+    }
+
+    internal fun reload(context: Context) {
         loaded = true
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val manager = AppWidgetManager.getInstance(context)
-        fun read(key: String, initial: List<Placed>): List<Placed> {
+        fun parse(key: String, initial: List<Placed>): List<Placed> {
             val raw = prefs.getString(key, null) ?: return initial
-            val parsed = runCatching {
+            return runCatching {
                 val array = JSONArray(raw)
                 List(array.length()) { i ->
                     val o = array.getJSONObject(i)
@@ -140,6 +148,9 @@ object HomeWidgets {
                     )
                 }
             }.getOrElse { return initial }
+        }
+        fun read(key: String, initial: List<Placed>): List<Placed> {
+            val parsed = parse(key, initial)
             val live = parsed.filter {
                 if (it.id < 0) key == DASHBOARD && BuiltIn.entries.any { card -> card.id == it.id }
                 else manager.getAppWidgetInfo(it.id) != null
@@ -151,7 +162,9 @@ object HomeWidgets {
             return live
         }
         widgets = read(KEY, emptyList())
+        landscapeDashboard = parse(LANDSCAPE, emptyList())
         dashboard = read(DASHBOARD, BuiltIn.entries.map { it.placed() })
+        landscapeDashboard = landscapeFor(dashboard)
     }
 
     private val listeners: MutableSet<Any> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
@@ -341,19 +354,21 @@ object HomeWidgets {
         if (dashboard.none { it.id == card.id }) save(context, dashboard + card.placed(), true)
     }
 
-    private fun edit(context: Context, id: Int, change: (List<Placed>) -> List<Placed>) {
+    private fun edit(context: Context, id: Int, landscape: Boolean = false, change: (List<Placed>) -> List<Placed>) {
         val target = dashboard.any { it.id == id }
-        val items = if (target) dashboard else widgets
+        val items = if (target) dashboard(landscape) else widgets
         val result = change(items)
-        if (items != result) save(context, result, target)
+        if (items != result) save(context, result, target, landscape)
     }
 
-    fun positionDashboard(context: Context, items: List<Placed>) {
-        if (items.map { it.id } == dashboard.map { it.id }) save(context, items, true)
+    fun positionDashboard(context: Context, items: List<Placed>, landscape: Boolean = false) {
+        if (items.map { it.id } == dashboard.map { it.id }) save(context, items, true, landscape)
     }
 
-    fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int) = edit(context, id) { items ->
-        items.map { if (it.id == id) it.copy(widthDp = widthDp, heightDp = heightDp) else it }
+    fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int, landscape: Boolean = false) {
+        edit(context, id, landscape) { items ->
+            items.map { if (it.id == id) it.copy(widthDp = widthDp, heightDp = heightDp) else it }
+        }
     }
 
     internal fun moved(items: List<Placed>, id: Int, by: Int): List<Placed> {
@@ -370,15 +385,35 @@ object HomeWidgets {
         edit(context, id) { items -> items.filterNot { it.id == id } }
     }
 
-    private fun save(context: Context, items: List<Placed>, target: Boolean) {
-        if (target) dashboard = items else widgets = items
+    private fun landscapeFor(items: List<Placed>): List<Placed> {
+        val byId = landscapeDashboard.associateBy { it.id }
+        return items.map { byId[it.id] ?: it }
+    }
+
+    private fun save(context: Context, items: List<Placed>, target: Boolean, landscape: Boolean = false) {
+        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (target) {
+            if (landscape) {
+                landscapeDashboard = items
+            } else {
+                landscapeDashboard = landscapeFor(items)
+                dashboard = items
+            }
+            edit.putString(DASHBOARD, encode(dashboard)).putString(LANDSCAPE, encode(landscapeDashboard))
+        } else {
+            widgets = items
+            edit.putString(KEY, encode(items))
+        }
+        edit.apply()
+    }
+
+    private fun encode(items: List<Placed>): String {
         val array = JSONArray()
         for (w in items) {
             val entry = JSONObject().put("id", w.id).put("w", w.widthDp).put("h", w.heightDp)
-            if (target && w.x != null && w.y != null) entry.put("x", w.x.toDouble()).put("y", w.y.toDouble())
+            if (w.x != null && w.y != null) entry.put("x", w.x.toDouble()).put("y", w.y.toDouble())
             array.put(entry)
         }
-        val key = if (target) DASHBOARD else KEY
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key, array.toString()).apply()
+        return array.toString()
     }
 }

@@ -7,6 +7,7 @@ import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.droiddeck.launcher.HomeWidgets.BuiltIn
 import com.droiddeck.launcher.HomeWidgets.Placed
+import com.droiddeck.launcher.ui.DockPrefs
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,11 +54,58 @@ class HomeWidgetsTest {
         assertEquals(list, HomeWidgets.moved(list, 123, 1))
     }
 
+    @Test fun legacyWidgetPlacementSeedsBothOrientationsAndEditsSurviveReload() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("home_launcher", Context.MODE_PRIVATE)
+        val legacy = """[{"id":-2,"w":210,"h":140,"x":0.25,"y":0.5}]"""
+        prefs.edit().clear().putString("dashboard_widgets", legacy).commit()
+        HomeWidgets.reload(context)
+        val original = listOf(Placed(-2, 210, 140, 0.25f, 0.5f))
+        assertEquals(original, HomeWidgets.dashboard(false))
+        assertEquals(original, HomeWidgets.dashboard(true))
+        HomeWidgets.resize(context, -2, 186, 120, landscape = false)
+        assertEquals(original, HomeWidgets.dashboard(true))
+        val wide = listOf(Placed(-2, 270, 160, 0.75f, 0.125f))
+        HomeWidgets.positionDashboard(context, wide, landscape = true)
+        HomeWidgets.reload(context)
+        assertEquals(listOf(Placed(-2, 186, 120, 0.25f, 0.5f)), HomeWidgets.dashboard(false))
+        assertEquals(wide, HomeWidgets.dashboard(true))
+        HomeWidgets.positionDashboard(context, listOf(Placed(-2, 186, 120)), landscape = false)
+        HomeWidgets.resize(context, -2, 320, 160, landscape = true)
+        HomeWidgets.addBuiltIn(context, BuiltIn.SYSTEM)
+        HomeWidgets.reload(context)
+        assertEquals(listOf(Placed(-2, 186, 120), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(false))
+        assertEquals(listOf(wide.single().copy(widthDp = 320), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(true))
+        HomeWidgets.remove(context, -2)
+        HomeWidgets.reload(context)
+        assertEquals(listOf(BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(true))
+        assertEquals(HomeWidgets.dashboard(false), HomeWidgets.dashboard(true))
+    }
+
+    @Test fun dockOrdersSurviveReloadAndShareAddedAndRemovedShortcuts() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val initial = listOf("page:desktop", DockPrefs.LIBRARY, "page:setup")
+        context.getSharedPreferences("home_dock", Context.MODE_PRIVATE).edit()
+            .clear().putString("items", initial.joinToString("\n")).commit()
+        DockPrefs.reload(context)
+        DockPrefs.move(context, DockPrefs.LIBRARY, 1, landscape = true)
+        DockPrefs.reload(context)
+        assertEquals(initial, DockPrefs.items(false))
+        val wide = listOf("page:desktop", "page:setup", DockPrefs.LIBRARY)
+        assertEquals(wide, DockPrefs.items(true))
+        DockPrefs.move(context, DockPrefs.LIBRARY, -1, landscape = false)
+        DockPrefs.add(context, "page:steam")
+        DockPrefs.remove(context, "page:desktop")
+        DockPrefs.reload(context)
+        assertEquals(listOf(DockPrefs.LIBRARY, "page:setup", "page:steam"), DockPrefs.items(false))
+        assertEquals(listOf("page:setup", DockPrefs.LIBRARY, "page:steam"), DockPrefs.items(true))
+    }
+
     @Test fun dashboardEditsPersistSeparatelyAndAnEmptyBoardStaysEmpty() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = context.getSharedPreferences("home_launcher", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
-        HomeWidgets.load(context)
+        HomeWidgets.reload(context)
         val original = HomeWidgets.dashboard
         assertEquals(BuiltIn.entries.map { it.placed() }, original)
         val id = original.first().id
