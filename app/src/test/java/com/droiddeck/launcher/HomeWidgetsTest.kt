@@ -1,6 +1,7 @@
 package com.droiddeck.launcher
 
 import android.app.Activity
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.os.Looper
 import android.view.MotionEvent
@@ -12,6 +13,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.droiddeck.launcher.HomeWidgets.BuiltIn
 import com.droiddeck.launcher.HomeWidgets.Placed
 import com.droiddeck.launcher.ui.DockPrefs
+import com.droiddeck.launcher.ui.Handle
+import com.droiddeck.launcher.ui.WidgetBox
+import com.droiddeck.launcher.ui.adjustWidget
+import com.droiddeck.launcher.ui.fitDashboard
+import com.droiddeck.launcher.ui.hostedWidgetLimits
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -66,6 +72,44 @@ class HomeWidgetsTest {
         dispatch(MotionEvent.ACTION_CANCEL, 210f)
         assertEquals(listOf("start", "move", "cancel"), events)
         activity.pause().stop().destroy()
+    }
+
+    @Test fun horizontalMusicWidgetCanResizeItsFrameWithoutChangingProviderHeight() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val density = context.resources.displayMetrics.density
+        val provider = AppWidgetProviderInfo().apply {
+            resizeMode = AppWidgetProviderInfo.RESIZE_HORIZONTAL
+            minWidth = (180 * density).toInt()
+            minHeight = (110 * density).toInt()
+            targetCellHeight = 2
+        }
+        val box = WidgetBox(0, 200, 240, 160)
+        val limits = hostedWidgetLimits(context, provider, box, 560)
+        assertTrue(Handle.TOP in limits.handles && Handle.BOTTOM in limits.handles)
+        assertEquals(220, adjustWidget(box, Handle.BOTTOM, limits, 560, 900, 0, 60).box.height)
+        assertEquals(110, adjustWidget(box, Handle.TOP, limits, 560, 900, 0, 100).box.height)
+        assertEquals(160, limits.fixedProviderHeight)
+        provider.resizeMode = AppWidgetProviderInfo.RESIZE_BOTH
+        assertEquals(null, hostedWidgetLimits(context, provider, box, 560).fixedProviderHeight)
+        provider.resizeMode = AppWidgetProviderInfo.RESIZE_NONE
+        assertTrue(hostedWidgetLimits(context, provider, box, 560).handles.isEmpty())
+    }
+
+    @Test fun shrinkingFullHeightSurvivesReloadWithoutChangingPortrait() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("home_launcher", Context.MODE_PRIVATE).edit().clear().commit()
+        HomeWidgets.reload(context)
+        val portrait = HomeWidgets.dashboard(false)
+        val id = portrait.first().id
+        HomeWidgets.resize(context, id, 560, 360, landscape = true)
+        val fit = fitDashboard(HomeWidgets.dashboard(true), 795, 239)
+        val shorter = fit.boxes.getValue(id).copy(height = 280)
+        HomeWidgets.commitDashboard(context, true, fit.items, fit.result(id, shorter))
+        HomeWidgets.reload(context)
+        val restored = fitDashboard(HomeWidgets.dashboard(true), 795, 239)
+        assertEquals(fit.scale, restored.scale, 0.001f)
+        assertEquals(shorter, restored.boxes[id])
+        assertEquals(portrait, HomeWidgets.dashboard(false))
     }
 
     @Test fun oversizedProviderFitsTheHostAndRecoversWhenEnlarged() {
