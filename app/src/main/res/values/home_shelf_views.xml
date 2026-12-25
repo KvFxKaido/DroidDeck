@@ -21,4 +21,6 @@
     <string name="dashboard_idle" translatable="false">Queue empty</string>
     <string name="dashboard_empty" translatable="false">Add your first widget</string>
     <string name="dashboard_ram" translatable="false">%1$s RAM available</string>
+    <string name="dashboard_move" translatable="false">Drag or use the D-pad</string>
+    <string name="dashboard_reset" translatable="false">Reset all widget positions</string>
 </resources>

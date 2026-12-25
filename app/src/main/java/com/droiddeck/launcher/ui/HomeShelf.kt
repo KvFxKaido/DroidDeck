@@ -307,8 +307,9 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
     var previous by remember { mutableStateOf(emptyList<String>()) }
     var selection by remember { mutableStateOf(ShelfSelection(null, ShelfState.lastFocused)) }
     val resolved = remember(keys, selection) { selection.resolve(previous, keys) }
+    var dashboard by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var dockId by remember { mutableStateOf<String?>(null) }
-    val activeDock = dockId?.takeIf { it in ids } ?: DockPrefs.LIBRARY.takeIf { entries.isEmpty() || dockId != null }
+    val activeDock = dockId?.takeIf { it in ids } ?: DockPrefs.LIBRARY.takeIf { (!dashboard && entries.isEmpty()) || dockId != null }
     val position = ShelfPosition(keys.indexOf(resolved.key), ShelfPrefs.grid, activeDock)
     val companion = entries.getOrNull(position.index)
     SideEffect {
@@ -325,11 +326,11 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
     val modal = options || itemMenu != null || dockMenu != null || rowMenu != null || addingToDock ||
         renaming != null || dockRenaming != null || modeFor != null || artFor != null || iconFor != null || popoutFor != null
     var popup by remember { mutableStateOf<String?>(null) }
-    var dashboard by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    val blocked by rememberUpdatedState(modal || popup != null || dashboard)
+    val onWidgets = dashboard && activeDock == null
+    val blocked by rememberUpdatedState(modal || popup != null || onWidgets)
     LaunchedEffect(companion, companionEngine?.kind, companionEngine?.name, companionArt) {
         ShelfCompanion.focused = companion?.let { e ->
-            val now = { entriesNow.firstOrNull { !blocked && it.key == e.key } }
+            val now = { entriesNow.firstOrNull { !blocked && !dashboard && it.key == e.key } }
             CompanionTile(
                 e.title, companionEngine, companionArt ?: entryArt(ctx, e, tall = true), e.game?.lastPlayed,
                 { now()?.let { openNow(it) } }, { now()?.let { itemMenu = it } },
@@ -358,7 +359,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         }
     }
     // Two presses can land before the next frame: these read the state as it is now.
-    fun dockNow(): String? = dockId?.takeIf { it in ids } ?: DockPrefs.LIBRARY.takeIf { entries.isEmpty() || dockId != null }
+    fun dockNow(): String? = dockId?.takeIf { it in ids } ?: DockPrefs.LIBRARY.takeIf { (!dashboard && entries.isEmpty()) || dockId != null }
     fun slotNow(): DockSlot? = dockNow()?.let { id -> slots.firstOrNull { it.id == id } }
     fun gameNow(): LibraryEntry? = entries.getOrNull(keys.indexOf(selection.resolve(previous, keys).key))
     fun blockedNow(): Boolean = options || itemMenu != null || dockMenu != null || rowMenu != null || addingToDock ||
@@ -386,6 +387,10 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
     }
     // [covers] is a swipe on the covers, which moves through the games even while a dock slot is selected.
     fun command(action: ShelfCommand, covers: Boolean = false) {
+        if (dashboard && (action == ShelfCommand.BACK || action == ShelfCommand.UP)) {
+            dockId = null
+            return
+        }
         when (action) {
             ShelfCommand.SETTINGS -> options = true
             ShelfCommand.SHORTCUTS -> slotNow()?.let { if (hasShortcuts(it.id)) popup = it.id }
@@ -405,16 +410,21 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
     val canvas = Modifier.fillMaxSize().drawBehind {
         if (drift != null) drift.draw(this) else if (onTv) drawRect(Color.Black) else drawRect(Color.Transparent, blendMode = BlendMode.Clear)
     }.windowInsetsPadding(WindowInsets.safeDrawing)
-    if (dashboard) {
-        ShelfDashboard(s, a, canvas, onTv) { dashboard = false }
-        return
-    }
     fun showDashboard() {
-        if (!blockedNow()) dashboard = true
+        if (!blockedNow()) {
+            dockId = null
+            dashboard = true
+        }
+    }
+    fun games() {
+        if (!blockedNow()) {
+            dockId = null
+            dashboard = false
+        }
     }
     BackHandler(!blocked, back)
     val focus = remember { FocusRequester() }
-    var hasFocus by remember { mutableStateOf(false) }
+    var hasFocus by remember(onWidgets) { mutableStateOf(false) }
     var resumes by remember { mutableStateOf(0) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -432,19 +442,20 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
             runCatching { focus.requestFocus() }
         }
     }
-    BoxWithConstraints(
-        canvas.bumpers({}, ::showDashboard)
-            .onPreviewKeyEvent { event ->
-                val k = event.nativeKeyEvent
-                val action = shelfCommand(k.keyCode, slotNow() != null)
-                if (blockedNow()) true else if (action == null) false else {
-                    if (action.runOn(event.type == KeyEventType.KeyDown, k.repeatCount)) command(action)
-                    true
-                }
+    val controls = if (onWidgets) Modifier else Modifier
+        .bumpers({ if (dashboard) games() }, ::showDashboard)
+        .onPreviewKeyEvent { event ->
+            val k = event.nativeKeyEvent
+            val action = shelfCommand(k.keyCode, slotNow() != null)
+            if (blockedNow()) true else if (action == null) false else {
+                if (action.runOn(event.type == KeyEventType.KeyDown, k.repeatCount)) command(action)
+                true
             }
-            .menuKey(::menu).controllerConfirm(onClick = ::confirm)
-            .focusRequester(focus).onFocusChanged { hasFocus = it.hasFocus }.focusable(),
-    ) {
+        }
+        .menuKey(::menu).controllerConfirm(onClick = ::confirm)
+        .focusRequester(focus).onFocusChanged { hasFocus = it.hasFocus }.focusable()
+    val blade by animateFloatAsState(if (dashboard) 1f else 0f, Motion.tw(240), label = "Shelf blade")
+    BoxWithConstraints(canvas.then(controls)) {
         val hintHeight = (maxHeight * 0.09f).coerceIn(32.dp, 48.dp)
         val dockHeight = (maxHeight * 0.12f).coerceIn(56.dp, 94.dp)
         val bottomGap = (maxHeight * 0.018f).coerceAtMost(14.dp)
@@ -455,9 +466,16 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
         val axis = maxWidth * 0.19f
         val separateHints = maxWidth < 660.dp * density.fontScale ||
             (!position.grid && axis + shelfHeight * 0.13f > maxWidth - 438.dp * density.fontScale)
-        val content = Modifier.fillMaxWidth().height(shelfHeight).padding(top = if (separateHints) hintHeight else 0.dp)
+        val surface = Modifier.fillMaxWidth().height(shelfHeight).graphicsLayer {
+            val shift = if (dashboard) 1f - blade else -blade
+            translationX = size.width * shift * 0.18f
+            alpha = 1f - kotlin.math.abs(shift)
+        }
+        val content = surface.padding(top = if (separateHints) hintHeight else 0.dp)
         val filterName = stringResource(if (installedOnly) R.string.shelf_installed else R.string.shelf_favorites)
-        if (entries.isEmpty()) {
+        if (dashboard) {
+            ShelfDashboard(s, a, surface, onTv, onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games)
+        } else if (entries.isEmpty()) {
             Column(
                 content.padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -509,11 +527,11 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions) {
                 }
             }
         }
-        ShelfHints(
+        if (!onWidgets) ShelfHints(
             position, currentSlot?.let { hasShortcuts(it.id) } == true,
             { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
-            ::menu, back, ::confirm, ::showDashboard, Modifier.align(Alignment.TopEnd).padding(end = maxWidth * 0.035f).height(hintHeight)
-                .horizontalScroll(rememberScrollState()),
+            ::menu, back, ::confirm, if (dashboard) ::games else ::showDashboard, Modifier.align(Alignment.TopEnd).padding(end = maxWidth * 0.035f).height(hintHeight)
+                .horizontalScroll(rememberScrollState()), dashboard,
         )
     }
     dockMenu?.let { opened ->

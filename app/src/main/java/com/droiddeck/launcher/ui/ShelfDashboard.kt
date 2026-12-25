@@ -4,27 +4,28 @@ import android.app.ActivityManager
 import android.text.format.Formatter
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -49,18 +50,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -69,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.droiddeck.launcher.HomeWidgets
 import com.droiddeck.launcher.HomeWidgets.BuiltIn
@@ -90,26 +99,32 @@ private val BuiltIn.icon get() = when (this) {
     BuiltIn.SYSTEM -> Icons.Outlined.Speed
 }
 
+private data class WidgetMove(val id: Int, val box: WidgetBox)
+
 private enum class AddStep { CHOOSE, ANDROID }
 
 internal fun dashboardScale(widthDp: Float, heightDp: Float): Float =
-    minOf(widthDp / 928f, heightDp / 510f).coerceAtLeast(1f)
+    minOf(widthDp / 1040f, heightDp / 560f).coerceAtLeast(1f)
 
 @Composable
-internal fun ShelfDashboard(s: FrontEndState, a: FrontEndActions, modifier: Modifier, onTv: Boolean, close: () -> Unit) {
+internal fun ShelfDashboard(
+    s: FrontEndState, a: FrontEndActions, modifier: Modifier, onTv: Boolean,
+    active: Boolean, dock: () -> Unit, close: () -> Unit,
+) {
     BoxWithConstraints(modifier) {
         val base = LocalDensity.current
         val scale = if (onTv) dashboardScale(maxWidth.value, maxHeight.value) else 1f
         val density = remember(base, scale) { Density(base.density * scale, base.fontScale) }
         CompositionLocalProvider(LocalDensity provides density) {
-            DashboardContent(s, a, scale, close)
+            DashboardContent(s, a, scale, active, dock, close)
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DashboardContent(s: FrontEndState, a: FrontEndActions, scale: Float, close: () -> Unit) {
+private fun DashboardContent(
+    s: FrontEndState, a: FrontEndActions, scale: Float, active: Boolean, dock: () -> Unit, close: () -> Unit,
+) {
     val ctx = LocalContext.current
     remember(ctx) { HomeWidgets.load(ctx) }
     val items = HomeWidgets.dashboard
@@ -132,86 +147,185 @@ private fun DashboardContent(s: FrontEndState, a: FrontEndActions, scale: Float,
     fun add() {
         if (available.isEmpty()) pick() else adding = AddStep.CHOOSE
     }
-    BackHandler(!blocked, close)
-    if (!blocked && LocalWindowInfo.current.isWindowFocused) {
+    if (active && !blocked && LocalWindowInfo.current.isWindowFocused) {
         key(items) { ShelfMenuFocus(target) }
     }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.36f))
-            .bumpers({ if (!blocked) close() }, {})
-            .controllerBack(close)
+    val focus = LocalFocusManager.current
+    val scroll = rememberScrollState()
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = if (scale > 1f) 32.dp else 16.dp)) {
+        val limit = maxWidth.value.toInt().coerceAtLeast(1)
+        val hint = 40.dp
+        val height = (maxHeight - hint).value.toInt().coerceAtLeast(1)
+        val boxes = remember(items, limit, height) { dashboardLayout(items, limit, height) }
+        val extent = maxOf(height, boxes.values.maxOfOrNull { it.bottom } ?: 0)
+        var moving by remember(items, limit, height, active) { mutableStateOf<WidgetMove?>(null) }
+        fun finish(move: WidgetMove) {
+            val placed = dashboardLayout(items, limit, height, move.id, move.box)
+            HomeWidgets.positionDashboard(ctx, positionedWidgets(items, placed, limit, height))
+            moving = null
+        }
+        fun back() {
+            if (moving != null) moving = null else close()
+        }
+        BackHandler(active && !blocked, ::back)
+        val inputs = if (!active) Modifier else Modifier
+            .bumpers({ if (!blocked) back() }, {})
+            .controllerBack(::back)
             .onPreviewKeyEvent { event ->
                 val k = event.nativeKeyEvent
-                if (k.keyCode != KeyEvent.KEYCODE_BUTTON_X) false else {
-                    if (k.action == KeyEvent.ACTION_DOWN && k.repeatCount == 0 && !blocked) add()
+                val move = moving
+                if (blocked) return@onPreviewKeyEvent true
+                if (move != null) {
+                    if (k.action == KeyEvent.ACTION_DOWN) {
+                        val delta = if (k.repeatCount > 5) 20 else 6
+                        val b = move.box
+                        val next = when (k.keyCode) {
+                            KeyEvent.KEYCODE_DPAD_UP -> b.copy(y = b.y - delta)
+                            KeyEvent.KEYCODE_DPAD_DOWN -> b.copy(y = b.y + delta)
+                            KeyEvent.KEYCODE_DPAD_LEFT -> b.copy(x = b.x - delta)
+                            KeyEvent.KEYCODE_DPAD_RIGHT -> b.copy(x = b.x + delta)
+                            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                                if (k.repeatCount == 0) finish(move)
+                                null
+                            }
+                            else -> null
+                        }
+                        if (next != null) moving = move.copy(box = next.within(limit, extent))
+                    }
                     true
+                } else when (k.keyCode) {
+                    KeyEvent.KEYCODE_BUTTON_X -> {
+                        if (k.action == KeyEvent.ACTION_DOWN && k.repeatCount == 0) add()
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (k.action == KeyEvent.ACTION_DOWN && !focus.moveFocus(FocusDirection.Down)) dock()
+                        true
+                    }
+                    else -> false
                 }
             }
-            .padding(horizontal = if (scale > 1f) 40.dp else 22.dp, vertical = if (scale > 1f) 20.dp else 0.dp),
-    ) {
-        val limit = maxWidth.value.toInt().coerceAtLeast(1)
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().then(inputs)) {
             Row(
-                Modifier.fillMaxWidth().height(58.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth().height(hint).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End,
             ) {
-                if (limit >= 490) {
-                    Text(stringResource(R.string.shelf_dashboard), fontWeight = FontWeight.Bold, fontSize = 23.sp, color = Color.White)
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    ShelfHint("B", R.string.home_shelf_options, close)
+                val move = moving
+                if (active && move != null) {
+                    Text(stringResource(R.string.dashboard_move), color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
+                    ShelfHint("B", R.string.common_cancel, ::back)
+                    ShelfHint("A", R.string.home_dock_done) { finish(move) }
+                } else if (active) {
+                    ShelfHint("LB", R.string.shelf_games, close)
                     ShelfHint("X", R.string.apps_add_widget, ::add)
                     if (current != null) ShelfHint("Y", R.string.shelf_options) { editing = current.id }
+                    ShelfHint("B", R.string.shelf_back, close)
                 }
             }
-            FlowRow(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                items.forEach { w ->
-                    key(w.id) {
-                        val card = BuiltIn.entries.find { it.id == w.id }
-                        val info = remember(w.id) { if (card == null) HomeWidgets.info(ctx, w.id) else null }
-                        val label = if (card != null) stringResource(card.label) else remember(info) {
-                            info?.loadLabel(ctx.packageManager)?.toString().orEmpty()
-                        }
-                        val width = minOf(limit, w.widthDp)
-                        fun menu() {
-                            selected = w.id
-                            editing = w.id
-                        }
-                        fun open() {
-                            when (card) {
-                                BuiltIn.SOUNDTRACK -> if (SoundtrackController.currentId != null) SoundtrackController.toggleCurrent()
-                                    else ShelfState.leave("soundtracks")
-                                BuiltIn.DOWNLOADS -> ShelfState.leave("downloads")
-                                BuiltIn.SYSTEM -> ShelfState.leave("storage")
-                                null -> {
-                                    val app = s.androidApps.find {
-                                        it.packageName == info?.provider?.packageName && (it.user ?: android.os.Process.myUserHandle()) == info?.profile
+            Box(Modifier.fillMaxWidth().verticalScroll(scroll)) {
+                Box(
+                    Modifier.fillMaxWidth().height(extent.dp)
+                        .pointerInput(boxes, active) {
+                            if (!active) return@pointerInput
+                            awaitEachGesture {
+                                val down = awaitFirstDown(false, PointerEventPass.Initial)
+                                val start = down.position
+                                val held = moving
+                                val id = held?.id ?: boxes.entries.firstOrNull { (_, b) ->
+                                    start.x / density in b.x.toFloat()..b.right.toFloat() &&
+                                        start.y / density in b.y.toFloat()..b.bottom.toFloat()
+                                }?.key ?: return@awaitEachGesture
+                                if (held == null) {
+                                    val cancelled = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                        while (true) {
+                                            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                                            if (change == null || !change.pressed || change.isConsumed ||
+                                                (change.position - start).getDistance() > viewConfiguration.touchSlop) break
+                                        }
+                                        true
                                     }
-                                    if (app != null) a.onAndroidApp(app, null) else menu()
+                                    if (cancelled == true) return@awaitEachGesture
+                                } else down.consume()
+                                selected = id
+                                val origin = held?.box ?: boxes.getValue(id)
+                                moving = WidgetMove(id, origin)
+                                var dragged = false
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change == null || event.changes.size != 1) {
+                                        moving = null
+                                        break
+                                    }
+                                    change.consume()
+                                    val delta = change.position - start
+                                    if (delta.getDistance() > viewConfiguration.touchSlop) dragged = true
+                                    val next = origin.copy(
+                                        x = origin.x + (delta.x / density).roundToInt(),
+                                        y = origin.y + (delta.y / density).roundToInt(),
+                                    ).within(limit, extent)
+                                    moving = WidgetMove(id, next)
+                                    if (!change.pressed) {
+                                        if (dragged || held != null) finish(WidgetMove(id, next))
+                                        else {
+                                            moving = null
+                                            editing = id
+                                        }
+                                        break
+                                    }
                                 }
                             }
+                        },
+                ) {
+                    items.forEach { w ->
+                        key(w.id) {
+                            val card = BuiltIn.entries.find { it.id == w.id }
+                            val info = remember(w.id) { if (card == null) HomeWidgets.info(ctx, w.id) else null }
+                            val label = if (card != null) stringResource(card.label) else remember(info) {
+                                info?.loadLabel(ctx.packageManager)?.toString().orEmpty()
+                            }
+                            val drag = moving?.takeIf { it.id == w.id }
+                            val bounds = drag?.box ?: boxes.getValue(w.id)
+                            val width = bounds.width
+                            fun menu() {
+                                selected = w.id
+                                editing = w.id
+                            }
+                            fun open() {
+                                when (card) {
+                                    BuiltIn.SOUNDTRACK -> if (SoundtrackController.currentId != null) SoundtrackController.toggleCurrent()
+                                        else ShelfState.leave("soundtracks")
+                                    BuiltIn.DOWNLOADS -> ShelfState.leave("downloads")
+                                    BuiltIn.SYSTEM -> ShelfState.leave("storage")
+                                    null -> {
+                                        val app = s.androidApps.find {
+                                            it.packageName == info?.provider?.packageName && (it.user ?: android.os.Process.myUserHandle()) == info?.profile
+                                        }
+                                        if (app != null) a.onAndroidApp(app, null) else menu()
+                                    }
+                                }
+                            }
+                            DashboardTile(
+                                Modifier.offset(bounds.x.dp, bounds.y.dp).size(width.dp, w.heightDp.dp),
+                                active, drag != null, target.takeIf { current?.id == w.id },
+                                { selected = w.id }, ::open, ::menu,
+                            ) {
+                                if (card == null) {
+                                    Box(Modifier.fillMaxSize().widgetScale(scale)) { HostedWidget(w, width) {} }
+                                } else BuiltInContent(card, label, s, width)
+                            }
+                            if (editing == w.id) DashboardMenu(w, label, limit, card, {
+                                editing = null
+                                moving = WidgetMove(w.id, bounds)
+                            }) { editing = null }
                         }
-                        DashboardTile(
-                            width, w.heightDp, target.takeIf { current?.id == w.id },
-                            { selected = w.id }, ::open, ::menu,
-                        ) {
-                            if (card == null) {
-                                Box(Modifier.fillMaxSize().widgetScale(scale)) { HostedWidget(w, width, ::menu) }
-                            } else BuiltInContent(card, label, s)
-                        }
-                        if (editing == w.id) DashboardMenu(w, label, limit, card) { editing = null }
                     }
-                }
-                if (items.isEmpty()) {
-                    DashboardTile(minOf(280, limit), 144, target, {}, ::add, ::add) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Outlined.Add, null, tint = Color.White)
-                            Text(stringResource(R.string.dashboard_empty), color = Color.White)
+                    if (items.isEmpty()) {
+                        DashboardTile(Modifier.align(Alignment.Center).size(minOf(280, limit).dp, 144.dp), active, false, target, {}, ::add, ::add) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(Icons.Outlined.Add, null, tint = Color.White)
+                                Text(stringResource(R.string.dashboard_empty), color = Color.White)
+                            }
                         }
                     }
                 }
@@ -251,81 +365,85 @@ private fun Modifier.widgetScale(scale: Float): Modifier = if (scale == 1f) this
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DashboardTile(
-    width: Int, height: Int, target: FocusRequester?, select: () -> Unit, open: () -> Unit, menu: () -> Unit,
+    modifier: Modifier, active: Boolean, moving: Boolean, target: FocusRequester?,
+    select: () -> Unit, open: () -> Unit, menu: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(20.dp)
+    val highlight = active && (moving || focused)
+    val lift by androidx.compose.animation.core.animateFloatAsState(
+        if (moving) 1.04f else if (highlight) 1.015f else 1f, Motion.tw(160), label = "Widget lift",
+    )
     Box(
-        Modifier.size(width.dp, height.dp).clip(shape).background(SHELF_SURFACE.copy(alpha = 0.95f))
-            .border(if (focused) 2.dp else 1.dp, if (focused) SHELF_RING else Color.White.copy(alpha = 0.14f), shape)
+        modifier.zIndex(if (moving) 2f else if (highlight) 1f else 0f)
+            .graphicsLayer { scaleX = lift; scaleY = lift }
+            .then(if (highlight) Modifier.border(2.dp, SHELF_RING, shape).background(Color.White.copy(alpha = 0.06f), shape) else Modifier)
+            .clip(shape)
             .then(if (target != null) Modifier.focusRequester(target) else Modifier)
             .onFocusChanged {
                 focused = it.hasFocus
                 if (it.hasFocus) select()
             }
             .menuKey(menu).controllerConfirm(onClick = open)
-            .combinedClickable(onLongClick = menu, onClick = open),
+            .clickable(onClick = open),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
 @Composable
-private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState) {
+private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState, width: Int) {
     val ctx = LocalContext.current
     val album = if (card == BuiltIn.SOUNDTRACK) {
         if (SoundtrackController.currentId == null) s.soundtracks.singleOrNull()
         else s.soundtracks.firstOrNull { SoundtrackController.belongs(it.gameFiles) }
     } else null
-    album?.art?.let {
-        AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.25f)
-    }
-    Column(
-        Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(card.icon, null, Modifier.size(20.dp), tint = Color.LightGray)
-            Text(label, fontSize = 15.sp, color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val text = TextStyle(shadow = Shadow(Color.Black, blurRadius = 10f))
+    Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        album?.art?.takeIf { width >= 260 }?.let {
+            AsyncImage(it, null, Modifier.size(86.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
         }
-        val (title, subtitle) = when (card) {
-            BuiltIn.SOUNDTRACK -> {
-                val active = SoundtrackController.currentId != null
-                val name = SoundtrackController.title.takeIf { active && it.isNotBlank() }
-                    ?: album?.name ?: s.soundtracks.singleOrNull()?.name ?: stringResource(R.string.dashboard_albums, s.soundtracks.size)
-                name to stringResource(when {
-                    !active -> R.string.shelf_open
-                    SoundtrackController.playing -> R.string.soundtracks_pause
-                    else -> R.string.soundtracks_play
-                })
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(card.icon, null, Modifier.size(20.dp), tint = Color.LightGray)
+                Text(label, style = text, fontSize = 14.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            BuiltIn.DOWNLOADS -> {
-                val first = StoresState.downloads.firstOrNull { it.isActive }
-                (first?.name ?: stringResource(R.string.dashboard_idle)) to stringResource(R.string.dashboard_active, s.storeDownloadsActive)
-            }
-            BuiltIn.SYSTEM -> {
-                val memory = remember(ctx) {
-                    ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
+            val (title, subtitle) = when (card) {
+                BuiltIn.SOUNDTRACK -> {
+                    val active = SoundtrackController.currentId != null
+                    val name = SoundtrackController.title.takeIf { active && it.isNotBlank() }
+                        ?: album?.name ?: s.soundtracks.singleOrNull()?.name ?: stringResource(R.string.dashboard_albums, s.soundtracks.size)
+                    name to stringResource(when {
+                        !active -> R.string.shelf_open
+                        SoundtrackController.playing -> R.string.soundtracks_pause
+                        else -> R.string.soundtracks_play
+                    })
                 }
-                val storage = remember(ctx) { Formatter.formatShortFileSize(ctx, ctx.filesDir.usableSpace) }
-                val ram = Formatter.formatShortFileSize(ctx, memory.availMem)
-                stringResource(R.string.fm_free_space, storage) to stringResource(R.string.dashboard_ram, ram)
+                BuiltIn.DOWNLOADS -> {
+                    val first = StoresState.downloads.firstOrNull { it.isActive }
+                    (first?.name ?: stringResource(R.string.dashboard_idle)) to stringResource(R.string.dashboard_active, s.storeDownloadsActive)
+                }
+                BuiltIn.SYSTEM -> {
+                    val memory = remember(ctx) {
+                        ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
+                    }
+                    val storage = remember(ctx) { Formatter.formatShortFileSize(ctx, ctx.filesDir.usableSpace) }
+                    val ram = Formatter.formatShortFileSize(ctx, memory.availMem)
+                    stringResource(R.string.fm_free_space, storage) to stringResource(R.string.dashboard_ram, ram)
+                }
             }
+            Text(title, style = text, fontWeight = FontWeight.SemiBold, color = Color.White, fontSize = 21.sp, lineHeight = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = text, fontSize = 14.sp, color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(title, fontWeight = FontWeight.SemiBold, color = Color.White, fontSize = 21.sp, lineHeight = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, fontSize = 14.sp, color = Color.LightGray, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, close: () -> Unit) {
+private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, move: () -> Unit, close: () -> Unit) {
     val ctx = LocalContext.current
     val activity = ctx.findActivity()
-    val items = HomeWidgets.dashboard
-    val index = items.indexOfFirst { it.id == w.id }
     val (minW, minH) = remember(w.id) {
         if (card == null) HomeWidgets.minSize(ctx, w.id) else 180 to 120
     }
@@ -337,19 +455,12 @@ private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, 
     ShelfMenu(
         label,
         buildList {
+            add(ShelfMenuRow(stringResource(R.string.apps_move), icon = Icons.Outlined.OpenWith, onClick = move))
             if (card == BuiltIn.SOUNDTRACK && SoundtrackController.currentId != null) {
                 add(ShelfMenuRow(stringResource(R.string.rail_soundtracks), icon = card.icon) { close(); ShelfState.leave("soundtracks") })
                 add(ShelfMenuRow(stringResource(R.string.soundtracks_previous)) { SoundtrackController.previous(ctx); close() })
                 add(ShelfMenuRow(stringResource(R.string.soundtracks_next)) { SoundtrackController.next(ctx); close() })
             }
-            if (index > 0) add(ShelfMenuRow(stringResource(R.string.apps_widget_move_earlier), icon = Icons.Outlined.ArrowUpward) {
-                HomeWidgets.move(ctx, w.id, -1)
-                close()
-            })
-            if (index in 0 until items.lastIndex) add(ShelfMenuRow(stringResource(R.string.apps_widget_move_later), icon = Icons.Outlined.ArrowDownward) {
-                HomeWidgets.move(ctx, w.id, 1)
-                close()
-            })
             if (width < limit) add(ShelfMenuRow(stringResource(R.string.apps_widget_wider), icon = Icons.Outlined.East) {
                 resize(minOf(width + 48, limit), w.heightDp)
             })
@@ -362,6 +473,12 @@ private fun DashboardMenu(w: Placed, label: String, limit: Int, card: BuiltIn?, 
             if (w.heightDp > minH) add(ShelfMenuRow(stringResource(R.string.apps_widget_shorter), icon = Icons.Outlined.ArrowUpward) {
                 resize(w.widthDp, maxOf(w.heightDp - 40, minH))
             })
+            if (HomeWidgets.dashboard.any { it.x != null }) {
+                add(ShelfMenuRow(stringResource(R.string.dashboard_reset), icon = Icons.Outlined.GridView) {
+                    HomeWidgets.positionDashboard(ctx, HomeWidgets.dashboard.map { it.copy(x = null, y = null) })
+                    close()
+                })
+            }
             if (card == null && activity != null && HomeWidgets.canReconfigure(ctx, w.id)) {
                 add(ShelfMenuRow(stringResource(R.string.apps_widget_configure), icon = Icons.Outlined.Tune) {
                     close()

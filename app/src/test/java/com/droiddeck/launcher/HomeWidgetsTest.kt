@@ -41,6 +41,13 @@ class HomeWidgetsTest {
         val saved = JSONArray(prefs.getString("dashboard_widgets", null)!!)
         assertEquals(312, saved.getJSONObject(1).getInt("w"))
         assertEquals(200, saved.getJSONObject(1).getInt("h"))
+        val moved = HomeWidgets.dashboard.map { it.copy(x = 0.25f, y = 0.75f) }
+        HomeWidgets.positionDashboard(context, moved)
+        val placed = JSONArray(prefs.getString("dashboard_widgets", null)!!).getJSONObject(1)
+        assertEquals(0.25, placed.getDouble("x"), 0.0001)
+        assertEquals(0.75, placed.getDouble("y"), 0.0001)
+        HomeWidgets.positionDashboard(context, original)
+        assertTrue(!JSONArray(prefs.getString("dashboard_widgets", null)!!).getJSONObject(0).has("x"))
         for (w in original) HomeWidgets.remove(context, w.id)
         assertTrue(HomeWidgets.dashboard.isEmpty())
         assertEquals("[]", prefs.getString("dashboard_widgets", null))

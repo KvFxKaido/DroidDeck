@@ -7,8 +7,8 @@ class HomeShelfTest {
     @Test fun dashboardScalesForDistanceWithoutShrinkingCompactLayouts() {
         assertEquals(1f, dashboardScale(740f, 340f), 0.001f)
         assertEquals(1f, dashboardScale(1500f, 480f), 0.001f)
-        assertEquals(2f, dashboardScale(1856f, 1080f), 0.001f)
-        assertEquals(3f, dashboardScale(3000f, 1530f), 0.001f)
+        assertEquals(2f, dashboardScale(2080f, 1200f), 0.001f)
+        assertEquals(3f, dashboardScale(3200f, 1680f), 0.001f)
     }
 
     private fun entry(key: String, title: String) = LibraryEntry(key, "added", title, null, null, installed = true)

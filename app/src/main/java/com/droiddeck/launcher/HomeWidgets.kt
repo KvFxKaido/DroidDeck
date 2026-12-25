@@ -27,7 +27,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 object HomeWidgets {
-    data class Placed(val id: Int, val widthDp: Int, val heightDp: Int)
+    data class Placed(val id: Int, val widthDp: Int, val heightDp: Int, val x: Float? = null, val y: Float? = null)
 
     enum class BuiltIn(val id: Int, val width: Int) {
         SOUNDTRACK(-1, 300), DOWNLOADS(-2, 212), SYSTEM(-3, 236);
@@ -121,7 +121,11 @@ object HomeWidgets {
                 val array = JSONArray(raw)
                 List(array.length()) { i ->
                     val o = array.getJSONObject(i)
-                    Placed(o.getInt("id"), o.getInt("w"), o.getInt("h"))
+                    Placed(
+                        o.getInt("id"), o.getInt("w"), o.getInt("h"),
+                        o.optDouble("x").toFloat().takeIf { it.isFinite() },
+                        o.optDouble("y").toFloat().takeIf { it.isFinite() },
+                    )
                 }
             }.getOrElse { return initial }
             val live = parsed.filter {
@@ -332,6 +336,10 @@ object HomeWidgets {
         if (items != result) save(context, result, target)
     }
 
+    fun positionDashboard(context: Context, items: List<Placed>) {
+        if (items.map { it.id } == dashboard.map { it.id }) save(context, items, true)
+    }
+
     fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int) = edit(context, id) { items ->
         items.map { if (it.id == id) it.copy(widthDp = widthDp, heightDp = heightDp) else it }
     }
@@ -353,7 +361,11 @@ object HomeWidgets {
     private fun save(context: Context, items: List<Placed>, target: Boolean) {
         if (target) dashboard = items else widgets = items
         val array = JSONArray()
-        for (w in items) array.put(JSONObject().put("id", w.id).put("w", w.widthDp).put("h", w.heightDp))
+        for (w in items) {
+            val entry = JSONObject().put("id", w.id).put("w", w.widthDp).put("h", w.heightDp)
+            if (target && w.x != null && w.y != null) entry.put("x", w.x.toDouble()).put("y", w.y.toDouble())
+            array.put(entry)
+        }
         val key = if (target) DASHBOARD else KEY
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key, array.toString()).apply()
     }
