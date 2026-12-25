@@ -109,16 +109,33 @@ object HomeWidgets {
             HomeWidgetView(context)
     }
 
+    interface DashboardHold {
+        fun tap()
+        fun start()
+        fun move(dx: Float, dy: Float)
+        fun release(moved: Boolean)
+        fun cancel()
+    }
+
     class HomeWidgetView(context: Context) : AppWidgetHostView(context) {
         var onLongPress: (() -> Unit)? = null
+        var dashboardHold: DashboardHold? = null
+        private var held: DashboardHold? = null
+        private var originX = 0f
+        private var originY = 0f
+        private var moved = false
+        private var fallback = false
         private var fired = false
-        private var downX = 0f
-        private var downY = 0f
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private val longPress = Runnable {
             fired = true
             performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            onLongPress?.invoke()
+            val hold = dashboardHold
+            if (hold != null) {
+                held = hold
+                parent?.requestDisallowInterceptTouchEvent(true)
+                hold.start()
+            } else onLongPress?.invoke()
         }
 
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -133,16 +150,81 @@ object HomeWidgets {
             child.scaleY = scale
         }
 
+        private fun cancelHold() {
+            removeCallbacks(longPress)
+            held?.cancel()
+            held = null
+            fired = false
+        }
+
+        override fun onDetachedFromWindow() {
+            cancelHold()
+            super.onDetachedFromWindow()
+        }
+
+        override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) cancelHold()
+            val hold = held
+            if (hold == null) {
+                val target = dashboardHold ?: return super.dispatchTouchEvent(ev)
+                if (ev.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return super.dispatchTouchEvent(ev)
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        originX = ev.rawX
+                        originY = ev.rawY
+                        moved = false
+                        fallback = !super.dispatchTouchEvent(ev)
+                        postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                        return true
+                    }
+                    MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                        moved = true
+                        removeCallbacks(longPress)
+                    }
+                    MotionEvent.ACTION_MOVE -> if (hypot(ev.rawX - originX, ev.rawY - originY) > slop) {
+                        moved = true
+                        removeCallbacks(longPress)
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        removeCallbacks(longPress)
+                        if (fallback && !moved) target.tap()
+                    }
+                }
+                return fallback || super.dispatchTouchEvent(ev)
+            }
+            if (fired) {
+                val cancel = MotionEvent.obtain(ev)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                super.dispatchTouchEvent(cancel)
+                cancel.recycle()
+                fired = false
+            }
+            if (ev.pointerCount != 1 || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                cancelHold()
+                return true
+            }
+            // Raw displacement stays independent of the translated, TV-scaled host view.
+            val dx = ev.rawX - originX
+            val dy = ev.rawY - originY
+            if (hypot(dx, dy) > slop) moved = true
+            if (moved) hold.move(dx, dy)
+            if (ev.actionMasked == MotionEvent.ACTION_UP) {
+                held = null
+                hold.release(moved)
+            }
+            return true
+        }
+
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             if (onLongPress == null) return false
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     fired = false
-                    downX = ev.x
-                    downY = ev.y
+                    originX = ev.x
+                    originY = ev.y
                     postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 }
-                MotionEvent.ACTION_MOVE -> if (hypot(ev.x - downX, ev.y - downY) > slop) removeCallbacks(longPress)
+                MotionEvent.ACTION_MOVE -> if (hypot(ev.x - originX, ev.y - originY) > slop) removeCallbacks(longPress)
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(longPress)
             }
             return fired
