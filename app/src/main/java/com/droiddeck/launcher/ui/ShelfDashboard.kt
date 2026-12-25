@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.OpenWith
@@ -289,7 +290,16 @@ private fun DashboardContent(
                     }
                     if (editor.editing) {
                         Box(Modifier.matchParentSize().zIndex(3f).dashboardCursor(editor).pointerInput(Unit) {}) {
-                            if (draft != null) EditorOverlay(editor, draft, Modifier.fillMaxSize())
+                            if (draft != null) {
+                                EditorOverlay(editor, draft, Modifier.fillMaxSize())
+                                for (handle in editor.limits.getValue(draft.id).handles) {
+                                    if (handle.horizontal == 0) continue
+                                    Box(
+                                        Modifier.offset(handle.x(draft.box).dp - 24.dp, handle.y(draft.box).dp - 24.dp)
+                                            .size(48.dp).systemGestureExclusion(),
+                                    )
+                                }
+                            }
                         }
                     }
                     if (items.isEmpty() && !HomeWidgets.locked) {
