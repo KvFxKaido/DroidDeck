@@ -223,12 +223,12 @@ private fun DashboardContent(
                 input.back = null
             }
         }
-        val density = LocalDensity.current
+        val revealDensity = LocalDensity.current
         val reveal = moving?.box ?: current?.id?.let { boxes[it] }
-        LaunchedEffect(active, reveal, height, density) {
+        LaunchedEffect(active, reveal, height, revealDensity) {
             if (!active || reveal == null) return@LaunchedEffect
-            val top = with(density) { reveal.y.dp.roundToPx() }
-            val bottom = with(density) { (reveal.bottom - height).dp.roundToPx() }
+            val top = with(revealDensity) { reveal.y.dp.roundToPx() }
+            val bottom = with(revealDensity) { (reveal.bottom - height).dp.roundToPx() }
             when {
                 top < scroll.value || reveal.height >= height -> scroll.scrollTo(top)
                 bottom > scroll.value -> scroll.scrollTo(bottom)
