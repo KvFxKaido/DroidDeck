@@ -1,6 +1,8 @@
 package com.droiddeck.launcher.ui
 
 import android.view.KeyEvent
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -9,7 +11,7 @@ class HomeShelfTest {
     @Test
     fun touchHidesFocusUntilNavigationResumes() {
         val input = ShelfInput(showFocus = true)
-        input.touch()
+        input.pointer(PointerEventType.Press, PointerType.Touch)
         input.key(KeyEvent.KEYCODE_VOLUME_UP)
         input.key(KeyEvent.KEYCODE_BACK)
         assertEquals(false, input.showFocus)
@@ -20,9 +22,31 @@ class HomeShelfTest {
         for (key in keys) {
             input.key(key)
             assertEquals(true, input.showFocus)
-            input.touch()
+            input.pointer(PointerEventType.Press, PointerType.Touch)
             assertEquals(false, input.showFocus)
         }
+    }
+
+    @Test
+    fun mouseMotionAndScrollHideControllerHintsWithoutWaitingForAClick() {
+        val input = ShelfInput(showFocus = true)
+        for (event in listOf(PointerEventType.Move, PointerEventType.Scroll, PointerEventType.Press)) {
+            input.pointer(event, PointerType.Mouse)
+            assertEquals(false, input.showFocus)
+            input.key(KeyEvent.KEYCODE_BUTTON_L1)
+            assertEquals(true, input.showFocus)
+        }
+    }
+
+    @Test
+    fun pointerBoundaryEventsDoNotOverrideControllerNavigation() {
+        val input = ShelfInput(showFocus = true)
+        input.pointer(PointerEventType.Enter, PointerType.Mouse)
+        input.pointer(PointerEventType.Exit, PointerType.Mouse)
+        input.pointer(PointerEventType.Release, PointerType.Touch)
+        assertEquals(true, input.showFocus)
+        input.pointer(PointerEventType.Press, PointerType.Stylus)
+        assertEquals(false, input.showFocus)
     }
 
     @Test

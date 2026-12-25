@@ -5,7 +5,6 @@ import android.text.format.Formatter
 import android.view.KeyEvent
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -249,14 +248,18 @@ private fun DashboardContent(
                     if (limit > 320 || !resizing) Text(stringResource(title), color = Color.White,
                         fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
                     if (extent > height) Icon(Icons.Outlined.ArrowDownward, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    if (resizing) ShelfHint("X", R.string.dashboard_anchor, editor::cycle)
-                    ShelfHint("B", R.string.common_cancel, editor::cancel)
-                    if (!editor.choosing) ShelfHint("A", R.string.home_dock_done, editor::save)
+                    if (resizing) ShelfPrompts { ShelfHint("X", R.string.dashboard_anchor, editor::cycle) }
+                    ShelfHint("B", R.string.common_cancel, editor::cancel, keepLabel = true)
+                    if (!editor.choosing) ShelfHint("A", R.string.home_dock_done, editor::save, keepLabel = true)
                 } else if (active) {
-                    ShelfHint("RB", R.string.shelf_games, close)
-                    if (!HomeWidgets.locked) ShelfHint("X", R.string.apps_add_widget, ::add)
-                    ShelfHint("Y", R.string.shelf_options, ::options)
-                    ShelfHint("B", R.string.shelf_back, close)
+                    ShelfPrompts {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ShelfHint("RB", R.string.shelf_games, close)
+                            if (!HomeWidgets.locked) ShelfHint("X", R.string.apps_add_widget, ::add)
+                            ShelfHint("Y", R.string.shelf_options, ::options)
+                            ShelfHint("B", R.string.shelf_back, close)
+                        }
+                    }
                 }
             }
             DashboardSurface(density, scroll, extent > height && !editor.dragging) {
@@ -391,7 +394,7 @@ private fun DashboardTile(
     Box(
         modifier.zIndex(if (highlight) 1f else 0f)
             .graphicsLayer { scaleX = if (editing) 1f else lift; scaleY = scaleX }
-            .then(if (highlight) Modifier.border(2.dp, SHELF_RING, shape).background(Color.White.copy(alpha = 0.06f), shape) else Modifier)
+            .shelfHighlight(!editing && selected, shape, fill = Color.White.copy(alpha = 0.06f))
             .clip(shape)
             .focusProperties { canFocus = false }
             .clickable(onClick = open),

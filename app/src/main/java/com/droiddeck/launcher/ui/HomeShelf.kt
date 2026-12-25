@@ -6,9 +6,10 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -228,9 +229,11 @@ internal fun shelfFocusVisible() = LocalShelfInput.current?.showFocus ?: true
 internal fun Modifier.trackShelfInput(): Modifier {
     val input = LocalShelfInput.current ?: return this
     return pointerInput(input) {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            input.touch()
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.firstOrNull()?.let { input.pointer(event.type, it.type) }
+            }
         }
     }.onPreviewKeyEvent { event ->
         if (event.type == KeyEventType.KeyDown) input.key(event.nativeKeyEvent.keyCode)
@@ -516,7 +519,11 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         ) { page ->
             val widgets = page == ShelfPage.DASHBOARD.ordinal
             Box(Modifier.fillMaxSize()) {
-                val content = Modifier.fillMaxSize().padding(top = if (separateHints) hintHeight else 0.dp)
+                val top by animateDpAsState(
+                    if (!widgets && separateHints && input.showFocus) hintHeight else 0.dp,
+                    Motion.tw(150), label = "Shelf header",
+                )
+                val content = Modifier.fillMaxSize().padding(top = top)
                 if (widgets) {
                     ShelfDashboard(
                         s, a, Modifier.fillMaxSize(), onTv, landscape, widgetInput,
@@ -539,20 +546,28 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                     onMenu = { e -> select(e); itemMenu = e },
                     modifier = content,
                 )
-                if (!widgets || activeDock != null) ShelfHints(
-                    position, currentSlot?.let { hasShortcuts(it.id) } == true,
-                    { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
-                    ::menu, back, ::confirm, if (widgets) ::games else ::showDashboard,
-                    Modifier.align(Alignment.TopEnd).padding(end = hintInset).height(hintHeight)
-                        .horizontalScroll(rememberScrollState()), widgets,
-                )
+                if (!widgets || activeDock != null) ShelfPrompts(Modifier.align(Alignment.TopEnd)) {
+                    ShelfHints(
+                        position, currentSlot?.let { hasShortcuts(it.id) } == true,
+                        { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
+                        ::menu, back, ::confirm, if (widgets) ::games else ::showDashboard,
+                        Modifier.padding(end = hintInset).height(hintHeight).horizontalScroll(rememberScrollState()), widgets,
+                    )
+                }
             }
         }
         val hintScale = if (onWidgets && onTv) dashboardScale(maxWidth.value, shelfHeight.value) else 1f
         val hintBottom = if (onWidgets) SHELF_HINT_HEIGHT * hintScale else hintHeight
+        val pageAction = if (!input.showFocus && !blocked && !widgetInput.pageLocked) {
+            Modifier.focusProperties { canFocus = false }.clickable(
+                onClickLabel = stringResource(if (dashboard) R.string.shelf_games else R.string.shelf_dashboard),
+                onClick = if (dashboard) ::games else ::showDashboard,
+            )
+        } else Modifier
         ShelfPageIndicator(
-            pager, Modifier.align(Alignment.TopEnd)
-                .padding(top = hintBottom - 3.dp * hintScale, end = hintInset + 5.dp * hintScale)
+            pager, Modifier.align(Alignment.TopEnd).padding(end = hintInset).then(pageAction)
+                .padding(horizontal = 5.dp * hintScale)
+                .padding(top = hintBottom - 3.dp * hintScale, bottom = 1.dp * hintScale)
                 .size(36.dp * hintScale, 2.dp * hintScale),
         )
         LaunchedEffect(activeDock, ids, step, maxWidth) {
@@ -570,7 +585,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                     val shortcuts = hasShortcuts(id)
                     Box(Modifier.width(step), contentAlignment = Alignment.Center) {
                         DockItem(
-                            slot.glyph, slot.icon, slot.label, id == activeDock && input.showFocus, minOf(step, dockHeight) * 0.89f,
+                            slot.glyph, slot.icon, slot.label, id == activeDock, minOf(step, dockHeight) * 0.89f,
                             step = with(density) { step.toPx() },
                             onMenu = { dockId = id; dockMenu = slot },
                             onPopout = if (!shortcuts) null else ({ dockId = id; popup = id }),
@@ -791,7 +806,7 @@ internal fun ShelfTile(e: LibraryEntry, size: Dp, focused: Boolean, modifier: Mo
     val shape = RoundedCornerShape(size * 0.12f)
     Box(
         modifier.size(size)
-            .then(if (focused) Modifier.border(size * 0.022f, SHELF_RING, shape) else Modifier)
+            .shelfHighlight(focused, shape, width = size * 0.022f, fill = Color.Transparent)
             .clip(shape).background(SHELF_SURFACE)
             .semantics { contentDescription = e.title },
     ) {
@@ -885,7 +900,7 @@ private fun DockItem(
     val slop = with(density) { 12.dp.toPx() }
     var drag by remember { mutableStateOf(0f) }
     val scale by animateFloatAsState(
-        if (focused || drag != 0f) 1.1f else 1f,
+        if (focused && shelfFocusVisible() || drag != 0f) 1.1f else 1f,
         if (Motion.scale == 0f) androidx.compose.animation.core.snap<Float>() else androidx.compose.animation.core.spring<Float>(), label = "shelfDock",
     )
     val popout by androidx.compose.runtime.rememberUpdatedState(onPopout)
@@ -893,7 +908,7 @@ private fun DockItem(
     val shape = RoundedCornerShape(size * 0.26f)
     Box(
         Modifier.size(size).zIndex(if (drag != 0f) 2f else 0f).graphicsLayer { scaleX = scale; scaleY = scale; translationX = drag }
-            .then(if (focused || drag != 0f) Modifier.background(Color.White.copy(alpha = 0.08f), shape).border(2.dp, SHELF_RING, shape) else Modifier)
+            .shelfHighlight(focused, shape, dragging = drag != 0f)
             .clip(shape)
             .semantics { contentDescription = label }
             .focusProperties { canFocus = false }
@@ -1003,8 +1018,8 @@ private fun PopoutRow(
         Modifier.fillMaxWidth().bringIntoViewRequester(bring)
             .zIndex(if (drag != null) 1f else 0f).graphicsLayer { translationY = drag ?: 0f }
             .padding(horizontal = 10.dp, vertical = 2.dp)
-            .then(if (drag != null) Modifier.background(Color(0xFF303030), shape).border(2.dp, SHELF_RING, shape)
-                else if (focused && shelfFocusVisible()) Modifier.background(Color.White.copy(alpha = 0.08f), shape).border(2.dp, SHELF_RING, shape) else Modifier)
+            .shelfHighlight(focused, shape, dragging = drag != null,
+                fill = if (drag != null) Color(0xFF303030) else Color.White.copy(alpha = 0.08f))
             .clip(shape).then(focus)
             .onFocusChanged { focused = it.isFocused }
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onMenu)

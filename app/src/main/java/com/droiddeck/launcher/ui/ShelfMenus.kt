@@ -78,9 +78,8 @@ internal class ShelfMenuRow(
 private fun Modifier.menuAction(onClick: () -> Unit, role: Role = Role.Button): Modifier {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
-    val ring = MaterialTheme.colorScheme.primary
     return this.clip(shape)
-        .then(if (focused && shelfFocusVisible()) Modifier.background(ring.copy(alpha = 0.08f)).border(2.dp, ring, shape) else Modifier)
+        .shelfHighlight(focused, shape)
         .onFocusChanged { focused = it.isFocused }
         .controllerConfirm(onClick = onClick)
         .clickable(role = role, onClick = onClick)
@@ -110,8 +109,10 @@ internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String?
                         .menuAction(onDismiss).heightIn(min = 44.dp).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Box(Modifier.size(18.dp).border(1.dp, colors.onSurfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
-                        Text("B", fontSize = 11.sp, lineHeight = 12.sp, color = colors.onSurface)
+                    ShelfPrompts {
+                        Box(Modifier.size(18.dp).border(1.dp, colors.onSurfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
+                            Text("B", fontSize = 11.sp, lineHeight = 12.sp, color = colors.onSurface)
+                        }
                     }
                     Text(confirm ?: stringResource(R.string.common_cancel), fontSize = 14.sp, color = colors.onSurfaceVariant)
                 }
