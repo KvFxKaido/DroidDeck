@@ -3,12 +3,14 @@ package com.droiddeck.launcher.ui
 import android.app.ActivityManager
 import android.text.format.Formatter
 import android.view.KeyEvent
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -153,10 +155,12 @@ private fun DashboardContent(
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = if (scale > 1f) 32.dp else 16.dp)) {
         val limit = maxWidth.value.toInt().coerceAtLeast(1)
         val hint = SHELF_HINT_HEIGHT
-        val height = (maxHeight - hint).value.toInt().coerceAtLeast(1)
-        val density = LocalDensity.current
+        val availableHeight = (maxHeight - hint).value.toInt().coerceAtLeast(1)
+        val snapshot = remember(items, limit, availableHeight) { fitDashboard(items, limit, availableHeight) }
+        val height = snapshot.height
+        val base = LocalDensity.current
+        val density = remember(base, snapshot.scale) { Density(base.density * snapshot.scale, base.fontScale) }
         val display = LocalView.current.display?.displayId
-        val snapshot = remember(items, limit, height) { DashboardSnapshot(items, limit, height) }
         val editor = remember(ctx, snapshot, density, display, active, HomeWidgets.locked) {
             DashboardEditor(ctx, snapshot, landscape) { selected = it }
         }
@@ -165,7 +169,7 @@ private fun DashboardContent(
         val boxes = remember(snapshot, draft) {
             if (draft == null) snapshot.boxes else snapshot.preview(draft.id, draft.box)
         }
-        val extent = maxOf(snapshot.extent, boxes.values.maxOfOrNull { it.bottom } ?: 0)
+        val extent = maxOf(height, boxes.values.maxOfOrNull { it.bottom } ?: 0)
         val window = LocalWindowInfo.current
         LaunchedEffect(editor, window.isWindowFocused) {
             if (!window.isWindowFocused) editor.cancel()
@@ -255,7 +259,7 @@ private fun DashboardContent(
                     ShelfHint("B", R.string.shelf_back, close)
                 }
             }
-            Box(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = !editor.dragging)) {
+            DashboardSurface(density, scroll, extent > height && !editor.dragging) {
                 Box(
                     Modifier.fillMaxWidth().height(extent.dp)
                         .dashboardGestures(editor, active, LocalHapticFeedback.current),
@@ -273,7 +277,7 @@ private fun DashboardContent(
                                 active && current?.id == w.id, editor.editing, { selected = w.id; open(w.id) },
                             ) {
                                 if (card == null) {
-                                    Box(Modifier.fillMaxSize().widgetScale(scale)) {
+                                    Box(Modifier.fillMaxSize().widgetScale(scale * snapshot.scale)) {
                                         val openWidget by rememberUpdatedState { selected = w.id; open(w.id) }
                                         val hold = remember(editor, w.id) {
                                             editor.hostedHold(w.id, density.density) { openWidget() }
@@ -285,18 +289,21 @@ private fun DashboardContent(
                                     }
                                 } else BuiltInContent(card, label, s, bounds.width)
                             }
-                            if (editor.menu == w.id) DashboardMenu(w, label, card, editor, ::add)
+                            if (editor.menu == w.id) CompositionLocalProvider(LocalDensity provides base) {
+                                DashboardMenu(w, label, card, editor, ::add)
+                            }
                         }
                     }
                     if (editor.editing) {
                         Box(Modifier.matchParentSize().zIndex(3f).dashboardCursor(editor).pointerInput(Unit) {}) {
                             if (draft != null) {
                                 EditorOverlay(editor, draft, Modifier.fillMaxSize())
+                                val radius = (24f / snapshot.scale).dp
                                 for (handle in editor.limits.getValue(draft.id).handles) {
                                     if (handle.horizontal == 0) continue
                                     Box(
-                                        Modifier.offset(handle.x(draft.box).dp - 24.dp, handle.y(draft.box).dp - 24.dp)
-                                            .size(48.dp).systemGestureExclusion(),
+                                        Modifier.offset(handle.x(draft.box).dp - radius, handle.y(draft.box).dp - radius)
+                                            .size(radius * 2).systemGestureExclusion(),
                                     )
                                 }
                             }
@@ -341,6 +348,15 @@ private fun DashboardContent(
             WidgetPicker(22.dp, dashboard = true) { adding = null }
         }
         null -> Unit
+    }
+}
+
+@Composable
+private fun DashboardSurface(
+    density: Density, scroll: ScrollState, scrollable: Boolean, content: @Composable BoxScope.() -> Unit,
+) {
+    CompositionLocalProvider(LocalDensity provides density) {
+        Box(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = scrollable), content = content)
     }
 }
 

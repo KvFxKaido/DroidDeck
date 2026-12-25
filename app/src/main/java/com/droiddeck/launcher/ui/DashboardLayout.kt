@@ -53,10 +53,9 @@ private fun WidgetBox.fit(taken: Collection<WidgetBox>, widthDp: Int, heightDp: 
 internal fun dashboardLayout(
     items: List<Placed>, width: Int, height: Int, moving: Int? = null, drop: WidgetBox? = null,
 ): Map<Int, WidgetBox> {
-    val result = mutableMapOf<Int, WidgetBox>()
-    if (moving != null && drop != null) result[moving] = drop
+    val requested = mutableMapOf<Int, WidgetBox>()
     for (item in items.sortedBy { it.x == null }) {
-        if (item.id in result) continue
+        if (item.id == moving && drop != null) continue
         val w = minOf(item.widthDp, width)
         val h = item.heightDp
         val (left, top) = when (item.id) {
@@ -68,9 +67,28 @@ internal fun dashboardLayout(
         val x = ((width - w) * (item.x ?: left).coerceIn(0f, 1f)).roundToInt()
         val y = item.y?.let { (it * height).roundToInt().coerceAtLeast(0) }
             ?: ((height - h).coerceAtLeast(0) * top).roundToInt()
-        result[item.id] = WidgetBox(x, y, w, h).fit(result.values, width, height)
+        requested[item.id] = WidgetBox(x, y, w, h).within(width, height)
     }
-    return result
+
+    fun place(order: List<Int>, compact: Boolean = false): Map<Int, WidgetBox> {
+        val result = mutableMapOf<Int, WidgetBox>()
+        if (moving != null && drop != null) result[moving] = drop
+        for (id in order) {
+            val box = requested.getValue(id)
+            val target = if (compact) box.copy(x = 0, y = 0) else box
+            result[id] = target.fit(result.values, width, height)
+        }
+        return result
+    }
+
+    val preferred = place(requested.keys.toList())
+    if (preferred.values.all { it.bottom <= height }) return preferred
+    val largestFirst = requested.entries.sortedByDescending { (_, box) -> box.width * box.height }.map { it.key }
+    val reordered = place(largestFirst)
+    if (reordered.values.all { it.bottom <= height }) return reordered
+    return listOf(preferred, reordered, place(largestFirst, compact = true)).minBy { boxes ->
+        boxes.values.maxOf { it.bottom }
+    }
 }
 
 internal fun positionedWidgets(items: List<Placed>, boxes: Map<Int, WidgetBox>, width: Int, height: Int) =

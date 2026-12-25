@@ -141,4 +141,51 @@ class DashboardLayoutTest {
         val narrow = DashboardSnapshot(items, 300, 680)
         assertEquals(367, narrow.result(10, narrow.boxes.getValue(10).copy(y = 50)).last().widthDp)
     }
+
+    @Test fun staleScrollOffsetsReturnToTheViewportWithoutChangingSavedGeometry() {
+        val widgets = listOf(Placed(1, 200, 70, 0.5f, 3.5f), Placed(2, 220, 100, 0f, 0f))
+        val fit = fitDashboard(widgets, 420, 290)
+        assertEquals(1f, fit.scale, 0f)
+        assertEquals(WidgetBox(110, 220, 200, 70), fit.boxes[1])
+        assertEquals(widgets, fit.result(1, fit.boxes.getValue(1)))
+        assertEquals(290, fit.extent)
+    }
+
+    @Test fun orientationFitUsesOneScaleAndKeepsTheWholeBoardVisible() {
+        val wide = listOf(
+            Placed(1, 320, 80, 0.53f, 0.87f), Placed(2, 560, 360, 0.54f, 3.48f),
+            Placed(3, 240, 240, 0f, 2.43f), Placed(4, 127, 86, 0f, 0f),
+        )
+        val tall = listOf(
+            Placed(1, 320, 80, 0.5f, 0.87f), Placed(2, 560, 185, 0f, 0f),
+            Placed(3, 240, 240, 0.54f, 1.01f), Placed(4, 240, 240, 0.54f, 1.4f),
+        )
+        for ((widgets, width, height) in listOf(Triple(wide, 795, 239), Triple(wide, 1043, 520), Triple(tall, 342, 646))) {
+            val fit = fitDashboard(widgets, width, height)
+            checkLayout(fit.boxes, fit.width)
+            assertEquals(fit.height, fit.extent)
+            assertEquals(width.toFloat(), fit.width * fit.scale, 1f)
+            assertEquals(height.toFloat(), fit.height * fit.scale, 1f)
+            for (w in widgets) {
+                val b = fit.boxes.getValue(w.id)
+                assertEquals(w.widthDp, b.width)
+                assertEquals(w.heightDp, b.height)
+                assertTrue(b.bottom <= fit.height)
+            }
+            assertEquals(fit.boxes, dashboardLayout(positionedWidgets(widgets, fit.boxes, fit.width, fit.height), fit.width, fit.height))
+        }
+    }
+
+    @Test fun normalLayoutsStayInPlaceAndCrowdedLayoutsRemainReachable() {
+        val placed = listOf(Placed(1, 270, 80, 0.5f, 0.7f), Placed(2, 160, 110, 0.1f, 0.1f))
+        val fit = fitDashboard(placed, 450, 600)
+        assertEquals(1f, fit.scale, 0f)
+        assertEquals(WidgetBox(90, 420, 270, 80), fit.boxes[1])
+        assertEquals(WidgetBox(29, 60, 160, 110), fit.boxes[2])
+        val crowded = fitDashboard(List(7) { Placed(it, 280, 260) }, 300, 360)
+        checkLayout(crowded.boxes, crowded.width)
+        assertEquals(7, crowded.boxes.size)
+        assertTrue(crowded.extent > crowded.height)
+        assertEquals(crowded.boxes.values.maxOf { it.bottom }, crowded.extent)
+    }
 }
