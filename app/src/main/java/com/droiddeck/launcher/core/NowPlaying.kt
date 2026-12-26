@@ -37,7 +37,8 @@ object NowPlaying {
 
     var track by mutableStateOf<Track?>(null)
         private set
-    var cover by mutableStateOf<Bitmap?>(null)
+    /** A [Bitmap], or the web address of a picture. */
+    var cover by mutableStateOf<Any?>(null)
         private set
 
     private class Session {
@@ -134,6 +135,10 @@ object NowPlaying {
                     Base64.decode(line.substring(2), Base64.DEFAULT).takeIf { it.isNotEmpty() }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
                 }.getOrNull()
                 show { cover = image }
+            }
+            line.startsWith("U\t") -> {
+                val address = runCatching { decodeText(line.substring(2)) }.getOrNull()?.takeIf { it.startsWith("https://") }
+                show { cover = address }
             }
         }
     }

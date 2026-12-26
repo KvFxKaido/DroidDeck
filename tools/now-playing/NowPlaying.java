@@ -21,7 +21,8 @@ import java.util.List;
  * Reports what the phone is playing for as long as its input stays open. Run as the adb shell user, which holds
  * MEDIA_CONTENT_CONTROL:
  *   CLASSPATH=<this dex> app_process / NowPlaying [package to leave out]
- * Lines out: "S" with tab separated fields for the track, "C" with its cover as a JPEG, "N" for nothing, "B" as a heartbeat.
+ * Lines out: "S" with tab separated fields for the track, "C" with its cover as a JPEG, "U" with a web address for the cover
+ * when the app shares no picture, "N" for nothing, "B" as a heartbeat.
  * Lines in: toggle, next, previous. Built into app/src/main/res/raw/now_playing.bin by tools/now-playing/build.sh.
  */
 public final class NowPlaying {
@@ -176,7 +177,7 @@ public final class NowPlaying {
         boolean moved = before == null || !before.getSessionToken().equals(current.getSessionToken());
         if (!metadataChanged && !moved && sentCover != null) return;
         String cover = cover(data);
-        if (!cover.equals(sentCover)) send("C\t" + cover);
+        if (!cover.equals(sentCover)) send(cover);
         sentCover = cover;
     }
 
@@ -184,13 +185,23 @@ public final class NowPlaying {
         Bitmap art = data.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (art == null) art = data.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (art == null) art = data.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-        if (art == null) return "";
+        if (art == null) return address(data);
         float scale = Math.min(1f, (float) COVER / Math.max(art.getWidth(), art.getHeight()));
         Bitmap small = scale == 1f ? art : Bitmap.createScaledBitmap(art,
             Math.max(1, Math.round(art.getWidth() * scale)), Math.max(1, Math.round(art.getHeight() * scale)), true);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         small.compress(Bitmap.CompressFormat.JPEG, 88, out);
-        return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+        return "C\t" + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+    }
+
+    private static String address(MediaMetadata data) {
+        for (String key : new String[] {
+            MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,
+        }) {
+            String uri = data.getString(key);
+            if (uri != null && uri.startsWith("https://")) return "U\t" + encode(uri);
+        }
+        return "C\t";
     }
 
     private static String encode(String value) {

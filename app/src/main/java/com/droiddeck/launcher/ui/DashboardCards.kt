@@ -91,11 +91,11 @@ internal fun DashboardLastPlayed(entry: LibraryEntry?, selected: Boolean) {
     )
 }
 
-/** Three lines of the clock's lettering, with a cover that slides in beside them while [selected]. */
+/** Three lines of the clock's lettering, with a cover that slides in beside them while [selected]. [coverAspect] is its width over its height. */
 @Composable
 internal fun ThinCard(
     label: String, name: String, subtitle: String?, selected: Boolean,
-    cover: (@Composable (Dp) -> Unit)?, footer: (@Composable () -> Unit)? = null,
+    cover: (@Composable (Dp) -> Unit)?, footer: (@Composable () -> Unit)? = null, coverAspect: Float = 1f,
 ) {
     val context = LocalContext.current
     val font = remember { ClockFont.get(context) }
@@ -103,8 +103,8 @@ internal fun ThinCard(
     val strong = thin.copy(fontWeight = if (font == null) FontWeight.Light else FontWeight.Bold)
     val shift by animateFloatAsState(if (selected && cover != null) 1f else 0f, Motion.tw(220), label = "Card cover")
     BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.CenterStart) {
-        val side = minOf(maxHeight, maxWidth * 0.36f)
-        val gap = side * 0.16f
+        val side = minOf(maxHeight * coverAspect, maxWidth * if (coverAspect > 1f) 0.44f else 0.36f)
+        val gap = side / coverAspect * 0.16f
         // The text keeps the size that fits beside the cover, so selecting the card moves it without resizing it.
         val room = if (cover == null) maxWidth else maxWidth - side - gap
         val measurer = rememberTextMeasurer()
