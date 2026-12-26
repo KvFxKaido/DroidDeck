@@ -166,7 +166,7 @@ class HomeWidgetsTest {
         assertEquals(wide, HomeWidgets.dashboard(Layout.LANDSCAPE))
         HomeWidgets.positionDashboard(context, listOf(Placed(-2, 186, 120)), Layout.PORTRAIT)
         HomeWidgets.resize(context, -2, 320, 160, Layout.LANDSCAPE)
-        HomeWidgets.addBuiltIn(context, BuiltIn.SYSTEM)
+        HomeWidgets.addBuiltIn(context, Layout.PORTRAIT, BuiltIn.SYSTEM)
         HomeWidgets.reload(context)
         assertEquals(listOf(Placed(-2, 186, 120), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(Layout.PORTRAIT))
         assertEquals(listOf(wide.single().copy(widthDp = 320), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(Layout.LANDSCAPE))
@@ -193,13 +193,34 @@ class HomeWidgetsTest {
         val tv = listOf(Placed(-2, 520, 300, 0f, 0f))
         HomeWidgets.commitDashboard(context, Layout.TV, landscape, tv)
         assertTrue(!HomeWidgets.canUndo(Layout.LANDSCAPE))
-        HomeWidgets.addBuiltIn(context, BuiltIn.SYSTEM)
+        HomeWidgets.addBuiltIn(context, Layout.PORTRAIT, BuiltIn.SYSTEM)
         HomeWidgets.reload(context)
         assertEquals(tv + BuiltIn.SYSTEM.placed(), HomeWidgets.dashboard(Layout.TV))
         assertEquals(phone + BuiltIn.SYSTEM.placed(), HomeWidgets.dashboard(Layout.LANDSCAPE))
         assertEquals(listOf(Placed(-2, 210, 140), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(Layout.PORTRAIT))
         HomeWidgets.remove(context, -2)
         for (layout in Layout.entries) assertEquals(listOf(BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(layout))
+    }
+
+    @Test fun aWidgetShownOnlyOnTheTvStaysOffThePhoneAndKeepsItsPlaceThere() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("home_launcher", Context.MODE_PRIVATE).edit().clear()
+            .putString("dashboard_widgets", """[{"id":-2,"w":210,"h":140},{"id":-3,"w":236,"h":144}]""").commit()
+        HomeWidgets.reload(context)
+        HomeWidgets.showOnlyHere(context, Layout.TV, -2, true)
+        HomeWidgets.reload(context)
+        assertTrue(HomeWidgets.onlyHere(Layout.TV, -2))
+        assertTrue(!HomeWidgets.onlyHere(Layout.LANDSCAPE, -2))
+        assertEquals(listOf(-2, -3), HomeWidgets.visible(Layout.TV).map { it.id })
+        for (phone in listOf(Layout.PORTRAIT, Layout.LANDSCAPE)) assertEquals(listOf(-3), HomeWidgets.visible(phone).map { it.id })
+        val shown = HomeWidgets.visible(Layout.PORTRAIT)
+        HomeWidgets.commitDashboard(context, Layout.PORTRAIT, shown, shown.map { it.copy(x = 0.5f, y = 0.5f) })
+        HomeWidgets.reload(context)
+        assertEquals(listOf(-3), HomeWidgets.visible(Layout.PORTRAIT).map { it.id })
+        assertEquals(0.5f, HomeWidgets.visible(Layout.PORTRAIT).single().x)
+        HomeWidgets.addBuiltIn(context, Layout.PORTRAIT, BuiltIn.DOWNLOADS)
+        for (layout in Layout.entries) assertEquals(listOf(-2, -3), HomeWidgets.visible(layout).map { it.id })
+        assertEquals(Placed(-2, 210, 140), HomeWidgets.visible(Layout.PORTRAIT).first())
     }
 
     @Test fun dockOrdersSurviveReloadAndShareAddedAndRemovedShortcuts() {
@@ -227,7 +248,7 @@ class HomeWidgetsTest {
         prefs.edit().clear().commit()
         HomeWidgets.reload(context)
         val original = HomeWidgets.dashboard
-        assertEquals(BuiltIn.entries.map { it.placed() }, original)
+        assertEquals(BuiltIn.initial.map { it.placed() }, original)
         val id = original.first().id
         HomeWidgets.move(context, id, 1)
         HomeWidgets.resize(context, id, 312, 200)
@@ -248,7 +269,7 @@ class HomeWidgetsTest {
         for (w in original) HomeWidgets.remove(context, w.id)
         assertTrue(HomeWidgets.dashboard.isEmpty())
         assertEquals("[]", prefs.getString("dashboard_widgets", null))
-        repeat(2) { HomeWidgets.addBuiltIn(context, BuiltIn.SYSTEM) }
+        repeat(2) { HomeWidgets.addBuiltIn(context, Layout.PORTRAIT, BuiltIn.SYSTEM) }
         assertEquals(listOf(BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard)
         assertTrue(HomeWidgets.widgets.isEmpty())
         assertTrue(!prefs.contains("widgets"))
@@ -290,7 +311,7 @@ class HomeWidgetsTest {
         HomeWidgets.lockLayout(ctx, true)
         HomeWidgets.reload(ctx)
         HomeWidgets.remove(ctx, original.last().id)
-        HomeWidgets.addBuiltIn(ctx, BuiltIn.SOUNDTRACK)
+        HomeWidgets.addBuiltIn(ctx, Layout.PORTRAIT, BuiltIn.SOUNDTRACK)
         HomeWidgets.commitDashboard(ctx, Layout.PORTRAIT, original.drop(1), changed.drop(1))
         assertEquals(original.drop(1), HomeWidgets.dashboard)
         HomeWidgets.lockLayout(ctx, false)

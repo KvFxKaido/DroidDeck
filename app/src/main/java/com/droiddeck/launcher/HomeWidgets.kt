@@ -30,13 +30,17 @@ import kotlin.math.roundToInt
 object HomeWidgets {
     data class Placed(
         val id: Int, val widthDp: Int, val heightDp: Int, val x: Float? = null, val y: Float? = null,
-        val minCanvasWidth: Int = 0, val minCanvasHeight: Int = 0,
+        val minCanvasWidth: Int = 0, val minCanvasHeight: Int = 0, val hidden: Boolean = false,
     )
 
-    enum class BuiltIn(val id: Int, val width: Int) {
-        SOUNDTRACK(-1, 300), DOWNLOADS(-2, 212), SYSTEM(-3, 236);
+    enum class BuiltIn(val id: Int, val width: Int, val height: Int = 144) {
+        SOUNDTRACK(-1, 300), DOWNLOADS(-2, 212), SYSTEM(-3, 236), CLOCK(-4, 300, 220);
 
-        fun placed() = Placed(id, width, 144)
+        fun placed() = Placed(id, width, height)
+
+        companion object {
+            val initial = entries - CLOCK
+        }
     }
 
     enum class Layout(val key: String) {
@@ -67,6 +71,7 @@ object HomeWidgets {
         private set
     private val arranged = mutableStateMapOf<Layout, List<Placed>>()
     fun dashboard(layout: Layout) = arranged[layout] ?: dashboard
+    fun visible(layout: Layout) = dashboard(layout).filterNot { it.hidden }
 
     private val undo = mutableStateMapOf<Layout, List<Placed>>()
     var locked by mutableStateOf(false)
@@ -93,10 +98,30 @@ object HomeWidgets {
     }
 
     fun commitDashboard(context: Context, layout: Layout, original: List<Placed>, result: List<Placed>) {
-        if (locked || original == result || original != dashboard(layout)) return
+        if (locked || original == result || original != visible(layout)) return
         if (original.map { it.id } != result.map { it.id }) return
-        save(context, result, true, layout)
-        undo[layout] = original
+        val before = dashboard(layout)
+        val changed = result.associateBy { it.id }
+        save(context, before.map { changed[it.id] ?: it }, true, layout)
+        undo[layout] = before
+    }
+
+    private fun others(layout: Layout) = Layout.entries.filter { (it == Layout.TV) != (layout == Layout.TV) }
+
+    fun onlyHere(layout: Layout, id: Int) = others(layout).all { other -> dashboard(other).any { it.id == id && it.hidden } }
+
+    /** The TV is one place and the phone, with both its orientations, the other. */
+    fun showOnlyHere(context: Context, layout: Layout, id: Int, only: Boolean) {
+        if (locked) return
+        undo.clear()
+        for (each in Layout.entries) {
+            val hidden = only && each in others(layout)
+            val items = dashboard(each).map { if (it.id == id) it.copy(hidden = hidden) else it }
+            if (each == Layout.PORTRAIT) dashboard = items else arranged[each] = items
+        }
+        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        for (each in Layout.entries) edit.putString(each.key, encode(dashboard(each)))
+        edit.apply()
     }
 
     private var pendingDashboard = false
@@ -269,6 +294,7 @@ object HomeWidgets {
                         o.optDouble("x").toFloat().takeIf { it.isFinite() },
                         o.optDouble("y").toFloat().takeIf { it.isFinite() },
                         o.optInt("minCanvasWidth", 0), o.optInt("minCanvasHeight", 0),
+                        o.optBoolean("hidden", false),
                     )
                 }
             }.getOrElse { return initial }
@@ -289,7 +315,7 @@ object HomeWidgets {
         val landscape = parse(Layout.LANDSCAPE.key, emptyList())
         arranged[Layout.LANDSCAPE] = landscape
         arranged[Layout.TV] = parse(Layout.TV.key, landscape)
-        dashboard = read(Layout.PORTRAIT.key, BuiltIn.entries.map { it.placed() })
+        dashboard = read(Layout.PORTRAIT.key, BuiltIn.initial.map { it.placed() })
         arrange(dashboard)
     }
 
@@ -478,8 +504,10 @@ object HomeWidgets {
         save(context, (if (target) dashboard else widgets) + Placed(id, w, h), target)
     }
 
-    fun addBuiltIn(context: Context, card: BuiltIn) {
-        if (!locked && dashboard.none { it.id == card.id }) save(context, dashboard + card.placed(), true)
+    fun addBuiltIn(context: Context, layout: Layout, card: BuiltIn) {
+        if (locked) return
+        if (dashboard.none { it.id == card.id }) save(context, dashboard + card.placed(), true)
+        else if (visible(layout).none { it.id == card.id }) showOnlyHere(context, layout, card.id, false)
     }
 
     private fun edit(context: Context, id: Int, layout: Layout = Layout.PORTRAIT, change: (List<Placed>) -> List<Placed>) {
@@ -491,7 +519,7 @@ object HomeWidgets {
     }
 
     fun positionDashboard(context: Context, items: List<Placed>, layout: Layout = Layout.PORTRAIT) {
-        commitDashboard(context, layout, dashboard(layout), items)
+        commitDashboard(context, layout, visible(layout), items)
     }
 
     fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int, layout: Layout = Layout.PORTRAIT) {
@@ -547,6 +575,7 @@ object HomeWidgets {
             if (w.x != null && w.y != null) entry.put("x", w.x.toDouble()).put("y", w.y.toDouble())
             if (w.minCanvasWidth > 0) entry.put("minCanvasWidth", w.minCanvasWidth)
             if (w.minCanvasHeight > 0) entry.put("minCanvasHeight", w.minCanvasHeight)
+            if (w.hidden) entry.put("hidden", true)
             array.put(entry)
         }
         return array.toString()

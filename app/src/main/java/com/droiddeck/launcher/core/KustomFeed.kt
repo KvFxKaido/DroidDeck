@@ -2,6 +2,9 @@ package com.droiddeck.launcher.core
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.droiddeck.launcher.HomeApp
 
 /** Sends the last game opened from the Shelf to KWGT, where a widget reads it with `$br(droiddeck, game)$`. */
@@ -19,6 +22,7 @@ internal object KustomFeed {
     class Opening(val key: String, val title: String, val engine: String)
 
     private var opening: Opening? = null
+    private var game by mutableStateOf<String?>(null)
 
     fun appKey(app: HomeApp.LaunchableApp) = "app:${app.packageName}/${app.className}"
 
@@ -32,6 +36,8 @@ internal object KustomFeed {
         if (on) resend(context)
     }
 
+    fun lastGame(context: Context): String? = game ?: prefs(context).getString("game", null)?.takeIf { it.isNotBlank() }
+
     fun opening(next: Opening?) {
         opening = next
     }
@@ -40,6 +46,7 @@ internal object KustomFeed {
         val values = values(opening, key, now) ?: return
         opening = null
         prefs(context).edit().apply { values.forEach { (name, value) -> putString(name, value) } }.apply()
+        game = values["game"]
         if (enabled(context)) send(context, values)
     }
 

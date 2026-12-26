@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DashboardLayoutTest {
-    private val items = BuiltIn.entries.map { it.placed() } + Placed(10, 367, 284)
+    private val items = BuiltIn.initial.map { it.placed() } + Placed(10, 367, 284)
 
     private fun checkLayout(boxes: Map<Int, WidgetBox>, width: Int) {
         for ((id, box) in boxes) {
