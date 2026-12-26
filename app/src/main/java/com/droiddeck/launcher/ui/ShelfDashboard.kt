@@ -170,7 +170,7 @@ private fun DashboardContent(
     remember(ctx) { HomeWidgets.load(ctx) }
     val items = HomeWidgets.visible(layout)
     val available = BuiltIn.entries.filter { card -> items.none { it.id == card.id } }
-    val music = rememberMusic(s, active && items.any { it.id == BuiltIn.SOUNDTRACK.id })
+    val music = rememberMusic(s.soundtracks, s.androidApps, active && items.any { it.id == BuiltIn.SOUNDTRACK.id })
     var adding by remember { mutableStateOf<AddStep?>(null) }
     var selected by remember { mutableStateOf(items.firstOrNull()?.id) }
     var previousSize by remember { mutableStateOf(items.size) }

@@ -4,11 +4,17 @@ import android.app.ActivityManager
 import android.hardware.display.DisplayManager
 import android.view.Display
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.droiddeck.launcher.TvOutput
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -94,6 +100,52 @@ class DualScreenPanelDockedTest {
         render(dimming = true)
         compose.onNodeWithTag("companion-quit").assertIsDisplayed()
         compose.onNodeWithTag("companion-dim").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w827dp-h374dp-land")
+    fun theMusicBarFitsUnderTheGameAndLeavesTheTvAlone() {
+        dock()
+        val owner = showPanel()
+        DualScreenPanel.yieldTo(10, true)
+        val pressed = mutableListOf<String>()
+        val music = Music(
+            "Song (feat. A)", "Artist", true, 200_000, "YT Music", null, { 50_000 },
+            { pressed += "toggle" }, { pressed += "previous" }, { pressed += "next" },
+        )
+        val running = mutableStateOf<String?>(null)
+        val tile = CompanionTile("A Game With a Name Long Enough to Need a Second Line on the Phone", null, null, 1L, {}, {})
+        compose.setContent {
+            DroidDeckTheme {
+                val model = DualPanelModel(listOf("steam", "games"), "steam", emptySet(), 0, running.value, "dark", 100, {}, {})
+                ShelfCompanionPanel(model, tile, null, music)
+            }
+        }
+        for (game in listOf(null, "Game")) {
+            running.value = game
+            compose.waitForIdle()
+            compose.onNodeWithText("Song").assertIsDisplayed()
+            compose.onNodeWithTag("companion-play").assertIsDisplayed().assertHeightIsEqualTo(56.dp)
+            compose.onNodeWithTag("companion-tab-games").assertIsDisplayed()
+        }
+        compose.onNodeWithTag("companion-resume").assertIsDisplayed()
+        for (label in listOf("Previous", "Pause", "Next")) compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
+        assertEquals(listOf("previous", "toggle", "next"), pressed)
+        assertFalse(owner.hasMovedToFront())
+    }
+
+    @Test
+    @Config(qualifiers = "w827dp-h374dp-land")
+    fun theMusicBarLeavesTheTabsTheirHeight() {
+        dock()
+        val keys = listOf("steam", "games", "stores", "downloads", "desktop", "android-apps", "settings", "updates", "storage")
+        val music = Music("Song", "Artist", true, 200_000, null, null, { 0 }, {}, {}, {})
+        compose.setContent {
+            DroidDeckTheme { DualPanelContent(DualPanelModel(keys, "steam", emptySet(), 0, null, "dark", 100, {}, {}), null, music) }
+        }
+        compose.onNodeWithTag("phone-music").assertIsDisplayed()
+        compose.onNodeWithTag("dual-agent-chat").assertIsDisplayed()
+        for (key in keys) compose.onNodeWithTag("dual-rail-$key").assertIsDisplayed().assertHeightIsAtLeast(64.dp)
     }
 
     @Test fun quitStaysOfferedForAnAppLeftBehindTheFrontEnd() {

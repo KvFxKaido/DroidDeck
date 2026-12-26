@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -50,7 +51,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.R
+import com.droiddeck.launcher.frontend.Library
 
 class DualPanelModel(
     val keys: List<String>,
@@ -64,6 +67,8 @@ class DualPanelModel(
     val onResume: () -> Unit,
     val title: String = selected,
     val moreDownloads: Int = 0,
+    val soundtracks: List<Library.SteamGame> = emptyList(),
+    val androidApps: List<HomeApp.LaunchableApp> = emptyList(),
 )
 
 object DualScreenPanel {
@@ -358,12 +363,13 @@ class DualScreenActivity : ComponentActivity() {
             val request = DualScreenPanel.typing
             val typingOn = request != null && DualScreenPanel.typingShown
             LaunchedEffect(typingOn) { acceptFocus(typingOn) }
+            val music = if (dimming && model != null) rememberMusic(model.soundtracks, model.androidApps, true) else null
             DroidDeckTheme(model?.theme, appScale = model?.appScale ?: com.droiddeck.launcher.core.AppUiPrefs.DEFAULT_SCALE) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     if (request != null && typingOn) TypingPanel(request) { if (DualScreenPanel.typing === request) DualScreenPanel.finishTyping() }
                     // An app that is not a game (YouTube, a browser) on the TV gets the default panel, not the game companion.
-                    else if (model != null && ShelfCompanion.shown && CompanionQuit.app?.game != false) ShelfCompanionPanel(model, ShelfCompanion.focused, dim.takeIf { dimming })
-                    else if (model != null) DualPanelContent(model, dim.takeIf { dimming })
+                    else if (model != null && ShelfCompanion.shown && CompanionQuit.app?.game != false) ShelfCompanionPanel(model, ShelfCompanion.focused, dim.takeIf { dimming }, music)
+                    else if (model != null) DualPanelContent(model, dim.takeIf { dimming }, music)
                     PhoneDimCover(dim)
                 }
             }
@@ -460,7 +466,7 @@ class DualScreenActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun DualPanelContent(model: DualPanelModel, dim: PhoneDim? = null) {
+internal fun DualPanelContent(model: DualPanelModel, dim: PhoneDim? = null, music: Music? = null) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pal = LocalPalette.current
@@ -497,9 +503,17 @@ internal fun DualPanelContent(model: DualPanelModel, dim: PhoneDim? = null) {
                 }
             }
         }
-        if (model.running != null) {
+        val docked = com.droiddeck.launcher.TvOutput.docked(context)
+        if (docked && LabAgentReach.petNeedsPermission) Text(
+            stringResource(R.string.lab_pet_float_hint), fontSize = 13.sp, color = colors.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button) { AgentPet.requestFloating(context) }
+                .testTag("dual-pet-float").padding(horizontal = 18.dp, vertical = 8.dp),
+        )
+        val bars = mutableListOf<@Composable (Modifier) -> Unit>()
+        if (model.running != null) bars += { modifier ->
             Row(
-                Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.good.copy(alpha = 0.18f))
+                modifier.height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.good.copy(alpha = 0.18f))
                     .clickable(role = Role.Button, onClick = model.onResume).testTag("dual-resume").padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -509,23 +523,24 @@ internal fun DualPanelContent(model: DualPanelModel, dim: PhoneDim? = null) {
                     color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        val docked = com.droiddeck.launcher.TvOutput.docked(context)
-        if (docked && LabAgentReach.petNeedsPermission) Text(
-            stringResource(R.string.lab_pet_float_hint), fontSize = 13.sp, color = colors.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button) { AgentPet.requestFloating(context) }
-                .testTag("dual-pet-float").padding(horizontal = 18.dp, vertical = 8.dp),
-        )
-        if (docked && !LabAgentReach.petOnPhone) Row(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.signal.copy(alpha = 0.16f))
-                .clickable(role = Role.Button) { LabAgentReach.openChat(context) }
-                .testTag("dual-agent-chat").padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(pal.signal))
-            Spacer(Modifier.size(12.dp))
-            Text(stringResource(R.string.lab_agent_on_phone), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (music != null) bars += { modifier -> PhoneMusicBar(music, modifier) }
+        if (docked && !LabAgentReach.petOnPhone) bars += { modifier ->
+            Row(
+                modifier.height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.signal.copy(alpha = 0.16f))
+                    .clickable(role = Role.Button) { LabAgentReach.openChat(context) }
+                    .testTag("dual-agent-chat").padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(pal.signal))
+                Spacer(Modifier.size(12.dp))
+                Text(stringResource(R.string.lab_agent_on_phone), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        for (row in bars.chunked(if (LocalConfiguration.current.screenWidthDp >= 600) 2 else 1)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (bar in row) bar(Modifier.weight(1f))
+            }
         }
     }
 }
@@ -577,7 +592,7 @@ internal fun PanelClock() {
 internal fun DualPanelPublisher(s: FrontEndState, selected: String, title: String, onSelect: (String) -> Unit, a: FrontEndActions) {
     val keys = navigationKeys(s)
     val badges = keys.filter { railBadge(s, it) }.toSet()
-    val model = DualPanelModel(keys, selected, badges, s.storeDownloadsActive, s.running, s.theme, s.appScale, onSelect, a.onResume, title, railCount(s, NavTabs.MORE))
+    val model = DualPanelModel(keys, selected, badges, s.storeDownloadsActive, s.running, s.theme, s.appScale, onSelect, a.onResume, title, railCount(s, NavTabs.MORE), s.soundtracks, s.androidApps)
     androidx.compose.runtime.SideEffect { DualScreenPanel.model = model }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { DualScreenPanel.model = null } }
 }
