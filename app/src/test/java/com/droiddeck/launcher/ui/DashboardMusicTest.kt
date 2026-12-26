@@ -37,6 +37,13 @@ class DashboardMusicTest {
         assertEquals("out", step(MusicControl.NEXT, ShelfCommand.RIGHT))
     }
 
+    @Test fun albumArtIsSquareAndVideoPicturesAreWide() {
+        assertEquals(1f, coverAspect(576f, 576f))
+        assertEquals(16f / 9f, coverAspect(480f, 360f))
+        assertEquals(16f / 9f, coverAspect(1280f, 720f))
+        assertEquals(1f, coverAspect(Float.NaN, Float.NaN))
+    }
+
     @Test fun aTrackIsReadAndItsPositionRunsOn() {
         val track = NowPlaying.parseTrack("S\tapp\t1\t200000\tTitle\tArtist\t10000\t5000\t1.0") { it }!!
         assertEquals("Title" to "Artist", track.title to track.artist)

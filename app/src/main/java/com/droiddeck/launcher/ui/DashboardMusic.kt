@@ -1,5 +1,6 @@
 package com.droiddeck.launcher.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.R
 import com.droiddeck.launcher.core.NowPlaying
@@ -58,6 +61,11 @@ private val GUESTS = Regex("\\s*[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring)\\s[^)\\]
 
 /** "Worth Something (feat. Someone)" without the guests, which the card has no room for. */
 internal fun songTitle(title: String): String = title.replace(GUESTS, "").trim().ifEmpty { title.trim() }
+
+private const val WIDE = 16f / 9f
+
+/** Album art is square. A video's picture is shown 16:9, which also cuts the black bars off YouTube's 4:3 ones. */
+internal fun coverAspect(width: Float, height: Float): Float = if (width > height * 1.2f) WIDE else 1f
 
 internal enum class MusicSource { SOUNDTRACK, APP }
 
@@ -150,17 +158,32 @@ internal fun DashboardMusic(music: Music?, s: FrontEndState, selected: Boolean, 
         ThinCard(stringResource(R.string.rail_soundtracks), name, null, selected, cover = album?.art?.let { { size -> MusicCover(it, size) } })
         return
     }
+    val aspect = rememberCoverAspect(music.cover)
     val state = stringResource(if (music.playing) R.string.dashboard_now_playing else R.string.dashboard_paused)
     ThinCard(
         if (selected && music.app != null) "$state \u00B7 ${music.app.label}" else state, songTitle(music.title), music.artist, selected,
-        cover = music.cover?.let { { size -> MusicCover(it, size) } },
-        footer = { MusicControls(music, control) },
+        cover = music.cover?.let { { width -> MusicCover(it, width, aspect) } },
+        footer = { MusicControls(music, control) }, coverAspect = aspect,
     )
 }
 
+/** Loads a picture that is only an address before the card is selected, so its shape is known when it slides in. */
 @Composable
-private fun MusicCover(model: Any, size: Dp) {
-    AsyncImage(model, null, Modifier.size(size).clip(RoundedCornerShape(size * 0.12f)), contentScale = ContentScale.Crop)
+private fun rememberCoverAspect(cover: Any?): Float {
+    val context = LocalContext.current
+    var aspect by remember(cover) { mutableStateOf((cover as? Bitmap)?.let { coverAspect(it.width.toFloat(), it.height.toFloat()) } ?: 1f) }
+    LaunchedEffect(cover) {
+        if (cover !is String) return@LaunchedEffect
+        val picture = context.imageLoader.execute(ImageRequest.Builder(context).data(cover).build()).drawable ?: return@LaunchedEffect
+        aspect = coverAspect(picture.intrinsicWidth.toFloat(), picture.intrinsicHeight.toFloat())
+    }
+    return aspect
+}
+
+@Composable
+private fun MusicCover(model: Any, width: Dp, aspect: Float = 1f) {
+    val height = width / aspect
+    AsyncImage(model, null, Modifier.size(width, height).clip(RoundedCornerShape(height * 0.12f)), contentScale = ContentScale.Crop)
 }
 
 private val PHONE_BAR = 56.dp
