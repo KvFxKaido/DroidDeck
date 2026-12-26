@@ -126,6 +126,7 @@ private val floating = setOf(BuiltIn.CLOCK, BuiltIn.LAST_PLAYED, BuiltIn.SEARCH,
 
 internal class DashboardInput {
     var pageLocked by mutableStateOf(false)
+    var marked by mutableStateOf(false)
     var handle: ((KeyEvent) -> Boolean)? = null
     var back: (() -> Unit)? = null
 }
@@ -266,14 +267,17 @@ private fun DashboardContent(
             }
             return true
         }
+        val marked = active && !editor.editing && shelfFocusVisible()
         SideEffect {
             input.pageLocked = blocked || editor.editing
+            input.marked = marked && current != null
             input.handle = ::handle
             input.back = { if (!blocked) back() }
         }
         DisposableEffect(input) {
             onDispose {
                 input.pageLocked = false
+                input.marked = false
                 input.handle = null
                 input.back = null
             }
@@ -328,7 +332,6 @@ private fun DashboardContent(
                     Modifier.fillMaxWidth().height(extent.dp)
                         .dashboardGestures(editor, active, LocalHapticFeedback.current),
                 ) {
-                    val marked = active && !editor.editing && shelfFocusVisible()
                     items.forEach { w ->
                         key(w.id) {
                             val card = BuiltIn.entries.find { it.id == w.id }
@@ -449,15 +452,21 @@ private fun Modifier.widgetScale(scale: Float): Modifier = if (scale == 1f) this
     }
 }
 
-/** Darkens what the card draws and leaves the wallpaper around it alone; lower alpha would show the ribbon through covers. */
-private fun Modifier.dimContent(shade: () -> Float) = drawWithContent {
-    val light = 1f - shade()
-    if (light == 1f) return@drawWithContent drawContent()
-    drawIntoCanvas { canvas ->
-        val dim = Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(light, light, light, 1f) }) }
-        canvas.saveLayer(size.toRect(), dim)
-        drawContent()
-        canvas.restore()
+/** Darkens what is drawn and leaves the wallpaper around it alone; lower alpha would show the ribbon through covers. */
+@Composable
+internal fun Modifier.dimContent(dimmed: Boolean): Modifier {
+    val shade by androidx.compose.animation.core.animateFloatAsState(
+        if (dimmed) 0.55f else 0f, Motion.tw(200), label = "Shelf dim",
+    )
+    return drawWithContent {
+        val light = 1f - shade
+        if (light == 1f) return@drawWithContent drawContent()
+        drawIntoCanvas { canvas ->
+            val dim = Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(light, light, light, 1f) }) }
+            canvas.saveLayer(size.toRect(), dim)
+            drawContent()
+            canvas.restore()
+        }
     }
 }
 
@@ -471,15 +480,12 @@ private fun DashboardTile(
     val lift by androidx.compose.animation.core.animateFloatAsState(
         if (!highlight) 1f else if (outlined) 1.015f else 1.03f, Motion.tw(160), label = "Widget lift",
     )
-    val shade by androidx.compose.animation.core.animateFloatAsState(
-        if (dimmed) 0.55f else 0f, Motion.tw(200), label = "Widget dim",
-    )
     Box(
         modifier.zIndex(if (highlight) 1f else 0f)
             .graphicsLayer { scaleX = if (editing) 1f else lift; scaleY = scaleX }
             .shelfHighlight(outlined && !editing && selected, shape, fill = Color.White.copy(alpha = 0.06f))
             .clip(shape)
-            .dimContent { shade }
+            .dimContent(dimmed)
             .focusProperties { canFocus = false }
             .clickable(onClick = open),
         contentAlignment = Alignment.Center,

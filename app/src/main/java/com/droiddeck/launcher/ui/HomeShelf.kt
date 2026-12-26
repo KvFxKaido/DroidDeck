@@ -672,7 +672,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         }
         Row(
             Modifier.align(Alignment.BottomCenter).padding(bottom = bottomGap).height(dockHeight)
-                .horizontalScroll(scroll),
+                .dimContent(onWidgets && widgetInput.marked).horizontalScroll(scroll),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             slots.forEach { slot ->

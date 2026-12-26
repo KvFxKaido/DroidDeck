@@ -99,7 +99,7 @@ internal fun ShelfEngineChip(engine: ShelfEngine, tile: Dp, modifier: Modifier =
 internal fun ShelfFocusLine(title: String, engine: ShelfEngine?, modifier: Modifier = Modifier) {
     val shadow = TextStyle(shadow = Shadow(Color.Black, blurRadius = 8f))
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = shadow, modifier = Modifier.weight(1f, fill = false))
+        ShelfTitle(title, 15f, shadow.copy(fontWeight = FontWeight.SemiBold), Modifier.weight(1f, fill = false))
         if (engine != null) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(engine.kind.colour(), CircleShape))
             Text(engine.label(), color = Color(0xFFCFCFD5), fontSize = 14.sp, maxLines = 1, style = shadow)
