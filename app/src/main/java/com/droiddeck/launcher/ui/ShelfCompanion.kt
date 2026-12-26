@@ -144,14 +144,15 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
                     color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        val openPlayer = { if (music != null) DualScreenPanel.openPlayer(context, model, music) }
         if (model.running != null && music != null && LocalConfiguration.current.screenWidthDp >= 600) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 resume(Modifier.weight(1f))
-                PhoneMusicBar(music, Modifier.weight(1.4f))
+                PhoneMusicBar(music, Modifier.weight(1.4f), openPlayer)
             }
         } else {
             if (model.running != null) resume(Modifier.fillMaxWidth())
-            if (music != null) PhoneMusicBar(music, Modifier.fillMaxWidth())
+            if (music != null) PhoneMusicBar(music, Modifier.fillMaxWidth(), openPlayer)
         }
     }
 }

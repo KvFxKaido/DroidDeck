@@ -316,6 +316,20 @@ object DualScreenPanel {
         moveTaskToFront(context, task)
     }
 
+    /** Another app's player opens on this screen; the TV keeps what it shows. */
+    internal fun openPlayer(context: Context, model: DualPanelModel, music: Music) {
+        val app = music.app
+        if (app == null) {
+            model.onSelect("soundtracks")
+            bringOwnerToFront(context)
+            return
+        }
+        runCatching { HomeApp.launch(context, app, displayId.takeIf { it >= 0 }) }.onFailure {
+            android.util.Log.w("DualScreenPanel", "${app.packageName} did not open", it)
+            android.widget.Toast.makeText(context, context.getString(R.string.android_app_open_failed_primary, app.label), android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     internal fun reclaimFocus(context: Context) {
         val task = focusTask(true) ?: return
         dockLog("moves task $task to the front (reclaimFocus)")
@@ -523,7 +537,7 @@ internal fun DualPanelContent(model: DualPanelModel, dim: PhoneDim? = null, musi
                     color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (music != null) bars += { modifier -> PhoneMusicBar(music, modifier) }
+        if (music != null) bars += { modifier -> PhoneMusicBar(music, modifier) { DualScreenPanel.openPlayer(context, model, music) } }
         if (docked && !LabAgentReach.petOnPhone) bars += { modifier ->
             Row(
                 modifier.height(56.dp).clip(RoundedCornerShape(16.dp)).background(pal.signal.copy(alpha = 0.16f))

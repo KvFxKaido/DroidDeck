@@ -110,12 +110,11 @@ private val BuiltIn.icon get() = when (this) {
     BuiltIn.SEARCH -> Icons.Outlined.Search
 }
 
-private fun BuiltIn.confirmLabel(played: Boolean, music: Music?) = when (this) {
+private fun BuiltIn.confirmLabel(played: Boolean, music: Music?, control: MusicControl?) = when (this) {
     BuiltIn.LAST_PLAYED -> if (played) R.string.shelf_launch else R.string.shelf_games
     BuiltIn.SOUNDTRACK -> when {
-        music == null -> R.string.shelf_open
-        music.playing -> R.string.soundtracks_pause
-        else -> R.string.soundtracks_play
+        music == null || control == null && music.opens -> R.string.shelf_open
+        else -> music.label(control ?: MusicControl.TOGGLE)
     }
     BuiltIn.CLOCK -> R.string.shelf_games
     BuiltIn.DOWNLOADS, BuiltIn.SYSTEM, BuiltIn.SEARCH -> R.string.shelf_open
@@ -175,6 +174,8 @@ private fun DashboardContent(
     var selected by remember { mutableStateOf(items.firstOrNull()?.id) }
     var previousSize by remember { mutableStateOf(items.size) }
     val current = if (items.size > previousSize) items.last() else items.firstOrNull { it.id == selected } ?: items.firstOrNull()
+    val hasMusic = music != null
+    var control by remember(current?.id, active, hasMusic) { mutableStateOf<MusicControl?>(null) }
     SideEffect {
         previousSize = items.size
         selected = current?.id
@@ -234,7 +235,11 @@ private fun DashboardContent(
         }
         fun open(id: Int) {
             when (id) {
-                BuiltIn.SOUNDTRACK.id -> music?.toggle?.invoke() ?: ShelfState.leave("soundtracks")
+                BuiltIn.SOUNDTRACK.id -> when {
+                    music == null || music.own -> ShelfState.leave("soundtracks")
+                    music.app != null -> a.onAndroidApp(music.app, null)
+                    else -> music.toggle()
+                }
                 BuiltIn.DOWNLOADS.id -> ShelfState.leave("downloads")
                 BuiltIn.SYSTEM.id -> ShelfState.leave("storage")
                 BuiltIn.CLOCK.id -> close()
@@ -256,10 +261,22 @@ private fun DashboardContent(
             } else when (action) {
                 ShelfCommand.SWITCH -> add()
                 ShelfCommand.SETTINGS -> options()
-                ShelfCommand.CONFIRM -> if (shelfInput?.woke != true) selected?.let(::open) ?: add()
+                ShelfCommand.CONFIRM -> if (shelfInput?.woke != true) {
+                    val button = control
+                    if (button != null) music?.run(button) else selected?.let(::open) ?: add()
+                }
                 else -> {
+                    if (music != null && selected == BuiltIn.SOUNDTRACK.id) {
+                        val step = musicStep(control, action)
+                        if (!step.leaves) {
+                            control = step.control
+                            ShelfSounds.play(ShelfCue.MOVE)
+                            return true
+                        }
+                    }
                     val next = selected?.let { widgetNeighbor(boxes, it, action) }
                     if (next != null || action == ShelfCommand.DOWN) {
+                        control = null
                         ShelfSounds.play(ShelfCue.MOVE)
                         if (next != null) selected = next else dock()
                     }
@@ -319,7 +336,7 @@ private fun DashboardContent(
                             ShelfHint("B", R.string.shelf_back, close)
                             current?.id?.let { id ->
                                 val card = BuiltIn.entries.find { it.id == id }
-                                val label = if (card != null) card.confirmLabel(lastPlayed != null, music)
+                                val label = if (card != null) card.confirmLabel(lastPlayed != null, music, control)
                                     else if (remember(id, s.androidApps) { appOf(id) } != null) R.string.shelf_open else null
                                 if (label != null) ShelfHint("A", label, { open(id) })
                             }
@@ -364,7 +381,7 @@ private fun DashboardContent(
                                     BuiltIn.CLOCK -> DashboardClock(items.none { it.id == BuiltIn.LAST_PLAYED.id })
                                     BuiltIn.LAST_PLAYED -> DashboardLastPlayed(lastPlayed, marked && current?.id == w.id)
                                     BuiltIn.SEARCH -> DashboardSearch()
-                                    BuiltIn.SOUNDTRACK -> DashboardMusic(music, s, marked && current?.id == w.id)
+                                    BuiltIn.SOUNDTRACK -> DashboardMusic(music, s, marked && current?.id == w.id, control.takeIf { marked && current?.id == w.id })
                                     else -> BuiltInContent(card, label, s)
                                 }
                             }
