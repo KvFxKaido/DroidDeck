@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.TvOutput
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -110,7 +111,7 @@ class DualScreenPanelDockedTest {
         DualScreenPanel.yieldTo(10, true)
         val pressed = mutableListOf<String>()
         val music = Music(
-            "Song (feat. A)", "Artist", true, 200_000, "YT Music", null, { 50_000 },
+            "Song (feat. A)", "Artist", true, 200_000, HomeApp.LaunchableApp("Player", "example.player", "Main", null), null, { 50_000 },
             { pressed += "toggle" }, { pressed += "previous" }, { pressed += "next" },
         )
         val running = mutableStateOf<String?>(null)
@@ -130,8 +131,20 @@ class DualScreenPanelDockedTest {
         }
         compose.onNodeWithTag("companion-resume").assertIsDisplayed()
         for (label in listOf("Previous", "Pause", "Next")) compose.onNodeWithContentDescription(label).assertIsDisplayed().performClick()
+        compose.onNodeWithTag("phone-music-open").assertIsDisplayed().performClick()
         assertEquals(listOf("previous", "toggle", "next"), pressed)
         assertFalse(owner.hasMovedToFront())
+    }
+
+    @Test fun droidDecksOwnPlayerOpensItsPageOnTheTv() {
+        dock()
+        val owner = showPanel()
+        DualScreenPanel.yieldTo(10, true)
+        val opened = mutableListOf<String>()
+        val model = DualPanelModel(listOf("steam"), "steam", emptySet(), 0, null, "dark", 100, { opened += it }, {})
+        DualScreenPanel.openPlayer(app, model, Music("Song", null, true, 0, null, null, { 0 }, {}, {}, {}, own = true))
+        assertEquals(listOf("soundtracks"), opened)
+        assertTrue(owner.hasMovedToFront())
     }
 
     @Test
