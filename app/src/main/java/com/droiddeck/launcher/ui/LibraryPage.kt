@@ -1304,6 +1304,7 @@ internal fun openPin(context: android.content.Context, pin: com.droiddeck.launch
     com.droiddeck.launcher.core.RedmagicPerformance.applyAppForGame(context, pin.info.`package`, pin.key, pin.label)
     runCatching {
         HomeApp.startShortcut(context, pin.info)
+        com.droiddeck.launcher.core.KustomFeed.launched(context, pin.key)
         val display = if (android.os.Build.VERSION.SDK_INT >= 30) context.findActivity()?.display?.displayId else null
         if (display != null && com.droiddeck.launcher.TvOutput.panelOnPhone(context, display)) CompanionQuit.launched(context, pin.info.`package`, pin.label)
     }.onFailure {

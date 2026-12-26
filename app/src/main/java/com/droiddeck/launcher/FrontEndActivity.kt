@@ -1218,7 +1218,12 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     private fun startAndSettle(
         game: Library.SteamGame, returnHome: Boolean, onHandled: () -> Unit, ticket: LaunchTicket, onSettled: () -> Unit,
     ) {
-        fun settle(started: Boolean) = if (started) onSettled() else launchCoordinator.releaseHandling(ticket)
+        fun settle(started: Boolean) {
+            if (started) {
+                com.droiddeck.launcher.core.KustomFeed.launched(this, game.launchKey)
+                onSettled()
+            } else launchCoordinator.releaseHandling(ticket)
+        }
         // Steam starts the game, so the session gets its trainers here, as in launchWithoutSteam.
         val app = applicationContext
         val folder = game.gameFiles?.path
@@ -1248,6 +1253,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     ): Boolean {
         if (SessionState.running && !SessionState.closing) {
             if (SessionState.mode != SessionService.MODE_STEAM) {
+                com.droiddeck.launcher.core.KustomFeed.opening(null)
                 android.widget.Toast.makeText(this, R.string.game_link_session_busy, android.widget.Toast.LENGTH_LONG).show()
                 return true
             }
@@ -1852,6 +1858,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                             val e = emulatorList.first { it.id == g.emulatorId }
                             if (!SessionPrefs.soundtracksIngame(this)) com.droiddeck.launcher.playback.SoundtrackController.pause(this)
                             launchProgram(e.program, Library.launchArgs(e.id, g.guestPath).toTypedArray(), game = com.droiddeck.launcher.ui.deckRomKey(e.id, g))
+                            com.droiddeck.launcher.core.KustomFeed.launched(this, com.droiddeck.launcher.ui.deckRomKey(e.id, g))
                         },
                         onThawSlot = { slot -> if (!SessionState.running) thawFrom(slot) },
                         onDiscardSlot = { slot -> discardFrozen(slot) },
@@ -2751,6 +2758,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         com.droiddeck.launcher.agent.AgentRemoteControl.ensure(this)
         com.droiddeck.launcher.input.ScufBridge.ensure(this)
         com.droiddeck.launcher.core.LabShortcutsRevive.ensure(this)
+        com.droiddeck.launcher.core.KustomFeed.resend(this)
         TvPad.watch(this)
         TvPad.sync(this)
         com.droiddeck.launcher.ui.CompanionQuit.returned(this)
@@ -3052,6 +3060,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             try {
                 // LauncherApps is not told which activity asks, so a Play pressed on the phone's panel names the TV itself.
                 HomeApp.launch(this, app, displayId ?: own.takeIf { onTv })
+                com.droiddeck.launcher.core.KustomFeed.launched(this, com.droiddeck.launcher.core.KustomFeed.appKey(app))
                 if (onTv && onOwnScreen) {
                     com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
                     com.droiddeck.launcher.input.StickPointer.opened(this, app.packageName)
@@ -3104,6 +3113,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             if (!SessionPrefs.soundtracksIngame(this)) com.droiddeck.launcher.playback.SoundtrackController.pause(this)
             com.droiddeck.launcher.core.RedmagicPerformance.applyAppForGame(this, launch.packageName, game.key, game.title)
             startActivity(intent)
+            com.droiddeck.launcher.core.KustomFeed.launched(this, game.key)
             if (TvOutput.panelOnPhone(this, display?.displayId ?: Display.DEFAULT_DISPLAY)) com.droiddeck.launcher.ui.CompanionQuit.launched(this, launch.packageName, target.label)
         } catch (e: Exception) {
             android.util.Log.w("AndroidRoms", "${launch.packageName}/${launch.activity}: $e")

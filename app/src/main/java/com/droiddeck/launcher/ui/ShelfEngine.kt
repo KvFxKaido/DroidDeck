@@ -65,15 +65,18 @@ internal fun EngineKind.colour(): Color = when (this) {
     EngineKind.PC -> Color(0xFF9A9AA2)
 }
 
-@Composable
-internal fun ShelfEngine.label(): String = name ?: stringResource(
-    when (kind) {
+private val EngineKind.labelRes: Int
+    get() = when (this) {
         EngineKind.PROTON -> R.string.home_shelf_engine_proton
         EngineKind.ANDROID -> R.string.home_shelf_engine_android
         EngineKind.CLOUD -> R.string.home_shelf_engine_cloud
         EngineKind.PC, EngineKind.EMULATOR -> R.string.home_shelf_engine_pc
-    },
-)
+    }
+
+@Composable
+internal fun ShelfEngine.label(): String = name ?: stringResource(kind.labelRes)
+
+internal fun ShelfEngine.label(context: android.content.Context): String = name ?: context.getString(kind.labelRes)
 
 /** The badge on the focused tile: a dot in the engine's colour and its name. */
 @Composable
