@@ -9,7 +9,7 @@ import android.text.format.DateUtils
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,21 +141,25 @@ private fun ThinLine(text: String, style: TextStyle, size: Float, alpha: Float =
     )
 }
 
-/** An outline in the dock's line weight that opens the phone's search. */
+/** A black bar that opens the phone's search. */
 @Composable
 internal fun DashboardSearch() {
     val context = LocalContext.current
-    val line = Color.White.copy(alpha = 0.75f)
+    val font = remember { ClockFont.get(context) }
     val voice = stringResource(R.string.dashboard_voice_search)
     BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+        val wide = maxWidth >= 190.dp
         Row(
-            Modifier.fillMaxWidth().height(minOf(maxHeight, 60.dp)).border(1.2.dp, line, CircleShape).padding(start = 18.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth().height(minOf(maxHeight, 60.dp)).background(Color.Black, CircleShape).padding(start = 18.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Canvas(Modifier.size(22.dp)) {
                 val u = size.width / 24f
                 drawCircle(Color.White, 6.5f * u, Offset(10.5f * u, 10.5f * u), style = Stroke(1.2.dp.toPx()))
                 drawLine(Color.White, Offset(15.3f * u, 15.3f * u), Offset(21f * u, 21f * u), 1.2.dp.toPx(), StrokeCap.Round)
+            }
+            Box(Modifier.weight(1f).padding(start = 11.dp)) {
+                if (wide) ThinLine(stringResource(R.string.dashboard_search).uppercase(), thinStyle(font), 18f, 0.75f)
             }
             Box(
                 Modifier.fillMaxHeight().aspectRatio(1f).clip(CircleShape).focusProperties { canFocus = false }
