@@ -202,10 +202,12 @@ private fun ShelfStack(
         ) {
             Column {
                 ShelfFilter(filter, onFilter)
-                Text(
-                    title, fontSize = font.sp, lineHeight = (font * 1.08f).sp, fontWeight = FontWeight.Medium,
-                    letterSpacing = (-font * 0.035f).sp, color = Color.White, style = detailStyle,
-                    maxLines = if (this@BoxWithConstraints.maxHeight < 200.dp) 2 else 3, overflow = TextOverflow.Ellipsis,
+                ShelfTitle(
+                    title, font,
+                    detailStyle.copy(
+                        lineHeight = (font * 1.08f).sp, fontWeight = FontWeight.Medium, letterSpacing = (-font * 0.035f).sp,
+                    ),
+                    lines = if (this@BoxWithConstraints.maxHeight < 200.dp) 2 else 3,
                 )
                 if (engine != null) Row(
                     Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),

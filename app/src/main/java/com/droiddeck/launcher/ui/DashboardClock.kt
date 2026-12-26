@@ -80,6 +80,20 @@ internal fun thinStyle(font: FontFamily?) = TextStyle(
     shadow = Shadow(Color.Black, blurRadius = 10f),
 )
 
+/** A game's title in the Dashboard cards' lettering, or in [plain] without the font. */
+@Composable
+internal fun ShelfTitle(title: String, size: Float, plain: TextStyle, modifier: Modifier = Modifier, lines: Int = 1) {
+    val context = LocalContext.current
+    val font = remember { ClockFont.get(context) }
+    Text(
+        if (font == null) title else title.uppercase(), modifier, color = Color.White, fontSize = size.sp,
+        style = if (font == null) plain else plain.copy(
+            fontFamily = font, fontWeight = FontWeight.Bold, letterSpacing = 0.sp, lineHeight = (size * THIN_LINE).sp,
+        ),
+        maxLines = lines, overflow = TextOverflow.Ellipsis,
+    )
+}
+
 @Composable
 internal fun rememberMinute(): LocalTime {
     val context = LocalContext.current
