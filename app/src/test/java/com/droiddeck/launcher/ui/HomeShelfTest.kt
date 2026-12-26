@@ -25,9 +25,11 @@ class HomeShelfTest {
     }
 
     @Test
-    fun watchPrefersYouTubesTvAppThenGoogleTv() {
+    fun watchPrefersSmartTubeThenYouTubesTvAppThenGoogleTv() {
+        val smartTube = "app.smarttube.fdroid"
         val youtube = "com.google.android.youtube.tv"
         val googleTv = "com.google.android.videos"
+        assertEquals(smartTube, watchPackage(listOf(googleTv, youtube, smartTube)))
         assertEquals(youtube, watchPackage(listOf(googleTv, youtube)))
         assertEquals(googleTv, watchPackage(listOf("com.google.android.youtube", googleTv)))
         assertEquals(null, watchPackage(listOf("com.google.android.youtube")))
