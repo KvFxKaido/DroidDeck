@@ -123,7 +123,7 @@ internal fun ThinCard(
             val wrapped = (2..MAX_LINES).map { lines ->
                 // Four percent under its share of the height, so rounding never drops the last line.
                 var size = minOf(byHeight * 0.96f / lines, longestWord)
-                while (size > byHeight * LABEL && measurer.measure(
+                while (size > minOf(byHeight * LABEL, SMALLEST) && measurer.measure(
                         big, strong.copy(fontSize = size.sp, lineHeight = (size * THIN_LINE).sp), maxLines = lines,
                         constraints = Constraints(maxWidth = width.toInt()),
                     ).hasVisualOverflow
