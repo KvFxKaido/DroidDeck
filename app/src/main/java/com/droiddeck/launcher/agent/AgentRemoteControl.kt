@@ -74,7 +74,7 @@ object AgentRemoteControl {
         val command = listOf("script", "-qfec", "${ClaudeCode.binary} remote-control --name ${name(app)}", "/dev/null")
         Thread({
             val child = try {
-                AgentHost.guest(app, command, WORKDIR).start()
+                AgentHost.guest(app, command, WORKDIR)
             } catch (e: Exception) {
                 Log.w(TAG, "could not start", e)
                 main.post { if (gen == generation) ended(app, gen, e.message ?: "could not start") }
