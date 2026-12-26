@@ -521,18 +521,6 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         lifecycle.addObserver(watch)
         onDispose { lifecycle.removeObserver(watch) }
     }
-    DisposableEffect(pager, watchApp?.packageName) {
-        val page = watchApp?.let { app ->
-            WatchBumpers.Page(app.packageName) { target ->
-                scope.launch {
-                    ShelfSounds.play(pageCues.turn(target, fromWatch = true))
-                    pager.scrollToPage(target.ordinal)
-                }
-            }
-        }
-        WatchBumpers.page = page
-        onDispose { if (WatchBumpers.page === page) WatchBumpers.page = null }
-    }
     val openWatch by rememberUpdatedState({ watchApp?.let { a.onAndroidApp(it, null) } })
     LaunchedEffect(pager, lifecycle) {
         var last: ShelfPage? = null

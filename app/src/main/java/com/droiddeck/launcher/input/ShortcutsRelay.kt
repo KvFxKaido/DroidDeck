@@ -138,8 +138,7 @@ class ShortcutsRelay : Service(), InputManager.InputDeviceListener {
         val claimed = java.util.concurrent.atomic.AtomicBoolean(false)
         val task = java.util.concurrent.FutureTask {
             claimed.compareAndSet(false, true) &&
-                (SystemKeyCapture.onKeyEvent(event) || HomeButtonShortcuts.onKeyEvent(this, event) ||
-                    com.droiddeck.launcher.ui.WatchBumpers.onKeyEvent(this, event))
+                (SystemKeyCapture.onKeyEvent(event) || HomeButtonShortcuts.onKeyEvent(this, event))
         }
         main.postAtFrontOfQueue(task)
         return try {

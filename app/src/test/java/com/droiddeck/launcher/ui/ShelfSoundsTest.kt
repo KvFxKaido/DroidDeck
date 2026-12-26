@@ -15,17 +15,14 @@ class ShelfSoundsTest {
         assertNull(cues.turn(ShelfPage.DASHBOARD))
     }
 
-    @Test fun wrapAroundAndWatchBumpersFollowThePressedDirection() {
+    @Test fun wrapAroundFollowsThePressedDirectionAndLeavingWatchIsSilent() {
         val cues = ShelfPageCues()
         cues.turn(ShelfPage.DASHBOARD)
         assertEquals(ShelfCue.LEFT, cues.turn(ShelfPage.WATCH))
         assertNull(cues.turn(ShelfPage.GAMES))
-        assertEquals(ShelfCue.LEFT, cues.turn(ShelfPage.GAMES, fromWatch = true))
-        assertNull(cues.turn(ShelfPage.GAMES))
         assertEquals(ShelfCue.RIGHT, cues.turn(ShelfPage.WATCH))
         assertNull(cues.turn(ShelfPage.GAMES))
-        assertEquals(ShelfCue.RIGHT, cues.turn(ShelfPage.DASHBOARD, fromWatch = true))
-        assertNull(cues.turn(ShelfPage.DASHBOARD))
+        assertEquals(ShelfCue.LEFT, cues.turn(ShelfPage.DASHBOARD))
     }
 
     @Test fun onlyControllerMovementAndRealBackStepsMakeNavigationSounds() {
