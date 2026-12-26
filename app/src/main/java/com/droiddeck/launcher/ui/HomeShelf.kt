@@ -586,9 +586,6 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         val step = shelfDockStep(maxWidth, maxHeight, slots.size)
         val scroll = rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val hintDensity = remember(density, hintScale) {
-            androidx.compose.ui.unit.Density(density.density * hintScale, density.fontScale)
-        }
         val hintTextScale = hintScale * density.fontScale
         val axis = maxWidth * 0.19f
         val separateHints = maxWidth < 660.dp * hintTextScale ||
@@ -600,7 +597,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
             userScrollEnabled = !blocked && !widgetInput.pageLocked,
         ) { page ->
             if (page == ShelfPage.WATCH.ordinal) {
-                watchApp?.let { ShelfWatch(it.label, it.icon) }
+                watchApp?.let { ShelfScaled(hintScale) { ShelfWatch(it.label, it.icon) } }
                 return@HorizontalPager
             }
             val widgets = page == ShelfPage.DASHBOARD.ordinal
@@ -616,24 +613,26 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                         onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games,
                     )
                 } else if (entries.isEmpty()) {
-                    Column(
-                        content.padding(horizontal = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        ShelfFilter("$filterName  ▾", ::filter)
-                        Text(
-                            stringResource(if (installedOnly) R.string.home_shelf_empty_installed else R.string.home_shelf_empty),
-                            color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center,
-                        )
+                    ShelfScaled(hintScale, content) {
+                        Column(
+                            Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                        ) {
+                            ShelfFilter("$filterName  ▾", ::filter)
+                            Text(
+                                stringResource(if (installedOnly) R.string.home_shelf_empty_installed else R.string.home_shelf_empty),
+                                color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 } else ShelfViews(
                     entries, position, companionEngine, axis, filterName, ::filter, ::swipe,
                     onTap = { e -> select(e); open(e) },
                     onMenu = { e -> select(e); itemMenu = e },
-                    modifier = content,
+                    textScale = hintScale, modifier = content,
                 )
                 if (!widgets || activeDock != null) ShelfPrompts(Modifier.align(Alignment.TopEnd).padding(end = hintInset)) {
-                    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides hintDensity) {
+                    ShelfScaled(hintScale) {
                         ShelfHints(
                             position, currentSlot?.let { hasShortcuts(it.id) } == true,
                             { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },

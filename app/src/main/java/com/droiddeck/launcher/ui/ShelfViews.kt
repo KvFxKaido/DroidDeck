@@ -41,9 +41,11 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,11 +61,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -80,12 +84,19 @@ internal val SHELF_RING = Color(0xFFF2F2F2)
 private fun <T> shelfTween(ms: Int) = tween<T>((ms * Motion.scale).roundToInt())
 private val detailStyle = TextStyle(shadow = Shadow(Color.Black, blurRadius = 8f))
 
+@Composable
+internal fun ShelfScaled(scale: Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val base = LocalDensity.current
+    val density = remember(base, scale) { Density(base.density * scale, base.fontScale) }
+    Box(modifier) { CompositionLocalProvider(LocalDensity provides density, content = content) }
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ShelfViews(
     entries: List<LibraryEntry>, position: ShelfPosition, engine: ShelfEngine?, axis: Dp, filter: String,
     onFilter: () -> Unit, onStep: (ShelfCommand) -> Unit, onTap: (LibraryEntry) -> Unit, onMenu: (LibraryEntry) -> Unit,
-    modifier: Modifier,
+    textScale: Float, modifier: Modifier,
 ) {
     val selected = entries[position.index]
     val showFocus = shelfFocusVisible()
@@ -108,8 +119,8 @@ internal fun ShelfViews(
                 )
             }
             val label = "$filter   ·   ${position.index + 1} / ${entries.size}  ▾"
-            if (grid) ShelfGrid(entries, position.index, engine, label, onFilter, showFocus, tile)
-            else ShelfStack(entries.size, position.index, selected.title, engine, axis, label, onFilter, onStep, tile)
+            if (grid) ShelfGrid(entries, position.index, engine, label, onFilter, showFocus, textScale, tile)
+            else ShelfStack(entries.size, position.index, selected.title, engine, axis, label, onFilter, onStep, textScale, tile)
         }
     }
 }
@@ -126,7 +137,7 @@ internal fun ShelfFilter(label: String, onFilter: () -> Unit, modifier: Modifier
 @Composable
 private fun ShelfStack(
     count: Int, index: Int, title: String, engine: ShelfEngine?, axis: Dp, filter: String, onFilter: () -> Unit,
-    onStep: (ShelfCommand) -> Unit, tile: @Composable (Int, Dp, Modifier) -> Unit,
+    onStep: (ShelfCommand) -> Unit, textScale: Float, tile: @Composable (Int, Dp, Modifier) -> Unit,
 ) {
     val step by rememberUpdatedState(onStep)
     val at by rememberUpdatedState(index)
@@ -184,21 +195,26 @@ private fun ShelfStack(
         val start = if (right) x + side * 0.73f else maxWidth * 0.045f
         val end = if (right) maxWidth * 0.955f else x - side * 0.73f
         val width = min(end - start, maxWidth * 0.48f).coerceAtLeast(1.dp)
-        val font = min(min(maxWidth * 0.032f, maxHeight * 0.09f), width / 8).value.coerceIn(16f, 54f)
-        Column(Modifier.align(Alignment.CenterStart).offset(x = if (right) start else end - width).width(width)) {
-            ShelfFilter(filter, onFilter)
-            Text(
-                title, fontSize = font.sp, lineHeight = (font * 1.08f).sp, fontWeight = FontWeight.Medium,
-                letterSpacing = (-font * 0.035f).sp, color = Color.White, style = detailStyle,
-                maxLines = if (this@BoxWithConstraints.maxHeight < 200.dp) 2 else 3, overflow = TextOverflow.Ellipsis,
-            )
-            if (engine != null) Row(
-                Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(8.dp).background(engine.kind.colour(), CircleShape))
-                Text(engine.label(), color = Color(0xFFDDDDDD), style = detailStyle, fontSize = 15.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val font = min(min(maxWidth * 0.032f, maxHeight * 0.09f), width / 8).value.div(textScale).coerceIn(16f, 54f)
+        ShelfScaled(
+            textScale,
+            Modifier.align(Alignment.CenterStart).offset(x = if (right) start else end - width).width(width),
+        ) {
+            Column {
+                ShelfFilter(filter, onFilter)
+                Text(
+                    title, fontSize = font.sp, lineHeight = (font * 1.08f).sp, fontWeight = FontWeight.Medium,
+                    letterSpacing = (-font * 0.035f).sp, color = Color.White, style = detailStyle,
+                    maxLines = if (this@BoxWithConstraints.maxHeight < 200.dp) 2 else 3, overflow = TextOverflow.Ellipsis,
+                )
+                if (engine != null) Row(
+                    Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).background(engine.kind.colour(), CircleShape))
+                    Text(engine.label(), color = Color(0xFFDDDDDD), style = detailStyle, fontSize = 15.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -207,7 +223,7 @@ private fun ShelfStack(
 @Composable
 private fun ShelfGrid(
     entries: List<LibraryEntry>, index: Int, engine: ShelfEngine?, filter: String, onFilter: () -> Unit, showFocus: Boolean,
-    tile: @Composable (Int, Dp, Modifier) -> Unit,
+    textScale: Float, tile: @Composable (Int, Dp, Modifier) -> Unit,
 ) {
     val state = rememberLazyGridState(initialFirstVisibleItemIndex = (index / SHELF_ROWS - 4).coerceAtLeast(0) * SHELF_ROWS)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -218,7 +234,9 @@ private fun ShelfGrid(
         val side = min(height / 3.58f, maxWidth * 0.32f)
         val rowGap = side * 0.2f
         val columnGap = ((maxWidth - edge * 2 - side * 10) / 9).coerceIn(side * 0.248f, side * 0.35f)
-        ShelfFilter(filter, onFilter, Modifier.padding(start = edge).height(header))
+        ShelfScaled(textScale, Modifier.padding(start = edge).height(header)) {
+            ShelfFilter(filter, onFilter, Modifier.fillMaxHeight())
+        }
         LazyHorizontalGrid(
             rows = GridCells.Fixed(SHELF_ROWS), state = state,
             modifier = Modifier.fillMaxWidth().padding(top = header).height(height),
@@ -230,7 +248,9 @@ private fun ShelfGrid(
                 tile(i, side, Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
             }
         }
-        ShelfFocusLine(entries[index].title, engine, Modifier.align(Alignment.BottomStart).height(footer).padding(horizontal = edge))
+        ShelfScaled(textScale, Modifier.align(Alignment.BottomStart).height(footer).padding(horizontal = edge)) {
+            ShelfFocusLine(entries[index].title, engine, Modifier.fillMaxHeight())
+        }
         LaunchedEffect(index, entries[index].key, maxWidth, height) {
             val layout = state.layoutInfo
             val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
