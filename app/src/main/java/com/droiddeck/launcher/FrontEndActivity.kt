@@ -2783,6 +2783,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         com.droiddeck.launcher.agent.AgentRemoteControl.ensure(this)
         com.droiddeck.launcher.input.ScufBridge.ensure(this)
         com.droiddeck.launcher.core.LabShortcutsRevive.ensure(this)
+        LabHomeSlot.ensure(this)
         com.droiddeck.launcher.core.KustomFeed.resend(this)
         TvPad.watch(this)
         TvPad.sync(this)
