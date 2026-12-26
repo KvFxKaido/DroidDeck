@@ -50,6 +50,7 @@ class ThinCardTest {
     @Test fun aLongTitleBreaksOnlyBetweenWords() {
         show("Extraordinary Machine Uninterrupted", "Fiona Apple")
         val lines = words("EXTRAORDINARY MACHINE UNINTERRUPTED")
+        assertFalse(layout("EXTRAORDINARY MACHINE UNINTERRUPTED").run { isLineEllipsized(lineCount - 1) })
         assertEquals("EXTRAORDINARY MACHINE UNINTERRUPTED", lines.joinToString(" "))
     }
 }
