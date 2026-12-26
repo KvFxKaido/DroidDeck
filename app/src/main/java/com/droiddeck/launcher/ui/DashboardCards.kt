@@ -61,6 +61,7 @@ private val MARKS = Regex("[\u2122\u00AE\u00A9]")
 private const val LABEL = 0.24f
 private const val SUBTITLE = 0.45f
 private const val MAX_LINES = 3
+private const val SMALLEST = 12f
 internal val FOOTER = 32.dp
 
 /** "BlazBlue - Calamity Trigger" becomes a name and a subtitle, broken at the first dash or colon. */
@@ -117,9 +118,11 @@ internal fun ThinCard(
         val small = subtitle?.uppercase()
         val (bigSize, lines) = remember(big, width, byHeight, density, font) {
             val oneLine = minOf(byHeight, fitting(big, strong))
+            // Text breaks inside a word that is wider than its line, so no word may be.
+            val longestWord = big.split(' ').minOf { fitting(it, strong) }
             val wrapped = (2..MAX_LINES).map { lines ->
                 // Four percent under its share of the height, so rounding never drops the last line.
-                var size = byHeight * 0.96f / lines
+                var size = minOf(byHeight * 0.96f / lines, longestWord)
                 while (size > byHeight * LABEL && measurer.measure(
                         big, strong.copy(fontSize = size.sp, lineHeight = (size * THIN_LINE).sp), maxLines = lines,
                         constraints = Constraints(maxWidth = width.toInt()),
@@ -142,9 +145,9 @@ internal fun ThinCard(
             Modifier.width(room).graphicsLayer { translationX = shift * (side + gap).toPx() },
             verticalArrangement = Arrangement.Center,
         ) {
-            ThinLine(heading, thin, minOf(byHeight * LABEL, headingFit), 0.75f)
+            ThinLine(heading, thin, minOf(byHeight * LABEL, maxOf(bigSize * 0.45f, SMALLEST), headingFit), 0.75f)
             ThinLine(big, strong, bigSize, lines = lines)
-            if (small != null) ThinLine(small, thin, minOf(byHeight * SUBTITLE, bigSize * 0.62f, smallFit).coerceAtLeast(byHeight * LABEL))
+            if (small != null) ThinLine(small, thin, minOf(byHeight * SUBTITLE, bigSize * 0.62f, smallFit).coerceAtLeast(SMALLEST))
             footer?.invoke()
         }
     }
