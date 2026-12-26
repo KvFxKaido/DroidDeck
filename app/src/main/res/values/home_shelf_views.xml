@@ -33,4 +33,5 @@
     <string name="dashboard_reset_size" translatable="false">Reset size</string>
     <string name="dashboard_reset_portrait" translatable="false">Reset portrait positions</string>
     <string name="dashboard_reset_landscape" translatable="false">Reset landscape positions</string>
+    <string name="dashboard_reset_tv" translatable="false">Reset TV positions</string>
 </resources>

@@ -39,6 +39,10 @@ object HomeWidgets {
         fun placed() = Placed(id, width, 144)
     }
 
+    enum class Layout(val key: String) {
+        PORTRAIT("dashboard_widgets"), LANDSCAPE("dashboard_widgets_landscape"), TV("dashboard_widgets_tv"),
+    }
+
     data class Provider(
         val info: AppWidgetProviderInfo,
         val label: String,
@@ -51,8 +55,6 @@ object HomeWidgets {
     private const val HOST_ID = 0x0DDE
     private const val PREFS = "home_launcher"
     private const val KEY = "widgets"
-    private const val DASHBOARD = "dashboard_widgets"
-    private const val LANDSCAPE = "dashboard_widgets_landscape"
     private const val REQUEST_BIND = 0x0DD1
     private const val REQUEST_CONFIGURE = 0x0DD2
     private const val REQUEST_RECONFIGURE = 0x0DD3
@@ -63,10 +65,10 @@ object HomeWidgets {
         private set
     var dashboard by mutableStateOf<List<Placed>>(emptyList())
         private set
-    private var landscapeDashboard by mutableStateOf<List<Placed>>(emptyList())
-    fun dashboard(landscape: Boolean) = if (landscape) landscapeDashboard else dashboard
+    private val arranged = mutableStateMapOf<Layout, List<Placed>>()
+    fun dashboard(layout: Layout) = arranged[layout] ?: dashboard
 
-    private val undo = mutableStateMapOf<Boolean, List<Placed>>()
+    private val undo = mutableStateMapOf<Layout, List<Placed>>()
     var locked by mutableStateOf(false)
         private set
     var guides by mutableStateOf(true)
@@ -82,19 +84,19 @@ object HomeWidgets {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("dashboard_guides", value).apply()
     }
 
-    fun canUndo(landscape: Boolean) = !locked && undo.containsKey(landscape)
+    fun canUndo(layout: Layout) = !locked && undo.containsKey(layout)
 
-    fun undoDashboard(context: Context, landscape: Boolean) {
-        if (!canUndo(landscape)) return
-        val previous = undo.remove(landscape) ?: return
-        if (previous.map { it.id } == dashboard(landscape).map { it.id }) save(context, previous, true, landscape)
+    fun undoDashboard(context: Context, layout: Layout) {
+        if (!canUndo(layout)) return
+        val previous = undo.remove(layout) ?: return
+        if (previous.map { it.id } == dashboard(layout).map { it.id }) save(context, previous, true, layout)
     }
 
-    fun commitDashboard(context: Context, landscape: Boolean, original: List<Placed>, result: List<Placed>) {
-        if (locked || original == result || original != dashboard(landscape)) return
+    fun commitDashboard(context: Context, layout: Layout, original: List<Placed>, result: List<Placed>) {
+        if (locked || original == result || original != dashboard(layout)) return
         if (original.map { it.id } != result.map { it.id }) return
-        save(context, result, true, landscape)
-        undo[landscape] = original
+        save(context, result, true, layout)
+        undo[layout] = original
     }
 
     private var pendingDashboard = false
@@ -274,19 +276,21 @@ object HomeWidgets {
         fun read(key: String, initial: List<Placed>): List<Placed> {
             val parsed = parse(key, initial)
             val live = parsed.filter {
-                if (it.id < 0) key == DASHBOARD && BuiltIn.entries.any { card -> card.id == it.id }
+                if (it.id < 0) key == Layout.PORTRAIT.key && BuiltIn.entries.any { card -> card.id == it.id }
                 else manager.getAppWidgetInfo(it.id) != null
             }
             if (parsed.size != live.size) {
                 parsed.filter { it.id >= 0 && it !in live }.forEach { host(context).deleteAppWidgetId(it.id) }
-                save(context, live, key == DASHBOARD)
+                save(context, live, key == Layout.PORTRAIT.key)
             }
             return live
         }
         widgets = read(KEY, emptyList())
-        landscapeDashboard = parse(LANDSCAPE, emptyList())
-        dashboard = read(DASHBOARD, BuiltIn.entries.map { it.placed() })
-        landscapeDashboard = landscapeFor(dashboard)
+        val landscape = parse(Layout.LANDSCAPE.key, emptyList())
+        arranged[Layout.LANDSCAPE] = landscape
+        arranged[Layout.TV] = parse(Layout.TV.key, landscape)
+        dashboard = read(Layout.PORTRAIT.key, BuiltIn.entries.map { it.placed() })
+        arrange(dashboard)
     }
 
     private val listeners: MutableSet<Any> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
@@ -478,20 +482,20 @@ object HomeWidgets {
         if (!locked && dashboard.none { it.id == card.id }) save(context, dashboard + card.placed(), true)
     }
 
-    private fun edit(context: Context, id: Int, landscape: Boolean = false, change: (List<Placed>) -> List<Placed>) {
+    private fun edit(context: Context, id: Int, layout: Layout = Layout.PORTRAIT, change: (List<Placed>) -> List<Placed>) {
         val target = dashboard.any { it.id == id }
         if (target && locked) return
-        val items = if (target) dashboard(landscape) else widgets
+        val items = if (target) dashboard(layout) else widgets
         val result = change(items)
-        if (items != result) save(context, result, target, landscape)
+        if (items != result) save(context, result, target, layout)
     }
 
-    fun positionDashboard(context: Context, items: List<Placed>, landscape: Boolean = false) {
-        commitDashboard(context, landscape, dashboard(landscape), items)
+    fun positionDashboard(context: Context, items: List<Placed>, layout: Layout = Layout.PORTRAIT) {
+        commitDashboard(context, layout, dashboard(layout), items)
     }
 
-    fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int, landscape: Boolean = false) {
-        edit(context, id, landscape) { items ->
+    fun resize(context: Context, id: Int, widthDp: Int, heightDp: Int, layout: Layout = Layout.PORTRAIT) {
+        edit(context, id, layout) { items ->
             items.map { if (it.id == id) it.copy(widthDp = widthDp, heightDp = heightDp) else it }
         }
     }
@@ -511,22 +515,24 @@ object HomeWidgets {
         edit(context, id) { items -> items.filterNot { it.id == id } }
     }
 
-    private fun landscapeFor(items: List<Placed>): List<Placed> {
-        val byId = landscapeDashboard.associateBy { it.id }
-        return items.map { byId[it.id] ?: it }
+    private fun arrange(items: List<Placed>) {
+        for (layout in listOf(Layout.LANDSCAPE, Layout.TV)) {
+            val byId = arranged[layout].orEmpty().associateBy { it.id }
+            arranged[layout] = items.map { byId[it.id] ?: it }
+        }
     }
 
-    private fun save(context: Context, items: List<Placed>, target: Boolean, landscape: Boolean = false) {
+    private fun save(context: Context, items: List<Placed>, target: Boolean, layout: Layout = Layout.PORTRAIT) {
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         if (target) {
-            if (dashboard.map { it.id } != items.map { it.id }) undo.clear() else undo.remove(landscape)
-            if (landscape) {
-                landscapeDashboard = items
-            } else {
-                landscapeDashboard = landscapeFor(items)
+            if (dashboard.map { it.id } != items.map { it.id }) undo.clear() else undo.remove(layout)
+            if (layout == Layout.PORTRAIT) {
+                arrange(items)
                 dashboard = items
+            } else {
+                arranged[layout] = items
             }
-            edit.putString(DASHBOARD, encode(dashboard)).putString(LANDSCAPE, encode(landscapeDashboard))
+            for (each in Layout.entries) edit.putString(each.key, encode(dashboard(each)))
         } else {
             widgets = items
             edit.putString(KEY, encode(items))

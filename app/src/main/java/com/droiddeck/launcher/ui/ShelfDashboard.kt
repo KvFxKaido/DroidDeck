@@ -118,8 +118,13 @@ internal fun ShelfDashboard(
         val scale = if (onTv) dashboardScale(maxWidth.value, maxHeight.value) else 1f
         val density = remember(base, scale) { Density(base.density * scale, base.fontScale) }
         CompositionLocalProvider(LocalDensity provides density) {
-            key(landscape) {
-                DashboardContent(s, a, scale, landscape, input, active, dock, close)
+            val layout = when {
+                onTv -> HomeWidgets.Layout.TV
+                landscape -> HomeWidgets.Layout.LANDSCAPE
+                else -> HomeWidgets.Layout.PORTRAIT
+            }
+            key(layout) {
+                DashboardContent(s, a, scale, layout, input, active, dock, close)
             }
         }
     }
@@ -127,12 +132,12 @@ internal fun ShelfDashboard(
 
 @Composable
 private fun DashboardContent(
-    s: FrontEndState, a: FrontEndActions, scale: Float, landscape: Boolean, input: DashboardInput,
+    s: FrontEndState, a: FrontEndActions, scale: Float, layout: HomeWidgets.Layout, input: DashboardInput,
     active: Boolean, dock: () -> Unit, close: () -> Unit,
 ) {
     val ctx = LocalContext.current
     remember(ctx) { HomeWidgets.load(ctx) }
-    val items = HomeWidgets.dashboard(landscape)
+    val items = HomeWidgets.dashboard(layout)
     val available = BuiltIn.entries.filter { card -> items.none { it.id == card.id } }
     var adding by remember { mutableStateOf<AddStep?>(null) }
     var selected by remember { mutableStateOf(items.firstOrNull()?.id) }
@@ -161,7 +166,7 @@ private fun DashboardContent(
         val density = remember(base, snapshot.scale) { Density(base.density * snapshot.scale, base.fontScale) }
         val display = LocalView.current.display?.displayId
         val editor = remember(ctx, snapshot, density, display, active, HomeWidgets.locked) {
-            DashboardEditor(ctx, snapshot, landscape) { selected = it }
+            DashboardEditor(ctx, snapshot, layout) { selected = it }
         }
         val blocked = adding != null || editor.blocked
         val draft = editor.draft
@@ -336,12 +341,11 @@ private fun DashboardContent(
         }
         if (editor.options) DashboardMenu(null, stringResource(R.string.shelf_dashboard), null, editor, ::add)
         if (editor.resetting) {
-            val title = if (landscape) R.string.dashboard_reset_landscape else R.string.dashboard_reset_portrait
-            ShelfMenu(stringResource(title), listOf(
+            ShelfMenu(stringResource(layout.resetLabel), listOf(
                 ShelfMenuRow(stringResource(R.string.common_cancel)) { editor.resetting = false },
                 ShelfMenuRow(stringResource(R.string.dashboard_reset)) {
                     editor.resetting = false
-                    HomeWidgets.commitDashboard(ctx, landscape, items, items.map { it.copy(x = null, y = null) })
+                    HomeWidgets.commitDashboard(ctx, layout, items, items.map { it.copy(x = null, y = null) })
                 },
             )) { editor.resetting = false }
         }
@@ -456,11 +460,18 @@ private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState, width
     }
 }
 
+private val HomeWidgets.Layout.resetLabel: Int
+    get() = when (this) {
+        HomeWidgets.Layout.PORTRAIT -> R.string.dashboard_reset_portrait
+        HomeWidgets.Layout.LANDSCAPE -> R.string.dashboard_reset_landscape
+        HomeWidgets.Layout.TV -> R.string.dashboard_reset_tv
+    }
+
 @Composable
 private fun DashboardMenu(w: Placed?, label: String, card: BuiltIn?, editor: DashboardEditor, addWidget: () -> Unit) {
     val ctx = editor.ctx
     val activity = ctx.findActivity()
-    val landscape = editor.landscape
+    val layout = editor.layout
     fun close() {
         editor.menu = null
         editor.options = false
@@ -481,8 +492,8 @@ private fun DashboardMenu(w: Placed?, label: String, card: BuiltIn?, editor: Das
             if (editor.snapshot.items.isNotEmpty()) {
                 add(ShelfMenuRow(stringResource(R.string.dashboard_edit)) { close(); editor.choosing = true })
             }
-            if (HomeWidgets.canUndo(landscape)) {
-                add(ShelfMenuRow(stringResource(R.string.dashboard_undo)) { close(); HomeWidgets.undoDashboard(ctx, landscape) })
+            if (HomeWidgets.canUndo(layout)) {
+                add(ShelfMenuRow(stringResource(R.string.dashboard_undo)) { close(); HomeWidgets.undoDashboard(ctx, layout) })
             }
             if (w == null) add(ShelfMenuRow(stringResource(R.string.apps_add_widget)) { close(); addWidget() })
             add(ShelfMenuRow(stringResource(R.string.dashboard_guides), checked = HomeWidgets.guides) {
@@ -490,8 +501,7 @@ private fun DashboardMenu(w: Placed?, label: String, card: BuiltIn?, editor: Das
             })
             add(ShelfMenuRow(stringResource(R.string.dashboard_lock)) { close(); HomeWidgets.lockLayout(ctx, true) })
             if (editor.snapshot.items.any { it.x != null }) {
-                val reset = if (landscape) R.string.dashboard_reset_landscape else R.string.dashboard_reset_portrait
-                add(ShelfMenuRow(stringResource(reset), icon = Icons.Outlined.GridView) {
+                add(ShelfMenuRow(stringResource(layout.resetLabel), icon = Icons.Outlined.GridView) {
                     close()
                     editor.resetting = true
                 })

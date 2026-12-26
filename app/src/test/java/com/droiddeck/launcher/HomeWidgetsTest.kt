@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import com.droiddeck.launcher.HomeWidgets.BuiltIn
+import com.droiddeck.launcher.HomeWidgets.Layout
 import com.droiddeck.launcher.HomeWidgets.Placed
 import com.droiddeck.launcher.ui.DockPrefs
 import com.droiddeck.launcher.ui.Handle
@@ -99,17 +100,17 @@ class HomeWidgetsTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("home_launcher", Context.MODE_PRIVATE).edit().clear().commit()
         HomeWidgets.reload(context)
-        val portrait = HomeWidgets.dashboard(false)
+        val portrait = HomeWidgets.dashboard(Layout.PORTRAIT)
         val id = portrait.first().id
-        HomeWidgets.resize(context, id, 560, 360, landscape = true)
-        val fit = fitDashboard(HomeWidgets.dashboard(true), 795, 239)
+        HomeWidgets.resize(context, id, 560, 360, Layout.LANDSCAPE)
+        val fit = fitDashboard(HomeWidgets.dashboard(Layout.LANDSCAPE), 795, 239)
         val shorter = fit.boxes.getValue(id).copy(height = 280)
-        HomeWidgets.commitDashboard(context, true, fit.items, fit.result(id, shorter))
+        HomeWidgets.commitDashboard(context, Layout.LANDSCAPE, fit.items, fit.result(id, shorter))
         HomeWidgets.reload(context)
-        val restored = fitDashboard(HomeWidgets.dashboard(true), 795, 239)
+        val restored = fitDashboard(HomeWidgets.dashboard(Layout.LANDSCAPE), 795, 239)
         assertEquals(fit.scale, restored.scale, 0.001f)
         assertEquals(shorter, restored.boxes[id])
-        assertEquals(portrait, HomeWidgets.dashboard(false))
+        assertEquals(portrait, HomeWidgets.dashboard(Layout.PORTRAIT))
     }
 
     @Test fun oversizedProviderFitsTheHostAndRecoversWhenEnlarged() {
@@ -154,25 +155,51 @@ class HomeWidgetsTest {
         prefs.edit().clear().putString("dashboard_widgets", legacy).commit()
         HomeWidgets.reload(context)
         val original = listOf(Placed(-2, 210, 140, 0.25f, 0.5f))
-        assertEquals(original, HomeWidgets.dashboard(false))
-        assertEquals(original, HomeWidgets.dashboard(true))
-        HomeWidgets.resize(context, -2, 186, 120, landscape = false)
-        assertEquals(original, HomeWidgets.dashboard(true))
+        assertEquals(original, HomeWidgets.dashboard(Layout.PORTRAIT))
+        assertEquals(original, HomeWidgets.dashboard(Layout.LANDSCAPE))
+        HomeWidgets.resize(context, -2, 186, 120, Layout.PORTRAIT)
+        assertEquals(original, HomeWidgets.dashboard(Layout.LANDSCAPE))
         val wide = listOf(Placed(-2, 270, 160, 0.75f, 0.125f))
-        HomeWidgets.positionDashboard(context, wide, landscape = true)
+        HomeWidgets.positionDashboard(context, wide, Layout.LANDSCAPE)
         HomeWidgets.reload(context)
-        assertEquals(listOf(Placed(-2, 186, 120, 0.25f, 0.5f)), HomeWidgets.dashboard(false))
-        assertEquals(wide, HomeWidgets.dashboard(true))
-        HomeWidgets.positionDashboard(context, listOf(Placed(-2, 186, 120)), landscape = false)
-        HomeWidgets.resize(context, -2, 320, 160, landscape = true)
+        assertEquals(listOf(Placed(-2, 186, 120, 0.25f, 0.5f)), HomeWidgets.dashboard(Layout.PORTRAIT))
+        assertEquals(wide, HomeWidgets.dashboard(Layout.LANDSCAPE))
+        HomeWidgets.positionDashboard(context, listOf(Placed(-2, 186, 120)), Layout.PORTRAIT)
+        HomeWidgets.resize(context, -2, 320, 160, Layout.LANDSCAPE)
         HomeWidgets.addBuiltIn(context, BuiltIn.SYSTEM)
         HomeWidgets.reload(context)
-        assertEquals(listOf(Placed(-2, 186, 120), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(false))
-        assertEquals(listOf(wide.single().copy(widthDp = 320), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(true))
+        assertEquals(listOf(Placed(-2, 186, 120), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(Layout.PORTRAIT))
+        assertEquals(listOf(wide.single().copy(widthDp = 320), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(Layout.LANDSCAPE))
         HomeWidgets.remove(context, -2)
         HomeWidgets.reload(context)
-        assertEquals(listOf(BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(true))
-        assertEquals(HomeWidgets.dashboard(false), HomeWidgets.dashboard(true))
+        assertEquals(listOf(BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(Layout.LANDSCAPE))
+        assertEquals(HomeWidgets.dashboard(Layout.PORTRAIT), HomeWidgets.dashboard(Layout.LANDSCAPE))
+    }
+
+    @Test fun theTvStartsFromTheLandscapeLayoutAndThenKeepsItsOwn() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("home_launcher", Context.MODE_PRIVATE)
+        prefs.edit().clear()
+            .putString("dashboard_widgets", """[{"id":-2,"w":210,"h":140}]""")
+            .putString("dashboard_widgets_landscape", """[{"id":-2,"w":300,"h":160,"x":0.5,"y":0.25}]""").commit()
+        HomeWidgets.reload(context)
+        val landscape = listOf(Placed(-2, 300, 160, 0.5f, 0.25f))
+        assertEquals(landscape, HomeWidgets.dashboard(Layout.TV))
+        val phone = listOf(Placed(-2, 280, 150, 0.75f, 0.5f))
+        HomeWidgets.commitDashboard(context, Layout.LANDSCAPE, landscape, phone)
+        HomeWidgets.reload(context)
+        assertEquals(phone, HomeWidgets.dashboard(Layout.LANDSCAPE))
+        assertEquals(landscape, HomeWidgets.dashboard(Layout.TV))
+        val tv = listOf(Placed(-2, 520, 300, 0f, 0f))
+        HomeWidgets.commitDashboard(context, Layout.TV, landscape, tv)
+        assertTrue(!HomeWidgets.canUndo(Layout.LANDSCAPE))
+        HomeWidgets.addBuiltIn(context, BuiltIn.SYSTEM)
+        HomeWidgets.reload(context)
+        assertEquals(tv + BuiltIn.SYSTEM.placed(), HomeWidgets.dashboard(Layout.TV))
+        assertEquals(phone + BuiltIn.SYSTEM.placed(), HomeWidgets.dashboard(Layout.LANDSCAPE))
+        assertEquals(listOf(Placed(-2, 210, 140), BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(Layout.PORTRAIT))
+        HomeWidgets.remove(context, -2)
+        for (layout in Layout.entries) assertEquals(listOf(BuiltIn.SYSTEM.placed()), HomeWidgets.dashboard(layout))
     }
 
     @Test fun dockOrdersSurviveReloadAndShareAddedAndRemovedShortcuts() {
@@ -233,19 +260,19 @@ class HomeWidgetsTest {
         HomeWidgets.reload(ctx)
         val original = HomeWidgets.dashboard
         val resized = original.map { it.copy(widthDp = 235, x = 0.5f, y = 0.2f) }
-        HomeWidgets.commitDashboard(ctx, false, original, resized)
-        HomeWidgets.commitDashboard(ctx, true, original, resized)
-        HomeWidgets.commitDashboard(ctx, false, original, original.reversed())
+        HomeWidgets.commitDashboard(ctx, Layout.PORTRAIT, original, resized)
+        HomeWidgets.commitDashboard(ctx, Layout.LANDSCAPE, original, resized)
+        HomeWidgets.commitDashboard(ctx, Layout.PORTRAIT, original, original.reversed())
         assertEquals(resized, HomeWidgets.dashboard)
-        HomeWidgets.undoDashboard(ctx, true)
-        assertEquals(original, HomeWidgets.dashboard(true))
+        HomeWidgets.undoDashboard(ctx, Layout.LANDSCAPE)
+        assertEquals(original, HomeWidgets.dashboard(Layout.LANDSCAPE))
         assertEquals(resized, HomeWidgets.dashboard)
-        HomeWidgets.undoDashboard(ctx, false)
+        HomeWidgets.undoDashboard(ctx, Layout.PORTRAIT)
         assertEquals(original, HomeWidgets.dashboard)
-        assertTrue(!HomeWidgets.canUndo(false))
-        HomeWidgets.commitDashboard(ctx, true, original, resized)
+        assertTrue(!HomeWidgets.canUndo(Layout.PORTRAIT))
+        HomeWidgets.commitDashboard(ctx, Layout.LANDSCAPE, original, resized)
         HomeWidgets.reload(ctx)
-        assertEquals(resized, HomeWidgets.dashboard(true))
+        assertEquals(resized, HomeWidgets.dashboard(Layout.LANDSCAPE))
         assertEquals(original, HomeWidgets.dashboard)
     }
 
@@ -255,16 +282,16 @@ class HomeWidgetsTest {
         HomeWidgets.reload(ctx)
         val original = HomeWidgets.dashboard
         val changed = original.map { it.copy(heightDp = 240) }
-        HomeWidgets.commitDashboard(ctx, true, original, changed)
+        HomeWidgets.commitDashboard(ctx, Layout.LANDSCAPE, original, changed)
         HomeWidgets.remove(ctx, original.first().id)
-        assertTrue(!HomeWidgets.canUndo(true))
-        HomeWidgets.commitDashboard(ctx, false, original, changed)
+        assertTrue(!HomeWidgets.canUndo(Layout.LANDSCAPE))
+        HomeWidgets.commitDashboard(ctx, Layout.PORTRAIT, original, changed)
         assertEquals(original.drop(1), HomeWidgets.dashboard)
         HomeWidgets.lockLayout(ctx, true)
         HomeWidgets.reload(ctx)
         HomeWidgets.remove(ctx, original.last().id)
         HomeWidgets.addBuiltIn(ctx, BuiltIn.SOUNDTRACK)
-        HomeWidgets.commitDashboard(ctx, false, original.drop(1), changed.drop(1))
+        HomeWidgets.commitDashboard(ctx, Layout.PORTRAIT, original.drop(1), changed.drop(1))
         assertEquals(original.drop(1), HomeWidgets.dashboard)
         HomeWidgets.lockLayout(ctx, false)
     }
