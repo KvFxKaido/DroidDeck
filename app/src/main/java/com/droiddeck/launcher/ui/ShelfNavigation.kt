@@ -17,8 +17,8 @@ internal enum class ShelfPage {
         entries[if (count == entries.size) (ordinal + by).mod(count) else (ordinal + by).coerceIn(0, count - 1)]
 }
 
-/** YouTube's TV build, sideloaded and made for a controller, then Google TV; the first one installed is the Watch page. */
-private val WATCH_PACKAGES = listOf("com.google.android.youtube.tv", "com.google.android.videos")
+/** The first one installed is the Watch page. SmartTube, F-Droid's build, keeps playing in the background; YouTube's TV app cannot. */
+private val WATCH_PACKAGES = listOf("app.smarttube.fdroid", "com.google.android.youtube.tv", "com.google.android.videos")
 
 internal fun watchPackage(installed: Collection<String>): String? = WATCH_PACKAGES.firstOrNull { it in installed }
 
