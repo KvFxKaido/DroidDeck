@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.droiddeck.launcher.R
@@ -60,6 +61,7 @@ private val MARKS = Regex("[\u2122\u00AE\u00A9]")
 private const val LABEL = 0.24f
 private const val SUBTITLE = 0.45f
 private const val MAX_LINES = 3
+internal val FOOTER = 32.dp
 
 /** "BlazBlue - Calamity Trigger" becomes a name and a subtitle, broken at the first dash or colon. */
 internal fun splitTitle(title: String): Pair<String, String?> {
@@ -75,9 +77,6 @@ internal fun splitTitle(title: String): Pair<String, String?> {
 internal fun DashboardLastPlayed(entry: LibraryEntry?, selected: Boolean) {
     val context = LocalContext.current
     val last = KustomFeed.last(context)
-    val font = remember { ClockFont.get(context) }
-    val thin = thinStyle(font)
-    val strong = thin.copy(fontWeight = if (font == null) FontWeight.Light else FontWeight.Bold)
     val minute = rememberMinute()
     val ago = remember(last, minute) {
         last?.playedAt?.let { it * 1000 }?.takeIf { System.currentTimeMillis() - it >= DateUtils.MINUTE_IN_MILLIS }
@@ -85,18 +84,35 @@ internal fun DashboardLastPlayed(entry: LibraryEntry?, selected: Boolean) {
     }
     val (name, subtitle) = last?.let { splitTitle(entry?.title ?: it.title) } ?: (stringResource(R.string.dashboard_nothing_played) to null)
     val label = stringResource(R.string.dashboard_last_played)
-    val shift by animateFloatAsState(if (selected && entry != null) 1f else 0f, Motion.tw(220), label = "Last played cover")
+    ThinCard(
+        if (selected && ago != null) "$label \u00B7 $ago" else label, name, subtitle, selected,
+        cover = entry?.let { { size -> ShelfTile(it, size, false, Modifier) } },
+    )
+}
+
+/** Three lines of the clock's lettering, with a cover that slides in beside them while [selected]. */
+@Composable
+internal fun ThinCard(
+    label: String, name: String, subtitle: String?, selected: Boolean,
+    cover: (@Composable (Dp) -> Unit)?, footer: (@Composable () -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val font = remember { ClockFont.get(context) }
+    val thin = thinStyle(font)
+    val strong = thin.copy(fontWeight = if (font == null) FontWeight.Light else FontWeight.Bold)
+    val shift by animateFloatAsState(if (selected && cover != null) 1f else 0f, Motion.tw(220), label = "Card cover")
     BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.CenterStart) {
-        val cover = minOf(maxHeight, maxWidth * 0.36f)
-        val gap = cover * 0.16f
+        val side = minOf(maxHeight, maxWidth * 0.36f)
+        val gap = side * 0.16f
         // The text keeps the size that fits beside the cover, so selecting the card moves it without resizing it.
-        val room = if (entry == null) maxWidth else maxWidth - cover - gap
+        val room = if (cover == null) maxWidth else maxWidth - side - gap
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
         val width = with(density) { room.toPx() }
         fun fitting(text: String, style: TextStyle) =
             width / measurer.measure(text, style.copy(fontSize = 100.sp), softWrap = false, maxLines = 1).size.width.coerceAtLeast(1) * 97f
-        val byHeight = with(density) { maxHeight.toSp().value } / (THIN_LINE * (1f + LABEL + if (subtitle == null) 0f else SUBTITLE))
+        val textHeight = if (footer == null) maxHeight else maxHeight - FOOTER
+        val byHeight = with(density) { textHeight.toSp().value } / (THIN_LINE * (1f + LABEL + if (subtitle == null) 0f else SUBTITLE))
         val big = name.uppercase()
         val small = subtitle?.uppercase()
         val (bigSize, lines) = remember(big, width, byHeight, density, font) {
@@ -113,28 +129,29 @@ internal fun DashboardLastPlayed(entry: LibraryEntry?, selected: Boolean) {
             }
             wrapped.maxBy { it.first }.takeIf { oneLine < byHeight * 0.4f && it.first > oneLine } ?: (oneLine to 1)
         }
-        val heading = (if (selected && ago != null) "$label \u00B7 $ago" else label).uppercase()
+        val heading = label.uppercase()
         val headingFit = remember(heading, width, density, font) { fitting(heading, thin) }
         val smallFit = remember(small, width, density, font) { small?.let { fitting(it, thin) } ?: 0f }
-        if (entry != null && shift > 0f) Box(
+        if (cover != null && shift > 0f) Box(
             Modifier.graphicsLayer {
                 alpha = shift
-                translationX = (shift - 1f) * cover.toPx() * 0.25f
+                translationX = (shift - 1f) * side.toPx() * 0.25f
             },
-        ) { ShelfTile(entry, cover, false, Modifier) }
+        ) { cover(side) }
         Column(
-            Modifier.width(room).graphicsLayer { translationX = shift * (cover + gap).toPx() },
+            Modifier.width(room).graphicsLayer { translationX = shift * (side + gap).toPx() },
             verticalArrangement = Arrangement.Center,
         ) {
             ThinLine(heading, thin, minOf(byHeight * LABEL, headingFit), 0.75f)
             ThinLine(big, strong, bigSize, lines = lines)
             if (small != null) ThinLine(small, thin, minOf(byHeight * SUBTITLE, bigSize * 0.62f, smallFit).coerceAtLeast(byHeight * LABEL))
+            footer?.invoke()
         }
     }
 }
 
 @Composable
-private fun ThinLine(text: String, style: TextStyle, size: Float, alpha: Float = 1f, lines: Int = 1) {
+internal fun ThinLine(text: String, style: TextStyle, size: Float, alpha: Float = 1f, lines: Int = 1) {
     Text(
         text, style = style, color = Color.White.copy(alpha = alpha), fontSize = size.sp, lineHeight = (size * THIN_LINE).sp,
         maxLines = lines, softWrap = lines > 1, overflow = TextOverflow.Ellipsis,

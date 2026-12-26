@@ -1,0 +1,181 @@
+package com.droiddeck.launcher.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import coil.compose.AsyncImage
+import com.droiddeck.launcher.R
+import com.droiddeck.launcher.core.NowPlaying
+import com.droiddeck.launcher.playback.SoundtrackController
+import kotlinx.coroutines.delay
+
+private val GUESTS = Regex("\\s*[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring)\\s[^)\\]]*[)\\]]|\\s+(?:feat\\.|ft\\.|featuring\\s).*$", RegexOption.IGNORE_CASE)
+
+/** "Worth Something (feat. Someone)" without the guests, which the card has no room for. */
+internal fun songTitle(title: String): String = title.replace(GUESTS, "").trim().ifEmpty { title.trim() }
+
+internal enum class MusicSource { SOUNDTRACK, APP }
+
+/** What plays wins, DroidDeck's own player first. Between two paused ones the last that played stays. */
+internal fun musicSource(own: Boolean?, app: Boolean?, last: MusicSource?): MusicSource? = when {
+    own == true -> MusicSource.SOUNDTRACK
+    app == true -> MusicSource.APP
+    own != null && app != null -> last ?: MusicSource.SOUNDTRACK
+    own != null -> MusicSource.SOUNDTRACK
+    app != null -> MusicSource.APP
+    else -> null
+}
+
+internal class Music(
+    val title: String, val artist: String?, val playing: Boolean, val durationMs: Long, val app: String?, val cover: Any?,
+    val position: () -> Long, val toggle: () -> Unit, val previous: () -> Unit, val next: () -> Unit,
+)
+
+@Composable
+internal fun rememberMusic(s: FrontEndState, watching: Boolean): Music? {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    if (watching) LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { NowPlaying.watch(context) }
+    }
+    val own = if (SoundtrackController.currentId != null) SoundtrackController.playing else null
+    val track = NowPlaying.track
+    var last by remember { mutableStateOf<MusicSource?>(null) }
+    val source = musicSource(own, track?.playing, last)
+    LaunchedEffect(source, own, track?.playing) {
+        if (own == true || track?.playing == true) last = source
+    }
+    return when (source) {
+        MusicSource.SOUNDTRACK -> {
+            val album = s.soundtracks.firstOrNull { SoundtrackController.belongs(it.gameFiles) }
+            Music(
+                SoundtrackController.title.ifBlank { album?.name ?: stringResource(R.string.rail_soundtracks) },
+                SoundtrackController.artist.ifBlank { album?.name.orEmpty() }.ifBlank { null },
+                SoundtrackController.playing, SoundtrackController.durationMs, null, album?.art,
+                SoundtrackController::position, SoundtrackController::toggleCurrent,
+                { SoundtrackController.previous(context) }, { SoundtrackController.next(context) },
+            )
+        }
+        MusicSource.APP -> track?.let { t ->
+            val app = s.androidApps.find { it.packageName == t.app }?.label
+            Music(
+                t.title, t.artist.ifBlank { null }, t.playing, t.durationMs, app, NowPlaying.cover,
+                { t.position(NowPlaying.now()) }, NowPlaying::toggle, NowPlaying::previous, NowPlaying::next,
+            )
+        }
+        null -> null
+    }
+}
+
+/** The song that plays, in the clock's lettering; without one, the way into Soundtracks. */
+@Composable
+internal fun DashboardMusic(music: Music?, s: FrontEndState, selected: Boolean) {
+    if (music == null) {
+        val album = s.soundtracks.singleOrNull()
+        val name = album?.name ?: stringResource(R.string.dashboard_albums, s.soundtracks.size)
+        ThinCard(stringResource(R.string.rail_soundtracks), name, null, selected, cover = album?.art?.let { { size -> MusicCover(it, size) } })
+        return
+    }
+    val state = stringResource(if (music.playing) R.string.dashboard_now_playing else R.string.dashboard_paused)
+    ThinCard(
+        if (selected && music.app != null) "$state \u00B7 ${music.app}" else state, songTitle(music.title), music.artist, selected,
+        cover = music.cover?.let { { size -> MusicCover(it, size) } },
+        footer = { MusicControls(music) },
+    )
+}
+
+@Composable
+private fun MusicCover(model: Any, size: Dp) {
+    AsyncImage(model, null, Modifier.size(size).clip(RoundedCornerShape(size * 0.12f)), contentScale = ContentScale.Crop)
+}
+
+private enum class Control { PREVIOUS, TOGGLE, NEXT }
+
+@Composable
+private fun MusicControls(music: Music) {
+    var at by remember { mutableLongStateOf(music.position()) }
+    LaunchedEffect(music.title, music.playing, music.durationMs, music.position) {
+        at = music.position()
+        while (music.playing) {
+            delay(1_000)
+            at = music.position()
+        }
+    }
+    Row(Modifier.fillMaxWidth().height(FOOTER), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Canvas(Modifier.weight(1f).height(8.dp)) {
+            val y = size.height / 2
+            drawLine(Color.White.copy(alpha = 0.3f), Offset(0f, y), Offset(size.width, y), 1.2.dp.toPx(), StrokeCap.Round)
+            if (music.durationMs > 0) {
+                val x = size.width * (at.toFloat() / music.durationMs).coerceIn(0f, 1f)
+                drawLine(Color.White, Offset(0f, y), Offset(x, y), 1.4.dp.toPx(), StrokeCap.Round)
+                drawCircle(Color.White, 2.2.dp.toPx(), Offset(x, y))
+            }
+        }
+        ControlButton(Control.PREVIOUS, false, stringResource(R.string.soundtracks_previous), music.previous)
+        ControlButton(Control.TOGGLE, music.playing, stringResource(if (music.playing) R.string.soundtracks_pause else R.string.soundtracks_play), music.toggle)
+        ControlButton(Control.NEXT, false, stringResource(R.string.soundtracks_next), music.next)
+    }
+}
+
+@Composable
+private fun ControlButton(control: Control, playing: Boolean, label: String, action: () -> Unit) {
+    Box(
+        Modifier.size(FOOTER).clip(CircleShape).focusProperties { canFocus = false }.clickable(onClick = action)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(15.dp)) {
+            val w = size.width
+            val stroke = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            fun line(x: Float) = drawLine(Color.White, Offset(x * w, 0.18f * w), Offset(x * w, 0.82f * w), stroke.width, StrokeCap.Round)
+            fun arrow(from: Float, to: Float) = drawPath(
+                Path().apply {
+                    moveTo(from * w, 0.18f * w)
+                    lineTo(to * w, 0.5f * w)
+                    lineTo(from * w, 0.82f * w)
+                    close()
+                },
+                Color.White, style = stroke,
+            )
+            when (control) {
+                Control.PREVIOUS -> { line(0.12f); arrow(0.85f, 0.32f) }
+                Control.NEXT -> { arrow(0.15f, 0.68f); line(0.88f) }
+                Control.TOGGLE -> if (playing) { line(0.34f); line(0.66f) } else arrow(0.24f, 0.84f)
+            }
+        }
+    }
+}

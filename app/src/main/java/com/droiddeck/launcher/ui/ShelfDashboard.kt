@@ -67,7 +67,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -85,18 +84,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
-import coil.compose.AsyncImage
 import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.HomeWidgets
 import com.droiddeck.launcher.HomeWidgets.BuiltIn
 import com.droiddeck.launcher.HomeWidgets.Placed
 import com.droiddeck.launcher.R
-import com.droiddeck.launcher.playback.SoundtrackController
 import com.droiddeck.launcher.stores.StoresState
 import kotlin.math.roundToInt
 
 private val BuiltIn.label get() = when (this) {
-    BuiltIn.SOUNDTRACK -> R.string.rail_soundtracks
+    BuiltIn.SOUNDTRACK -> R.string.dashboard_music
     BuiltIn.DOWNLOADS -> R.string.stores_tab_downloads
     BuiltIn.SYSTEM -> R.string.dashboard_system
     BuiltIn.CLOCK -> R.string.dashboard_clock
@@ -113,11 +110,11 @@ private val BuiltIn.icon get() = when (this) {
     BuiltIn.SEARCH -> Icons.Outlined.Search
 }
 
-private fun BuiltIn.confirmLabel(played: Boolean) = when (this) {
+private fun BuiltIn.confirmLabel(played: Boolean, music: Music?) = when (this) {
     BuiltIn.LAST_PLAYED -> if (played) R.string.shelf_launch else R.string.shelf_games
     BuiltIn.SOUNDTRACK -> when {
-        SoundtrackController.currentId == null -> R.string.shelf_open
-        SoundtrackController.playing -> R.string.soundtracks_pause
+        music == null -> R.string.shelf_open
+        music.playing -> R.string.soundtracks_pause
         else -> R.string.soundtracks_play
     }
     BuiltIn.CLOCK -> R.string.shelf_games
@@ -125,7 +122,7 @@ private fun BuiltIn.confirmLabel(played: Boolean) = when (this) {
 }
 
 /** Cards of plain text and lines. Dimming the others marks the selected one, so they get no outline. */
-private val floating = setOf(BuiltIn.CLOCK, BuiltIn.LAST_PLAYED, BuiltIn.SEARCH)
+private val floating = setOf(BuiltIn.CLOCK, BuiltIn.LAST_PLAYED, BuiltIn.SEARCH, BuiltIn.SOUNDTRACK)
 
 internal class DashboardInput {
     var pageLocked by mutableStateOf(false)
@@ -172,6 +169,7 @@ private fun DashboardContent(
     remember(ctx) { HomeWidgets.load(ctx) }
     val items = HomeWidgets.visible(layout)
     val available = BuiltIn.entries.filter { card -> items.none { it.id == card.id } }
+    val music = rememberMusic(s, active && items.any { it.id == BuiltIn.SOUNDTRACK.id })
     var adding by remember { mutableStateOf<AddStep?>(null) }
     var selected by remember { mutableStateOf(items.firstOrNull()?.id) }
     var previousSize by remember { mutableStateOf(items.size) }
@@ -235,8 +233,7 @@ private fun DashboardContent(
         }
         fun open(id: Int) {
             when (id) {
-                BuiltIn.SOUNDTRACK.id -> if (SoundtrackController.currentId != null) SoundtrackController.toggleCurrent()
-                    else ShelfState.leave("soundtracks")
+                BuiltIn.SOUNDTRACK.id -> music?.toggle?.invoke() ?: ShelfState.leave("soundtracks")
                 BuiltIn.DOWNLOADS.id -> ShelfState.leave("downloads")
                 BuiltIn.SYSTEM.id -> ShelfState.leave("storage")
                 BuiltIn.CLOCK.id -> close()
@@ -318,7 +315,7 @@ private fun DashboardContent(
                             ShelfHint("B", R.string.shelf_back, close)
                             current?.id?.let { id ->
                                 val card = BuiltIn.entries.find { it.id == id }
-                                val label = if (card != null) card.confirmLabel(lastPlayed != null)
+                                val label = if (card != null) card.confirmLabel(lastPlayed != null, music)
                                     else if (remember(id, s.androidApps) { appOf(id) } != null) R.string.shelf_open else null
                                 if (label != null) ShelfHint("A", label, { open(id) })
                             }
@@ -364,11 +361,12 @@ private fun DashboardContent(
                                     BuiltIn.CLOCK -> DashboardClock(items.none { it.id == BuiltIn.LAST_PLAYED.id })
                                     BuiltIn.LAST_PLAYED -> DashboardLastPlayed(lastPlayed, marked && current?.id == w.id)
                                     BuiltIn.SEARCH -> DashboardSearch()
-                                    else -> BuiltInContent(card, label, s, bounds.width)
+                                    BuiltIn.SOUNDTRACK -> DashboardMusic(music, s, marked && current?.id == w.id)
+                                    else -> BuiltInContent(card, label, s)
                                 }
                             }
                             if (editor.menu == w.id) CompositionLocalProvider(LocalDensity provides base) {
-                                DashboardMenu(w, label, card, editor, ::add)
+                                DashboardMenu(w, label, card, editor, music, ::add)
                             }
                         }
                     }
@@ -398,7 +396,7 @@ private fun DashboardContent(
                 }
             }
         }
-        if (editor.options) DashboardMenu(null, stringResource(R.string.shelf_dashboard), null, editor, ::add)
+        if (editor.options) DashboardMenu(null, stringResource(R.string.shelf_dashboard), null, editor, null, ::add)
         if (editor.resetting) {
             ShelfMenu(stringResource(layout.resetLabel), listOf(
                 ShelfMenuRow(stringResource(R.string.common_cancel)) { editor.resetting = false },
@@ -489,33 +487,16 @@ private fun DashboardTile(
 }
 
 @Composable
-private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState, width: Int) {
+private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState) {
     val ctx = LocalContext.current
-    val album = if (card == BuiltIn.SOUNDTRACK) {
-        if (SoundtrackController.currentId == null) s.soundtracks.singleOrNull()
-        else s.soundtracks.firstOrNull { SoundtrackController.belongs(it.gameFiles) }
-    } else null
     val text = TextStyle(shadow = Shadow(Color.Black, blurRadius = 10f))
     Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        album?.art?.takeIf { width >= 260 }?.let {
-            AsyncImage(it, null, Modifier.size(86.dp).clip(RoundedCornerShape(16.dp)), contentScale = ContentScale.Crop)
-        }
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(card.icon, null, Modifier.size(20.dp), tint = Color.LightGray)
                 Text(label, style = text, fontSize = 14.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val (title, subtitle) = when (card) {
-                BuiltIn.SOUNDTRACK -> {
-                    val active = SoundtrackController.currentId != null
-                    val name = SoundtrackController.title.takeIf { active && it.isNotBlank() }
-                        ?: album?.name ?: s.soundtracks.singleOrNull()?.name ?: stringResource(R.string.dashboard_albums, s.soundtracks.size)
-                    name to stringResource(when {
-                        !active -> R.string.shelf_open
-                        SoundtrackController.playing -> R.string.soundtracks_pause
-                        else -> R.string.soundtracks_play
-                    })
-                }
                 BuiltIn.DOWNLOADS -> {
                     val first = StoresState.downloads.firstOrNull { it.isActive }
                     (first?.name ?: stringResource(R.string.dashboard_idle)) to stringResource(R.string.dashboard_active, s.storeDownloadsActive)
@@ -543,7 +524,7 @@ private val HomeWidgets.Layout.resetLabel: Int
     }
 
 @Composable
-private fun DashboardMenu(w: Placed?, label: String, card: BuiltIn?, editor: DashboardEditor, addWidget: () -> Unit) {
+private fun DashboardMenu(w: Placed?, label: String, card: BuiltIn?, editor: DashboardEditor, music: Music?, addWidget: () -> Unit) {
     val ctx = editor.ctx
     val activity = ctx.findActivity()
     val layout = editor.layout
@@ -582,10 +563,10 @@ private fun DashboardMenu(w: Placed?, label: String, card: BuiltIn?, editor: Das
                 })
             }
             if (w == null) return@buildList
-            if (card == BuiltIn.SOUNDTRACK && SoundtrackController.currentId != null) {
+            if (card == BuiltIn.SOUNDTRACK && music != null) {
                 add(ShelfMenuRow(stringResource(R.string.rail_soundtracks), icon = card.icon) { close(); ShelfState.leave("soundtracks") })
-                add(ShelfMenuRow(stringResource(R.string.soundtracks_previous)) { SoundtrackController.previous(ctx); close() })
-                add(ShelfMenuRow(stringResource(R.string.soundtracks_next)) { SoundtrackController.next(ctx); close() })
+                add(ShelfMenuRow(stringResource(R.string.soundtracks_previous)) { music.previous(); close() })
+                add(ShelfMenuRow(stringResource(R.string.soundtracks_next)) { music.next(); close() })
             }
             val bounds = editor.limits.getValue(w.id)
             val box = editor.snapshot.boxes.getValue(w.id)

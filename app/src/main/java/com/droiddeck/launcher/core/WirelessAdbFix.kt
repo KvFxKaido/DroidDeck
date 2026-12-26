@@ -6,6 +6,7 @@ import android.net.nsd.NsdServiceInfo
 import com.droiddeck.launcher.R
 import com.flyfishxu.kadb.Kadb
 import com.flyfishxu.kadb.cert.KadbCert
+import com.flyfishxu.kadb.shell.AdbShellStream
 import java.io.File
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -311,6 +312,30 @@ object WirelessAdbFix {
             saveConnection(appContext, host, port)
         }
         return output
+    }
+
+    class LiveShell internal constructor(private val adb: Kadb, val stream: AdbShellStream) : AutoCloseable {
+        override fun close() {
+            runCatching { stream.close() }
+            runCatching { adb.close() }
+        }
+    }
+
+    /** A command that keeps running until the returned shell is closed. */
+    fun openShell(context: Context, command: String): LiveShell {
+        var live: LiveShell? = null
+        withSavedPairing(context) { appContext, host, port ->
+            loadOrCreateIdentity(appContext)
+            val adb = Kadb.create(host, port)
+            live = try {
+                LiveShell(adb, adb.openShell(command))
+            } catch (e: Throwable) {
+                runCatching { adb.close() }
+                throw e
+            }
+            saveConnection(appContext, host, port)
+        }
+        return checkNotNull(live)
     }
 
     private fun withSavedPairing(context: Context, action: (Context, String, Int) -> Unit) {
