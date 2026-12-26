@@ -86,6 +86,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
+import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.HomeWidgets
 import com.droiddeck.launcher.HomeWidgets.BuiltIn
 import com.droiddeck.launcher.HomeWidgets.Placed
@@ -110,6 +111,17 @@ private val BuiltIn.icon get() = when (this) {
     BuiltIn.CLOCK -> Icons.Outlined.Schedule
     BuiltIn.LAST_PLAYED -> Icons.Outlined.History
     BuiltIn.SEARCH -> Icons.Outlined.Search
+}
+
+private fun BuiltIn.confirmLabel(played: Boolean) = when (this) {
+    BuiltIn.LAST_PLAYED -> if (played) R.string.shelf_launch else R.string.shelf_games
+    BuiltIn.SOUNDTRACK -> when {
+        SoundtrackController.currentId == null -> R.string.shelf_open
+        SoundtrackController.playing -> R.string.soundtracks_pause
+        else -> R.string.soundtracks_play
+    }
+    BuiltIn.CLOCK -> R.string.shelf_games
+    BuiltIn.DOWNLOADS, BuiltIn.SYSTEM, BuiltIn.SEARCH -> R.string.shelf_open
 }
 
 /** Cards of plain text and lines. Dimming the others marks the selected one, so they get no outline. */
@@ -215,6 +227,12 @@ private fun DashboardContent(
         fun options() {
             if (selected == null || HomeWidgets.locked) editor.options = true else editor.menu = selected
         }
+        fun appOf(id: Int): HomeApp.LaunchableApp? {
+            val info = HomeWidgets.info(ctx, id) ?: return null
+            return s.androidApps.find {
+                it.packageName == info.provider.packageName && (it.user ?: android.os.Process.myUserHandle()) == info.profile
+            }
+        }
         fun open(id: Int) {
             when (id) {
                 BuiltIn.SOUNDTRACK.id -> if (SoundtrackController.currentId != null) SoundtrackController.toggleCurrent()
@@ -225,10 +243,7 @@ private fun DashboardContent(
                 BuiltIn.LAST_PLAYED.id -> lastPlayed?.let(openGame) ?: close()
                 BuiltIn.SEARCH.id -> openSearch(ctx)
                 else -> {
-                    val info = HomeWidgets.info(ctx, id)
-                    val app = s.androidApps.find {
-                        it.packageName == info?.provider?.packageName && (it.user ?: android.os.Process.myUserHandle()) == info?.profile
-                    }
+                    val app = appOf(id)
                     if (app != null) a.onAndroidApp(app, null) else options()
                 }
             }
@@ -301,6 +316,12 @@ private fun DashboardContent(
                             if (!HomeWidgets.locked) ShelfHint("X", R.string.apps_add_widget, ::add)
                             ShelfHint("Y", R.string.shelf_options, ::options)
                             ShelfHint("B", R.string.shelf_back, close)
+                            current?.id?.let { id ->
+                                val card = BuiltIn.entries.find { it.id == id }
+                                val label = if (card != null) card.confirmLabel(lastPlayed != null)
+                                    else if (remember(id, s.androidApps) { appOf(id) } != null) R.string.shelf_open else null
+                                if (label != null) ShelfHint("A", label, { open(id) })
+                            }
                         }
                     }
                 }
