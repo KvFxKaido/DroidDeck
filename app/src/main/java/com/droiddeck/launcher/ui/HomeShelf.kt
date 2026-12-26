@@ -578,16 +578,21 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         .menuKey(::menu).controllerConfirm(onClick = ::confirm)
         .focusRequester(focus).onFocusChanged { hasFocus = it.hasFocus }.focusable()
     BoxWithConstraints(canvas.then(controls)) {
-        val hintHeight = if (onTv) (maxHeight * 0.09f).coerceIn(32.dp, 48.dp) else SHELF_HINT_HEIGHT
         val dockHeight = (maxHeight * 0.12f).coerceIn(56.dp, 94.dp)
         val bottomGap = (maxHeight * 0.018f).coerceAtMost(14.dp)
         val shelfHeight = (maxHeight - dockHeight - bottomGap).coerceAtLeast(1.dp)
+        val hintScale = if (onTv) dashboardScale(maxWidth.value, shelfHeight.value) else 1f
+        val hintHeight = SHELF_HINT_HEIGHT * hintScale
         val step = shelfDockStep(maxWidth, maxHeight, slots.size)
         val scroll = rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
+        val hintDensity = remember(density, hintScale) {
+            androidx.compose.ui.unit.Density(density.density * hintScale, density.fontScale)
+        }
+        val hintTextScale = hintScale * density.fontScale
         val axis = maxWidth * 0.19f
-        val separateHints = maxWidth < 660.dp * density.fontScale ||
-            (!position.grid && axis + shelfHeight * 0.13f > maxWidth - (if (watchApp != null) 538.dp else 438.dp) * density.fontScale)
+        val separateHints = maxWidth < 660.dp * hintTextScale ||
+            (!position.grid && axis + shelfHeight * 0.13f > maxWidth - (if (watchApp != null) 538.dp else 438.dp) * hintTextScale)
         val filterName = stringResource(if (installedOnly) R.string.shelf_installed else R.string.shelf_favorites)
         val hintInset = maxWidth * 0.035f
         HorizontalPager(
@@ -627,26 +632,26 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                     onMenu = { e -> select(e); itemMenu = e },
                     modifier = content,
                 )
-                if (!widgets || activeDock != null) ShelfPrompts(Modifier.align(Alignment.TopEnd)) {
-                    ShelfHints(
-                        position, currentSlot?.let { hasShortcuts(it.id) } == true,
-                        { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
-                        ::menu, back, ::confirm, if (widgets) ::games else ::showDashboard,
-                        watchApp?.label?.takeIf { !widgets && !separateHints }, ::showWatch,
-                        Modifier.padding(end = hintInset).height(hintHeight).horizontalScroll(rememberScrollState()), widgets,
-                    )
+                if (!widgets || activeDock != null) ShelfPrompts(Modifier.align(Alignment.TopEnd).padding(end = hintInset)) {
+                    CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides hintDensity) {
+                        ShelfHints(
+                            position, currentSlot?.let { hasShortcuts(it.id) } == true,
+                            { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
+                            ::menu, back, ::confirm, if (widgets) ::games else ::showDashboard,
+                            watchApp?.label?.takeIf { !widgets && !separateHints }, ::showWatch,
+                            Modifier.height(SHELF_HINT_HEIGHT).horizontalScroll(rememberScrollState()), widgets,
+                        )
+                    }
                 }
             }
         }
-        val hintScale = if (onWidgets && onTv) dashboardScale(maxWidth.value, shelfHeight.value) else 1f
-        val hintBottom = if (onWidgets) SHELF_HINT_HEIGHT * hintScale else hintHeight
         // The bar is thin and its hints are hidden from a mouse, so the click area reaches past both ends.
         val reach = 20.dp * hintScale
         val inset = minOf(reach, hintInset)
         Box(Modifier.align(Alignment.TopEnd).padding(end = hintInset + 5.dp * hintScale - inset)) {
             ShelfPageIndicator(
                 pager, Modifier.padding(start = reach, end = inset)
-                    .padding(top = hintBottom - 3.dp * hintScale, bottom = 1.dp * hintScale)
+                    .padding(top = hintHeight - 3.dp * hintScale, bottom = 1.dp * hintScale)
                     .size(36.dp * hintScale, 2.dp * hintScale),
             )
             if (!input.showFocus && !blocked && !widgetInput.pageLocked) Row(Modifier.matchParentSize()) {
