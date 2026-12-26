@@ -26,6 +26,8 @@ object SoundtrackController {
         private set
     var title by mutableStateOf("")
         private set
+    var artist by mutableStateOf("")
+        private set
     var shuffle by mutableStateOf(false)
         private set
     var repeat by mutableStateOf(Player.REPEAT_MODE_OFF)
@@ -71,6 +73,7 @@ object SoundtrackController {
         playing = false
         currentId = null
         title = ""
+        artist = ""
         durationMs = 0L
         buffering = false
         volume = 1f
@@ -82,6 +85,7 @@ object SoundtrackController {
         buffering = player.playbackState == Player.STATE_BUFFERING
         currentId = player.currentMediaItem?.mediaId?.takeIf { player.mediaItemCount > 0 }
         title = player.mediaMetadata.title?.toString().orEmpty()
+        artist = player.mediaMetadata.artist?.toString().orEmpty()
         shuffle = player.shuffleModeEnabled
         repeat = player.repeatMode
         durationMs = player.duration.takeIf { it > 0 } ?: 0L

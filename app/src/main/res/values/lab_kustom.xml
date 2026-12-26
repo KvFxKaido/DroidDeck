@@ -4,6 +4,9 @@
     <string name="dashboard_clock" translatable="false">Clock</string>
     <string name="dashboard_last_played" translatable="false">Last played</string>
     <string name="dashboard_nothing_played" translatable="false">Nothing yet</string>
+    <string name="dashboard_music" translatable="false">Music</string>
+    <string name="dashboard_now_playing" translatable="false">Now playing</string>
+    <string name="dashboard_paused" translatable="false">Paused</string>
     <string name="dashboard_search" translatable="false">Search</string>
     <string name="dashboard_voice_search" translatable="false">Voice search</string>
     <string name="dashboard_only_tv" translatable="false">Only on the TV</string>
