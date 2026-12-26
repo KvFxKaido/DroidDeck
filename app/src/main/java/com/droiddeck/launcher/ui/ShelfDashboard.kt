@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.East
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.West
@@ -89,12 +90,14 @@ private val BuiltIn.label get() = when (this) {
     BuiltIn.SOUNDTRACK -> R.string.rail_soundtracks
     BuiltIn.DOWNLOADS -> R.string.stores_tab_downloads
     BuiltIn.SYSTEM -> R.string.dashboard_system
+    BuiltIn.CLOCK -> R.string.dashboard_clock
 }
 
 private val BuiltIn.icon get() = when (this) {
     BuiltIn.SOUNDTRACK -> Icons.Outlined.MusicNote
     BuiltIn.DOWNLOADS -> Icons.Outlined.Download
     BuiltIn.SYSTEM -> Icons.Outlined.Speed
+    BuiltIn.CLOCK -> Icons.Outlined.Schedule
 }
 
 internal class DashboardInput {
@@ -137,7 +140,7 @@ private fun DashboardContent(
 ) {
     val ctx = LocalContext.current
     remember(ctx) { HomeWidgets.load(ctx) }
-    val items = HomeWidgets.dashboard(layout)
+    val items = HomeWidgets.visible(layout)
     val available = BuiltIn.entries.filter { card -> items.none { it.id == card.id } }
     var adding by remember { mutableStateOf<AddStep?>(null) }
     var selected by remember { mutableStateOf(items.firstOrNull()?.id) }
@@ -193,6 +196,7 @@ private fun DashboardContent(
                     else ShelfState.leave("soundtracks")
                 BuiltIn.DOWNLOADS.id -> ShelfState.leave("downloads")
                 BuiltIn.SYSTEM.id -> ShelfState.leave("storage")
+                BuiltIn.CLOCK.id -> close()
                 else -> {
                     val info = HomeWidgets.info(ctx, id)
                     val app = s.androidApps.find {
@@ -306,7 +310,8 @@ private fun DashboardContent(
                                             hold.takeIf { active && !HomeWidgets.locked }, null,
                                         )
                                     }
-                                } else BuiltInContent(card, label, s, bounds.width)
+                                } else if (card == BuiltIn.CLOCK) DashboardClock()
+                                else BuiltInContent(card, label, s, bounds.width)
                             }
                             if (editor.menu == w.id) CompositionLocalProvider(LocalDensity provides base) {
                                 DashboardMenu(w, label, card, editor, ::add)
@@ -356,7 +361,7 @@ private fun DashboardContent(
             listOf(ShelfMenuRow(stringResource(R.string.dashboard_widgets), icon = Icons.Outlined.GridView, onClick = ::pick)) +
                 available.map { card ->
                     ShelfMenuRow(stringResource(card.label), icon = card.icon) {
-                        HomeWidgets.addBuiltIn(ctx, card)
+                        HomeWidgets.addBuiltIn(ctx, layout, card)
                         selected = card.id
                         adding = null
                     }
@@ -445,7 +450,7 @@ private fun BuiltInContent(card: BuiltIn, label: String, s: FrontEndState, width
                     val first = StoresState.downloads.firstOrNull { it.isActive }
                     (first?.name ?: stringResource(R.string.dashboard_idle)) to stringResource(R.string.dashboard_active, s.storeDownloadsActive)
                 }
-                BuiltIn.SYSTEM -> {
+                else -> {
                     val memory = remember(ctx) {
                         ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
                     }
@@ -535,6 +540,9 @@ private fun DashboardMenu(w: Placed?, label: String, card: BuiltIn?, editor: Das
                     HomeWidgets.reconfigure(activity, w.id)
                 })
             }
+            val only = HomeWidgets.onlyHere(layout, w.id)
+            val place = if (layout == HomeWidgets.Layout.TV) R.string.dashboard_only_tv else R.string.dashboard_only_phone
+            add(ShelfMenuRow(stringResource(place), checked = only) { HomeWidgets.showOnlyHere(ctx, layout, w.id, !only) })
             add(ShelfMenuRow(stringResource(R.string.apps_widget_remove), icon = Icons.Outlined.RemoveCircleOutline) {
                 HomeWidgets.remove(ctx, w.id)
                 close()
