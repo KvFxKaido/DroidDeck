@@ -58,6 +58,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.West
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,7 +123,9 @@ import com.droiddeck.launcher.HomeIcons
 import com.droiddeck.launcher.HomeLibrary
 import com.droiddeck.launcher.R
 import com.droiddeck.launcher.core.AppUiPrefs
+import com.droiddeck.launcher.core.KustomFeed
 import com.droiddeck.launcher.frontend.AndroidEmulators
+import com.droiddeck.launcher.frontend.Library
 import com.droiddeck.launcher.frontend.ShelfArt
 import com.droiddeck.launcher.input.StickPointer
 import com.droiddeck.launcher.stores.Store
@@ -207,6 +210,19 @@ internal object ShelfPrefs {
     fun setInstalledOnly(context: android.content.Context, value: Boolean) {
         installedOnly = value
         context.getSharedPreferences(FILE, android.content.Context.MODE_PRIVATE).edit().putBoolean(INSTALLED, value).apply()
+    }
+}
+
+/** Names the launch that opening [e] asks for, or null when it cannot start a game. */
+internal fun shelfLaunchKey(e: LibraryEntry, games: List<Library.SteamGame>): String? = when {
+    e.app != null -> KustomFeed.appKey(e.app)
+    e.deck != null -> deckRomKey(e.deck.emulatorId, e.deck)
+    e.pin != null -> e.pin.key
+    e.rom != null -> e.rom.key
+    !e.installed -> null
+    e.game != null -> e.game.launchKey
+    else -> Store.byId(e.source)?.let { store ->
+        e.storeKey?.substringAfter(':')?.let { id -> GameRef(null, store, id).game(games)?.launchKey ?: "${store.id}:$id" }
     }
 }
 
@@ -316,8 +332,15 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
             ShelfArt.Wanted(e.key, e.title, e.game?.takeIf { com.droiddeck.launcher.frontend.Library.fromSteamClient(it) }?.appId)
         })
     }
+    val deckNames = remember(s.emulators) { s.emulators.associate { it.id to it.name } }
     val open: (LibraryEntry) -> Unit = { e ->
         ShelfState.lastFocused = e.key
+        KustomFeed.opening(
+            shelfLaunchKey(e, s.steamGames)?.let { key ->
+                val engine = shelfEngine(e, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen, deckNames)
+                KustomFeed.Opening(key, e.title, engine?.label(ctx).orEmpty())
+            },
+        )
         val app = e.app
         val rom = e.rom
         val deck = e.deck
@@ -371,7 +394,6 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         ShelfState.lastFocused = resolved.pending ?: resolved.key
         if (dockId != null && dockId !in ids) dockId = DockPrefs.LIBRARY
     }
-    val deckNames = remember(s.emulators) { s.emulators.associate { it.id to it.name } }
     val companionArt = companion?.let { ShelfArt.square(ctx, it.key) }
     val companionEngine = companion?.let { shelfEngine(it, AndroidRoms.installed, AndroidRoms.gameChosen, AndroidRoms.chosen, deckNames) }
     val entriesNow by rememberUpdatedState(entries)
@@ -697,9 +719,11 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
             ),
         ) { dockMenu = null }
     }
+    var kustomFeed by remember { mutableStateOf(KustomFeed.enabled(ctx)) }
+    val kustomInstalled = remember(options) { KustomFeed.installed(ctx) }
     if (options) ShelfMenu(
         stringResource(R.string.shelf_settings),
-        listOf(
+        listOfNotNull(
             ShelfMenuRow(stringResource(if (installedOnly) R.string.shelf_show_favorites else R.string.shelf_show_installed),
                 icon = if (installedOnly) Icons.Outlined.StarBorder else Icons.Outlined.Download, onClick = ::filter),
             ShelfMenuRow(stringResource(if (position.grid) R.string.shelf_focus else R.string.shelf_grid),
@@ -709,6 +733,10 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                 popup = null
                 command(ShelfCommand.SWITCH)
             },
+            ShelfMenuRow(stringResource(R.string.shelf_kustom_feed), checked = kustomFeed, icon = Icons.Outlined.Widgets) {
+                kustomFeed = !kustomFeed
+                KustomFeed.setEnabled(ctx, kustomFeed)
+            }.takeIf { kustomInstalled },
         ),
     ) { options = false }
     rowMenu?.let { (openedParent, openedRow) ->
