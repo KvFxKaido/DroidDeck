@@ -68,14 +68,34 @@ internal fun ShelfCommand.runOn(down: Boolean, repeats: Int): Boolean =
 internal class ShelfInput(showFocus: Boolean) {
     var showFocus by mutableStateOf(showFocus)
         private set
+    var presses by mutableStateOf(0)
+        private set
+    private var resting = false
+
+    /** Whether the key being handled found the Dashboard at rest, with nothing marked as selected. */
+    var woke = false
+        private set
 
     fun pointer(event: PointerEventType, type: PointerType) {
         if (event == PointerEventType.Press || type == PointerType.Mouse &&
             (event == PointerEventType.Move || event == PointerEventType.Scroll)
-        ) showFocus = false
+        ) {
+            showFocus = false
+            resting = false
+        }
     }
 
-    fun navigate() { showFocus = true }
+    fun navigate() {
+        showFocus = true
+        resting = false
+        presses++
+    }
+
+    fun rest() {
+        if (!showFocus) return
+        showFocus = false
+        resting = true
+    }
 
     private var movingFocus = false
 
@@ -88,12 +108,13 @@ internal class ShelfInput(showFocus: Boolean) {
     fun key(code: Int, down: Boolean = true, repeats: Int = 0): ShelfCue? {
         val action = shelfCommand(code, dock = false)
         movingFocus = down && action?.isDirection == true
+        if (down) woke = resting
         if (!down || code == KeyEvent.KEYCODE_BACK) return null
         if (action != null || code == KeyEvent.KEYCODE_BUTTON_A ||
             code == KeyEvent.KEYCODE_BUTTON_Y || code == KeyEvent.KEYCODE_BUTTON_L1 ||
             code == KeyEvent.KEYCODE_BUTTON_R1 || code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_TAB
         ) navigate()
-        return ShelfCue.CONFIRM.takeIf { code == KeyEvent.KEYCODE_BUTTON_A && repeats == 0 }
+        return ShelfCue.CONFIRM.takeIf { code == KeyEvent.KEYCODE_BUTTON_A && repeats == 0 && !woke }
     }
 }
 
