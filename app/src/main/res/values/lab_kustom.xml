@@ -3,6 +3,9 @@
     <string name="shelf_kustom_feed" translatable="false">Send last played to KWGT</string>
     <string name="dashboard_clock" translatable="false">Clock</string>
     <string name="dashboard_last_played" translatable="false">Last played</string>
+    <string name="dashboard_nothing_played" translatable="false">Nothing yet</string>
+    <string name="dashboard_search" translatable="false">Search</string>
+    <string name="dashboard_voice_search" translatable="false">Voice search</string>
     <string name="dashboard_only_tv" translatable="false">Only on the TV</string>
     <string name="dashboard_only_phone" translatable="false">Only on the phone</string>
 </resources>

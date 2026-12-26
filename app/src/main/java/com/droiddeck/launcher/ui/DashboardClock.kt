@@ -45,7 +45,7 @@ private val ONES = listOf(
 )
 private val TENS = listOf("", "", "TWENTY", "THIRTY", "FORTY", "FIFTY")
 private const val WIDEST_MINUTE = "TWENTY SEVEN"
-private const val LINE = 1.12f
+internal const val THIN_LINE = 1.12f
 
 internal data class ClockWords(val period: String, val hour: String, val minute: String)
 
@@ -60,7 +60,7 @@ internal fun clockWords(hour: Int, minute: Int) = ClockWords(
     },
 )
 
-private object ClockFont {
+internal object ClockFont {
     private var loaded = false
     private var family: FontFamily? = null
 
@@ -75,8 +75,13 @@ private object ClockFont {
     }
 }
 
+internal fun thinStyle(font: FontFamily?) = TextStyle(
+    color = Color.White, fontFamily = font, fontWeight = if (font == null) FontWeight.Thin else FontWeight.Normal,
+    shadow = Shadow(Color.Black, blurRadius = 10f),
+)
+
 @Composable
-private fun rememberMinute(): LocalTime {
+internal fun rememberMinute(): LocalTime {
     val context = LocalContext.current
     var now by remember { mutableStateOf(LocalTime.now()) }
     DisposableEffect(context) {
@@ -97,16 +102,13 @@ private fun rememberMinute(): LocalTime {
 }
 
 @Composable
-internal fun DashboardClock() {
+internal fun DashboardClock(showGame: Boolean) {
     val context = LocalContext.current
     val now = rememberMinute()
     val words = clockWords(now.hour, now.minute)
-    val game = KustomFeed.lastGame(context)?.uppercase()
+    val game = if (showGame) KustomFeed.last(context)?.title?.uppercase() else null
     val font = remember { ClockFont.get(context) }
-    val thin = TextStyle(
-        color = Color.White, fontFamily = font, fontWeight = if (font == null) FontWeight.Thin else FontWeight.Normal,
-        shadow = Shadow(Color.Black, blurRadius = 10f),
-    )
+    val thin = thinStyle(font)
     val strong = thin.copy(fontWeight = if (font == null) FontWeight.Light else FontWeight.Bold)
     BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
         val measurer = rememberTextMeasurer()
@@ -115,7 +117,7 @@ internal fun DashboardClock() {
         fun widthAt100(text: String) = measurer.measure(text, thin.copy(fontSize = 100.sp), softWrap = false, maxLines = 1).size.width
         // Sized for the widest minute, so the clock keeps one size all hour.
         val widest = remember(density, font) { widthAt100(WIDEST_MINUTE) }.coerceAtLeast(1)
-        val byHeight = with(density) { maxHeight.toSp().value } / (LINE * if (game == null) 2.2f else 2.86f)
+        val byHeight = with(density) { maxHeight.toSp().value } / (THIN_LINE * if (game == null) 2.2f else 2.86f)
         val hour = minOf(byHeight, width / widest * 100f / 0.6f)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             ClockLine(words.period, thin, (hour * 0.6f).sp)
@@ -132,5 +134,5 @@ internal fun DashboardClock() {
 
 @Composable
 private fun ClockLine(text: String, style: TextStyle, size: TextUnit) {
-    Text(text, style = style, fontSize = size, lineHeight = size * LINE, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    Text(text, style = style, fontSize = size, lineHeight = size * THIN_LINE, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
 }

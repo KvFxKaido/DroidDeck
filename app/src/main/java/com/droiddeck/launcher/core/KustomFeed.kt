@@ -19,10 +19,14 @@ internal object KustomFeed {
     private const val ENABLED = "enabled"
     private val names = listOf("game", "engine", "played_at")
 
+    private const val KEY = "key"
+
+    data class Last(val key: String?, val title: String, val playedAt: Long?)
+
     class Opening(val key: String, val title: String, val engine: String)
 
     private var opening: Opening? = null
-    private var game by mutableStateOf<String?>(null)
+    private var last by mutableStateOf<Last?>(null)
 
     fun appKey(app: HomeApp.LaunchableApp) = "app:${app.packageName}/${app.className}"
 
@@ -36,7 +40,11 @@ internal object KustomFeed {
         if (on) resend(context)
     }
 
-    fun lastGame(context: Context): String? = game ?: prefs(context).getString("game", null)?.takeIf { it.isNotBlank() }
+    /** The last game opened from the Shelf. Records from before the key was kept only have a title. */
+    fun last(context: Context): Last? = last ?: prefs(context).let { saved ->
+        val title = saved.getString("game", null)?.takeIf { it.isNotBlank() } ?: return null
+        Last(saved.getString(KEY, null), title, saved.getString("played_at", null)?.toLongOrNull())
+    }
 
     fun opening(next: Opening?) {
         opening = next
@@ -45,8 +53,11 @@ internal object KustomFeed {
     fun launched(context: Context, key: String, now: Long = System.currentTimeMillis()) {
         val values = values(opening, key, now) ?: return
         opening = null
-        prefs(context).edit().apply { values.forEach { (name, value) -> putString(name, value) } }.apply()
-        game = values["game"]
+        prefs(context).edit().apply {
+            values.forEach { (name, value) -> putString(name, value) }
+            putString(KEY, key)
+        }.apply()
+        last = Last(key, values.getValue("game"), now / 1000)
         if (enabled(context)) send(context, values)
     }
 

@@ -226,6 +226,11 @@ internal fun shelfLaunchKey(e: LibraryEntry, games: List<Library.SteamGame>): St
     }
 }
 
+/** Falls back to the title for a game played before launch keys were kept. */
+internal fun lastPlayedEntry(last: KustomFeed.Last, entries: List<LibraryEntry>, games: List<Library.SteamGame>): LibraryEntry? =
+    if (last.key != null) entries.firstOrNull { shelfLaunchKey(it, games) == last.key }
+    else entries.firstOrNull { it.title == last.title }
+
 // Hidden games (the Library's Hidden tab, including games hidden in Steam) stay off the shelf in both modes.
 internal fun shelfEntries(
     all: List<LibraryEntry>, favorites: Set<String>, installedOnly: Boolean = false, hidden: (LibraryEntry) -> Boolean = { false },
@@ -333,6 +338,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         })
     }
     val deckNames = remember(s.emulators) { s.emulators.associate { it.id to it.name } }
+    val last = KustomFeed.last(ctx)
+    val lastPlayed = remember(entries, s.steamGames, last) { last?.let { lastPlayedEntry(it, entries, s.steamGames) } }
     val open: (LibraryEntry) -> Unit = { e ->
         ShelfState.lastFocused = e.key
         KustomFeed.opening(
@@ -610,7 +617,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                 if (widgets) {
                     ShelfDashboard(
                         s, a, Modifier.fillMaxSize(), onTv, landscape, widgetInput,
-                        onWidgets && !blockedNow(), { dockId = DockPrefs.LIBRARY }, ::games,
+                        onWidgets && !blockedNow(), lastPlayed, open, { dockId = DockPrefs.LIBRARY }, ::games,
                     )
                 } else if (entries.isEmpty()) {
                     ShelfScaled(hintScale, content) {

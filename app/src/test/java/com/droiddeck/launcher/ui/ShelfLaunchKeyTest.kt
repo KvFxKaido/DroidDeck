@@ -34,4 +34,14 @@ class ShelfLaunchKeyTest {
         val rom = AndroidEmulators.Game(AndroidEmulators.systems.first { it.id == "ps2" }, "GT4", File("/roms/ps2/gt4.iso"))
         assertEquals(rom.key, shelfLaunchKey(romEntries(listOf(rom))[0], emptyList()))
     }
+
+    @Test fun theLastGameIsFoundByItsKeyAndOlderRecordsByTheirTitle() {
+        val steam = game(Library.SOURCE_STEAM, null)
+        val app = HomeApp.LaunchableApp("Lost Crown", "com.ubisoft.poplc", "Main", null)
+        val appEntry = LibraryEntry("android:x", Library.SOURCE_ANDROID, "My Lost Crown", null, null, installed = true, app = app)
+        val entries = listOf(entry(steam, true), appEntry)
+        assertEquals(appEntry, lastPlayedEntry(KustomFeed.Last(KustomFeed.appKey(app), "Lost Crown", 1), entries, listOf(steam)))
+        assertEquals(appEntry, lastPlayedEntry(KustomFeed.Last(null, "My Lost Crown", null), entries, listOf(steam)))
+        assertNull(lastPlayedEntry(KustomFeed.Last("app:gone/Main", "My Lost Crown", 1), entries, listOf(steam)))
+    }
 }
