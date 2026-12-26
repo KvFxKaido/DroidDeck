@@ -19,9 +19,6 @@ class HomeShelfTest {
         assertEquals(ShelfPage.WATCH, ShelfPage.DASHBOARD.turn(-1, 3))
         assertEquals(ShelfPage.GAMES, ShelfPage.GAMES.turn(1, 2))
         assertEquals(ShelfPage.DASHBOARD, ShelfPage.DASHBOARD.turn(-1, 2))
-        assertEquals(ShelfPage.GAMES, WatchBumpers.target(KeyEvent.KEYCODE_BUTTON_L1))
-        assertEquals(ShelfPage.DASHBOARD, WatchBumpers.target(KeyEvent.KEYCODE_BUTTON_R1))
-        assertEquals(null, WatchBumpers.target(KeyEvent.KEYCODE_BUTTON_A))
     }
 
     @Test

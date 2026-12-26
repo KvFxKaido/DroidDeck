@@ -14,11 +14,11 @@ internal enum class ShelfCue(val file: String) {
 internal class ShelfPageCues {
     private var previous: ShelfPage? = null
 
-    fun turn(to: ShelfPage, fromWatch: Boolean = false): ShelfCue? {
-        val from = if (fromWatch) ShelfPage.WATCH else previous
+    fun turn(to: ShelfPage): ShelfCue? {
+        val from = previous
         previous = to
         // Watch silently resets to Games behind the external app.
-        if (from == null || from == to || (from == ShelfPage.WATCH && !fromWatch)) return null
+        if (from == null || from == to || from == ShelfPage.WATCH) return null
         return if (from.turn(1, ShelfPage.entries.size) == to) ShelfCue.RIGHT else ShelfCue.LEFT
     }
 }
