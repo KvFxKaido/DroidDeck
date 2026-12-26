@@ -5,6 +5,9 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeShelfTest {
@@ -91,6 +94,20 @@ class HomeShelfTest {
         assertEquals(54.dp, shelfDockStep(360.dp, 720.dp, 10))
         assertEquals(86.dp, shelfDockStep(827.dp, 374.dp, 10))
         assertEquals(86.dp, shelfDockStep(374.dp, 827.dp, 0))
+    }
+
+    @Test fun theFirstPressOnARestingDashboardOnlyWakesIt() {
+        val input = ShelfInput(true)
+        input.rest()
+        assertFalse(input.showFocus)
+        assertNull(input.key(KeyEvent.KEYCODE_BUTTON_A))
+        assertTrue(input.showFocus && input.woke)
+        assertEquals(ShelfCue.CONFIRM, input.key(KeyEvent.KEYCODE_BUTTON_A))
+        assertFalse(input.woke)
+        input.rest()
+        input.pointer(PointerEventType.Press, PointerType.Touch)
+        input.key(KeyEvent.KEYCODE_BUTTON_A)
+        assertFalse(input.woke)
     }
 
     @Test fun dashboardScalesForDistanceWithoutShrinkingCompactLayouts() {

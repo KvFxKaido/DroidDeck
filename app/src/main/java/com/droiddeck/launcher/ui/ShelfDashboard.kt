@@ -123,6 +123,8 @@ internal class DashboardInput {
 
 private enum class AddStep { CHOOSE, ANDROID }
 
+private const val REST_MS = 6_000L
+
 internal fun dashboardScale(widthDp: Float, heightDp: Float): Float =
     minOf(widthDp / 1040f, heightDp / 560f).coerceAtLeast(1f)
 
@@ -188,6 +190,13 @@ private fun DashboardContent(
             DashboardEditor(ctx, snapshot, layout) { selected = it }
         }
         val blocked = adding != null || editor.blocked
+        val shelfInput = LocalShelfInput.current
+        val restless = !active || blocked || editor.editing || shelfInput?.showFocus != true
+        LaunchedEffect(shelfInput, shelfInput?.presses, restless) {
+            if (restless) return@LaunchedEffect
+            kotlinx.coroutines.delay(REST_MS)
+            shelfInput?.rest()
+        }
         val draft = editor.draft
         val boxes = remember(snapshot, draft) {
             if (draft == null) snapshot.boxes else snapshot.preview(draft.id, draft.box)
@@ -234,7 +243,7 @@ private fun DashboardContent(
             } else when (action) {
                 ShelfCommand.SWITCH -> add()
                 ShelfCommand.SETTINGS -> options()
-                ShelfCommand.CONFIRM -> selected?.let(::open) ?: add()
+                ShelfCommand.CONFIRM -> if (shelfInput?.woke != true) selected?.let(::open) ?: add()
                 else -> {
                     val next = selected?.let { widgetNeighbor(boxes, it, action) }
                     if (next != null || action == ShelfCommand.DOWN) {
