@@ -9,7 +9,6 @@ import android.text.format.DateUtils
 import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -170,7 +169,7 @@ internal fun DashboardSearch() {
     BoxWithConstraints(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
         val wide = maxWidth >= 190.dp
         Row(
-            Modifier.fillMaxWidth().height(minOf(maxHeight, 60.dp)).background(Color.Black, CircleShape).padding(start = 18.dp, end = 6.dp),
+            Modifier.fillMaxWidth().height(minOf(maxHeight, 60.dp)).padding(start = 18.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Canvas(Modifier.size(22.dp)) {
