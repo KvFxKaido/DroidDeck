@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -73,7 +74,7 @@ internal object ShelfCompanion {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, dim: PhoneDim?) {
+internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, dim: PhoneDim?, music: Music? = null) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pal = LocalPalette.current
@@ -101,7 +102,7 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
             } else if (wide) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     CompanionArt(tile, Modifier.fillMaxHeight().aspectRatio(1f))
-                    CompanionInfo(tile, Modifier.weight(1f).fillMaxHeight())
+                    CompanionInfo(tile, Modifier.weight(1f).fillMaxHeight(), if (music == null) 2 else 1)
                 }
             } else {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -131,17 +132,26 @@ internal fun ShelfCompanionPanel(model: DualPanelModel, tile: CompanionTile?, di
                 }
             }
         }
-        if (model.running != null) {
+        val resume: @Composable (Modifier) -> Unit = { modifier ->
             Row(
-                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(pal.good.copy(alpha = 0.18f))
+                modifier.height(52.dp).clip(RoundedCornerShape(16.dp)).background(pal.good.copy(alpha = 0.18f))
                     .clickable(role = Role.Button, onClick = model.onResume).testTag("companion-resume").padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(pal.good))
                 Spacer(Modifier.size(12.dp))
-                Text(stringResource(R.string.rail_resume_named, model.running), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                Text(stringResource(R.string.rail_resume_named, model.running.orEmpty()), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        if (model.running != null && music != null && LocalConfiguration.current.screenWidthDp >= 600) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                resume(Modifier.weight(1f))
+                PhoneMusicBar(music, Modifier.weight(1.4f))
+            }
+        } else {
+            if (model.running != null) resume(Modifier.fillMaxWidth())
+            if (music != null) PhoneMusicBar(music, Modifier.fillMaxWidth())
         }
     }
 }
@@ -159,12 +169,12 @@ private fun CompanionArt(tile: CompanionTile, modifier: Modifier) {
 }
 
 @Composable
-private fun CompanionInfo(tile: CompanionTile, modifier: Modifier) {
+private fun CompanionInfo(tile: CompanionTile, modifier: Modifier, titleLines: Int = 2) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val pal = LocalPalette.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(tile.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(tile.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
         tile.engine?.let { ShelfEngineChip(it, 260.dp) }
         tile.lastPlayed?.let { played ->
             Text(

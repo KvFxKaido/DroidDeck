@@ -1,15 +1,20 @@
 package com.droiddeck.launcher.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,16 +35,22 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
+import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.R
 import com.droiddeck.launcher.core.NowPlaying
+import com.droiddeck.launcher.frontend.Library
 import com.droiddeck.launcher.playback.SoundtrackController
 import kotlinx.coroutines.delay
 
@@ -66,7 +77,7 @@ internal class Music(
 )
 
 @Composable
-internal fun rememberMusic(s: FrontEndState, watching: Boolean): Music? {
+internal fun rememberMusic(soundtracks: List<Library.SteamGame>, apps: List<HomeApp.LaunchableApp>, watching: Boolean): Music? {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     if (watching) LaunchedEffect(owner) {
@@ -81,7 +92,7 @@ internal fun rememberMusic(s: FrontEndState, watching: Boolean): Music? {
     }
     return when (source) {
         MusicSource.SOUNDTRACK -> {
-            val album = s.soundtracks.firstOrNull { SoundtrackController.belongs(it.gameFiles) }
+            val album = soundtracks.firstOrNull { SoundtrackController.belongs(it.gameFiles) }
             Music(
                 SoundtrackController.title.ifBlank { album?.name ?: stringResource(R.string.rail_soundtracks) },
                 SoundtrackController.artist.ifBlank { album?.name.orEmpty() }.ifBlank { null },
@@ -91,7 +102,7 @@ internal fun rememberMusic(s: FrontEndState, watching: Boolean): Music? {
             )
         }
         MusicSource.APP -> track?.let { t ->
-            val app = s.androidApps.find { it.packageName == t.app }?.label
+            val app = apps.find { it.packageName == t.app }?.label
             Music(
                 t.title, t.artist.ifBlank { null }, t.playing, t.durationMs, app, NowPlaying.cover,
                 { t.position(NowPlaying.now()) }, NowPlaying::toggle, NowPlaying::previous, NowPlaying::next,
@@ -125,8 +136,11 @@ private fun MusicCover(model: Any, size: Dp) {
 
 private enum class Control { PREVIOUS, TOGGLE, NEXT }
 
+private val PHONE_BAR = 56.dp
+
+/** How much of the song has played, from 0 to 1. */
 @Composable
-private fun MusicControls(music: Music) {
+private fun rememberProgress(music: Music): Float {
     var at by remember { mutableLongStateOf(music.position()) }
     LaunchedEffect(music.title, music.playing, music.durationMs, music.position) {
         at = music.position()
@@ -135,32 +149,65 @@ private fun MusicControls(music: Music) {
             at = music.position()
         }
     }
+    return if (music.durationMs > 0) (at.toFloat() / music.durationMs).coerceIn(0f, 1f) else 0f
+}
+
+/** The song on the phone while the TV shows something else. Its buttons leave what is on the TV alone. */
+@Composable
+internal fun PhoneMusicBar(music: Music, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val signal = LocalPalette.current.signal
+    val progress = rememberProgress(music)
+    Box(modifier.height(PHONE_BAR).clip(RoundedCornerShape(16.dp)).background(colors.surface).testTag("phone-music")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            music.cover?.let { MusicCover(it, PHONE_BAR) }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(songTitle(music.title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                music.artist?.let {
+                    Text(it, fontSize = 13.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            MusicButtons(music, PHONE_BAR, 20.dp, 1.8.dp)
+        }
+        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(2.dp).background(signal))
+    }
+}
+
+@Composable
+private fun MusicButtons(music: Music, size: Dp, icon: Dp, line: Dp) {
+    ControlButton(Control.PREVIOUS, false, stringResource(R.string.soundtracks_previous), size, icon, line, music.previous)
+    ControlButton(Control.TOGGLE, music.playing, stringResource(if (music.playing) R.string.soundtracks_pause else R.string.soundtracks_play), size, icon, line, music.toggle)
+    ControlButton(Control.NEXT, false, stringResource(R.string.soundtracks_next), size, icon, line, music.next)
+}
+
+@Composable
+private fun MusicControls(music: Music) {
+    val progress = rememberProgress(music)
     Row(Modifier.fillMaxWidth().height(FOOTER), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Canvas(Modifier.weight(1f).height(8.dp)) {
             val y = size.height / 2
             drawLine(Color.White.copy(alpha = 0.3f), Offset(0f, y), Offset(size.width, y), 1.2.dp.toPx(), StrokeCap.Round)
             if (music.durationMs > 0) {
-                val x = size.width * (at.toFloat() / music.durationMs).coerceIn(0f, 1f)
+                val x = size.width * progress
                 drawLine(Color.White, Offset(0f, y), Offset(x, y), 1.4.dp.toPx(), StrokeCap.Round)
                 drawCircle(Color.White, 2.2.dp.toPx(), Offset(x, y))
             }
         }
-        ControlButton(Control.PREVIOUS, false, stringResource(R.string.soundtracks_previous), music.previous)
-        ControlButton(Control.TOGGLE, music.playing, stringResource(if (music.playing) R.string.soundtracks_pause else R.string.soundtracks_play), music.toggle)
-        ControlButton(Control.NEXT, false, stringResource(R.string.soundtracks_next), music.next)
+        MusicButtons(music, FOOTER, 15.dp, 1.2.dp)
     }
 }
 
 @Composable
-private fun ControlButton(control: Control, playing: Boolean, label: String, action: () -> Unit) {
+private fun ControlButton(control: Control, playing: Boolean, label: String, size: Dp, icon: Dp, line: Dp, action: () -> Unit) {
     Box(
-        Modifier.size(FOOTER).clip(CircleShape).focusProperties { canFocus = false }.clickable(onClick = action)
+        Modifier.size(size).clip(CircleShape).focusProperties { canFocus = false }.clickable(onClick = action)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(15.dp)) {
-            val w = size.width
-            val stroke = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        Canvas(Modifier.size(icon)) {
+            val w = this.size.width
+            val stroke = Stroke(line.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             fun line(x: Float) = drawLine(Color.White, Offset(x * w, 0.18f * w), Offset(x * w, 0.82f * w), stroke.width, StrokeCap.Round)
             fun arrow(from: Float, to: Float) = drawPath(
                 Path().apply {
