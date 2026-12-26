@@ -73,7 +73,7 @@ internal data class WidgetDraft(val id: Int, val change: Adjustment, val tool: H
 }
 
 internal class DashboardEditor(
-    val ctx: Context, val snapshot: DashboardSnapshot, val landscape: Boolean, val select: (Int) -> Unit,
+    val ctx: Context, val snapshot: DashboardSnapshot, val layout: HomeWidgets.Layout, val select: (Int) -> Unit,
 ) {
     val limits = snapshot.boxes.mapValues { (id, box) -> widgetLimits(ctx, id, box, snapshot.width) }
     var draft by mutableStateOf<WidgetDraft?>(null)
@@ -107,7 +107,7 @@ internal class DashboardEditor(
         if (dragging) return
         val d = draft
         cancel()
-        if (d != null) HomeWidgets.commitDashboard(ctx, landscape, snapshot.items, snapshot.result(d.id, d.box))
+        if (d != null) HomeWidgets.commitDashboard(ctx, layout, snapshot.items, snapshot.result(d.id, d.box))
     }
 
     fun setSize(id: Int, width: Int, height: Int) {
@@ -116,7 +116,7 @@ internal class DashboardEditor(
         val box = original.copy(width = width.coerceIn(bounds.width), height = height.coerceIn(bounds.height))
             .within(snapshot.width, maxOf(snapshot.extent, height))
         menu = null
-        HomeWidgets.commitDashboard(ctx, landscape, snapshot.items, snapshot.result(id, box))
+        HomeWidgets.commitDashboard(ctx, layout, snapshot.items, snapshot.result(id, box))
     }
 
     fun resetSize(id: Int) {
