@@ -63,6 +63,8 @@ internal fun dashboardLayout(
             BuiltIn.DOWNLOADS.id -> 0.06f to 0.86f
             BuiltIn.SYSTEM.id -> 0.99f to 0.3f
             BuiltIn.CLOCK.id -> 0f to 0f
+            BuiltIn.LAST_PLAYED.id -> 0f to 1f
+            BuiltIn.SEARCH.id -> 0.5f to 1f
             else -> 0.54f to 0.55f
         }
         val x = ((width - w) * (item.x ?: left).coerceIn(0f, 1f)).roundToInt()

@@ -34,12 +34,13 @@ object HomeWidgets {
     )
 
     enum class BuiltIn(val id: Int, val width: Int, val height: Int = 144) {
-        SOUNDTRACK(-1, 300), DOWNLOADS(-2, 212), SYSTEM(-3, 236), CLOCK(-4, 300, 220);
+        SOUNDTRACK(-1, 300), DOWNLOADS(-2, 212), SYSTEM(-3, 236), CLOCK(-4, 300, 220),
+        LAST_PLAYED(-5, 460, 156), SEARCH(-6, 300, 76);
 
         fun placed() = Placed(id, width, height)
 
         companion object {
-            val initial = entries - CLOCK
+            val initial = listOf(SOUNDTRACK, DOWNLOADS, SYSTEM)
         }
     }
 

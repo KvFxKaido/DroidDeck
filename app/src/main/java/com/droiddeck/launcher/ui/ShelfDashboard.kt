@@ -24,16 +24,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.East
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.West
@@ -53,12 +55,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -91,6 +99,8 @@ private val BuiltIn.label get() = when (this) {
     BuiltIn.DOWNLOADS -> R.string.stores_tab_downloads
     BuiltIn.SYSTEM -> R.string.dashboard_system
     BuiltIn.CLOCK -> R.string.dashboard_clock
+    BuiltIn.LAST_PLAYED -> R.string.dashboard_last_played
+    BuiltIn.SEARCH -> R.string.dashboard_search
 }
 
 private val BuiltIn.icon get() = when (this) {
@@ -98,7 +108,12 @@ private val BuiltIn.icon get() = when (this) {
     BuiltIn.DOWNLOADS -> Icons.Outlined.Download
     BuiltIn.SYSTEM -> Icons.Outlined.Speed
     BuiltIn.CLOCK -> Icons.Outlined.Schedule
+    BuiltIn.LAST_PLAYED -> Icons.Outlined.History
+    BuiltIn.SEARCH -> Icons.Outlined.Search
 }
+
+/** Cards of plain text and lines. Dimming the others marks the selected one, so they get no outline. */
+private val floating = setOf(BuiltIn.CLOCK, BuiltIn.LAST_PLAYED, BuiltIn.SEARCH)
 
 internal class DashboardInput {
     var pageLocked by mutableStateOf(false)
@@ -114,7 +129,8 @@ internal fun dashboardScale(widthDp: Float, heightDp: Float): Float =
 @Composable
 internal fun ShelfDashboard(
     s: FrontEndState, a: FrontEndActions, modifier: Modifier, onTv: Boolean, landscape: Boolean,
-    input: DashboardInput, active: Boolean, dock: () -> Unit, close: () -> Unit,
+    input: DashboardInput, active: Boolean, lastPlayed: LibraryEntry?, openGame: (LibraryEntry) -> Unit,
+    dock: () -> Unit, close: () -> Unit,
 ) {
     BoxWithConstraints(modifier) {
         val base = LocalDensity.current
@@ -127,7 +143,7 @@ internal fun ShelfDashboard(
                 else -> HomeWidgets.Layout.PORTRAIT
             }
             key(layout) {
-                DashboardContent(s, a, scale, layout, input, active, dock, close)
+                DashboardContent(s, a, scale, layout, input, active, lastPlayed, openGame, dock, close)
             }
         }
     }
@@ -136,7 +152,7 @@ internal fun ShelfDashboard(
 @Composable
 private fun DashboardContent(
     s: FrontEndState, a: FrontEndActions, scale: Float, layout: HomeWidgets.Layout, input: DashboardInput,
-    active: Boolean, dock: () -> Unit, close: () -> Unit,
+    active: Boolean, lastPlayed: LibraryEntry?, openGame: (LibraryEntry) -> Unit, dock: () -> Unit, close: () -> Unit,
 ) {
     val ctx = LocalContext.current
     remember(ctx) { HomeWidgets.load(ctx) }
@@ -197,6 +213,8 @@ private fun DashboardContent(
                 BuiltIn.DOWNLOADS.id -> ShelfState.leave("downloads")
                 BuiltIn.SYSTEM.id -> ShelfState.leave("storage")
                 BuiltIn.CLOCK.id -> close()
+                BuiltIn.LAST_PLAYED.id -> lastPlayed?.let(openGame) ?: close()
+                BuiltIn.SEARCH.id -> openSearch(ctx)
                 else -> {
                     val info = HomeWidgets.info(ctx, id)
                     val app = s.androidApps.find {
@@ -283,6 +301,7 @@ private fun DashboardContent(
                     Modifier.fillMaxWidth().height(extent.dp)
                         .dashboardGestures(editor, active, LocalHapticFeedback.current),
                 ) {
+                    val marked = active && !editor.editing && shelfFocusVisible()
                     items.forEach { w ->
                         key(w.id) {
                             val card = BuiltIn.entries.find { it.id == w.id }
@@ -294,6 +313,7 @@ private fun DashboardContent(
                             DashboardTile(
                                 Modifier.offset(bounds.x.dp, bounds.y.dp).size(bounds.width.dp, bounds.height.dp),
                                 active && current?.id == w.id, editor.editing, { selected = w.id; open(w.id) },
+                                outlined = card !in floating, dimmed = marked && current?.id != w.id,
                             ) {
                                 if (card == null) {
                                     val limits = editor.limits.getValue(w.id)
@@ -310,8 +330,12 @@ private fun DashboardContent(
                                             hold.takeIf { active && !HomeWidgets.locked }, null,
                                         )
                                     }
-                                } else if (card == BuiltIn.CLOCK) DashboardClock()
-                                else BuiltInContent(card, label, s, bounds.width)
+                                } else when (card) {
+                                    BuiltIn.CLOCK -> DashboardClock(items.none { it.id == BuiltIn.LAST_PLAYED.id })
+                                    BuiltIn.LAST_PLAYED -> DashboardLastPlayed(lastPlayed, marked && current?.id == w.id)
+                                    BuiltIn.SEARCH -> DashboardSearch()
+                                    else -> BuiltInContent(card, label, s, bounds.width)
+                                }
                             }
                             if (editor.menu == w.id) CompositionLocalProvider(LocalDensity provides base) {
                                 DashboardMenu(w, label, card, editor, ::add)
@@ -397,21 +421,37 @@ private fun Modifier.widgetScale(scale: Float): Modifier = if (scale == 1f) this
     }
 }
 
+/** Darkens what the card draws and leaves the wallpaper around it alone; lower alpha would show the ribbon through covers. */
+private fun Modifier.dimContent(shade: () -> Float) = drawWithContent {
+    val light = 1f - shade()
+    if (light == 1f) return@drawWithContent drawContent()
+    drawIntoCanvas { canvas ->
+        val dim = Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(light, light, light, 1f) }) }
+        canvas.saveLayer(size.toRect(), dim)
+        drawContent()
+        canvas.restore()
+    }
+}
+
 @Composable
 private fun DashboardTile(
     modifier: Modifier, selected: Boolean, editing: Boolean, open: () -> Unit,
-    content: @Composable () -> Unit,
+    outlined: Boolean = true, dimmed: Boolean = false, content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
     val highlight = !editing && selected && shelfFocusVisible()
     val lift by androidx.compose.animation.core.animateFloatAsState(
-        if (highlight) 1.015f else 1f, Motion.tw(160), label = "Widget lift",
+        if (!highlight) 1f else if (outlined) 1.015f else 1.03f, Motion.tw(160), label = "Widget lift",
+    )
+    val shade by androidx.compose.animation.core.animateFloatAsState(
+        if (dimmed) 0.55f else 0f, Motion.tw(200), label = "Widget dim",
     )
     Box(
         modifier.zIndex(if (highlight) 1f else 0f)
             .graphicsLayer { scaleX = if (editing) 1f else lift; scaleY = scaleX }
-            .shelfHighlight(!editing && selected, shape, fill = Color.White.copy(alpha = 0.06f))
+            .shelfHighlight(outlined && !editing && selected, shape, fill = Color.White.copy(alpha = 0.06f))
             .clip(shape)
+            .dimContent { shade }
             .focusProperties { canFocus = false }
             .clickable(onClick = open),
         contentAlignment = Alignment.Center,

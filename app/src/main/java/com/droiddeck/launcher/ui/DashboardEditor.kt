@@ -35,6 +35,7 @@ import com.droiddeck.launcher.HomeWidgets.BuiltIn
 import kotlin.math.roundToInt
 
 internal fun widgetLimits(ctx: Context, id: Int, box: WidgetBox, width: Int): WidgetLimits {
+    if (id == BuiltIn.SEARCH.id) return WidgetLimits(minOf(width, 180)..width, 64..120)
     if (id < 0) return WidgetLimits(minOf(width, 180)..width, 120..480)
     return hostedWidgetLimits(ctx, HomeWidgets.info(ctx, id), box, width)
 }
