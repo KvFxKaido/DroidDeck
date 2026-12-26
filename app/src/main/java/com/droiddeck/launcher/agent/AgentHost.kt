@@ -138,8 +138,17 @@ object AgentHost {
     var lab by mutableStateOf<LabProgress?>(null)
         private set
 
-    private class Turn(val process: Process, val pid: Int, val protocol: AgentProtocol, val stdin: java.io.OutputStream) {
+    @VisibleForTesting
+    internal class Turn(val process: Process, val pid: Int, val protocol: AgentProtocol, val stdin: java.io.OutputStream) {
         fun write(lines: List<String>) = synchronized(this) { stdin.apply { lines.forEach { write((it + "\n").toByteArray()) }; flush() } }
+
+        private var lastWriter: Thread? = null
+
+        /** Runs [block] off the main thread, after the writes queued before it: an interrupt must not overtake a message, or the reverse. */
+        fun queueWrite(block: () -> Unit) {
+            val before = lastWriter
+            lastWriter = Thread({ before?.join(); block() }, "agent-input").apply { start() }
+        }
 
         var writingGeneration: Int? = null
         var exitStatus: Int? = null
@@ -172,6 +181,13 @@ object AgentHost {
     private var appContext: Context? = null
     /** A tool call in this CLI process started work that can wake it after its turn (run_in_background). */
     private var launchedBackground = false
+    /** The turn that was asked to end and has not confirmed it yet. */
+    private var interrupted: Turn? = null
+    private var interrupts = 0
+    private val interruptAgain = Runnable { appContext?.let { sendInterrupt(it) } }
+    /** A stopped turn left background work running, which another Stop ends. */
+    var leftRunning by mutableStateOf(false)
+        private set
 
     val turnPid: Int get() = turn?.pid ?: 0
     val usesRuntime: Boolean get() = state == State.WORKING || session != null || labProcess != null
@@ -351,6 +367,7 @@ object AgentHost {
         val attached = AgentAttachments.adopt(app, id, files)
         record(app, Entry.Asked(message, attached))
         state = State.WORKING
+        leftRunning = false
         val gen = ++generation
         live = ""
         liveThinking = ""
@@ -360,7 +377,7 @@ object AgentHost {
         val prompt = AgentAttachments.prompt(message, attached)
         turnPlanned = plan && current.plans
         val options = AgentHarness.Options(model, turnPlanned, BRIEF, effort, permission, workspace(app))
-        val key = "${current.id}|$id|$model|$turnPlanned|$effort|$permission"
+        val key = keyFor(id)
         val resumed = conversation
         background = false
         approvals.clear()
@@ -371,7 +388,7 @@ object AgentHost {
             turn = kept
             kept.writingGeneration = gen
             kept.clearingCosts = prompt == "/clear"
-            Thread({
+            kept.queueWrite {
                 val written = runCatching { kept.write(kept.protocol.input(prompt, resumed, options, started = false)) }.isSuccess
                 // The process died between turns: the same message goes to a new one, which resumes the conversation.
                 main.post {
@@ -384,11 +401,22 @@ object AgentHost {
                         } else kept.exitStatus?.let { processExited(app, kept, current, it) }
                     }
                 }
-            }, "agent-input").start()
+            }
             return
         }
         dropSession()
         spawn(app, gen, current, prompt, resumed, options, key)
+    }
+
+    private fun keyFor(chat: String) = "${harness.id}|$chat|$model|${plan && harness.plans}|$effort|$permission"
+
+    @VisibleForTesting
+    internal fun adopt(context: Context, id: String, kept: Turn?) {
+        appContext = context.applicationContext
+        chat = id
+        session = kept
+        sessionKey = keyFor(id)
+        state = State.IDLE
     }
 
     private fun spawn(app: Context, gen: Int, current: AgentHarness, prompt: String, resumed: String?, options: AgentHarness.Options, key: String) {
@@ -474,7 +502,8 @@ object AgentHost {
     }
 
     /** One event from the CLI, which may belong to a turn it started on its own once the user's has ended. */
-    private fun handle(app: Context, from: Turn, event: AgentEvent) {
+    @VisibleForTesting
+    internal fun handle(app: Context, from: Turn, event: AgentEvent) {
         if (event.background) {
             // A leftover task answered before the user's message is not the user's turn; one the CLI started is its own.
             if (background && state == State.WORKING) finish(app, event.backgroundError, usage = event.usage?.let { from.costs?.perTurn(it) ?: it })
@@ -484,6 +513,7 @@ object AgentHost {
         if (content && state == State.IDLE && session === from) {
             main.removeCallbacks(reap)
             background = true
+            leftRunning = false
             turn = from
             turnPlanned = false
             state = State.WORKING
@@ -513,6 +543,7 @@ object AgentHost {
     private fun dropSession() {
         main.removeCallbacks(reap)
         launchedBackground = false
+        leftRunning = false
         appContext?.let { AgentHostService.backgroundDone(it) }
         val kept = session ?: return
         session = null
@@ -520,9 +551,58 @@ object AgentHost {
         kept.process.destroy()
     }
 
+    /** Ends the reply and leaves its background work running. Pressed again, or when the CLI cannot do that, ends everything. */
+    fun stopReply(context: Context) {
+        val app = context.applicationContext
+        if (interrupted != null || !interrupt(app)) stop(app) else queue.clear()
+    }
+
+    /** Asks the running turn to end; false when only ending its process can. The queue's next message follows it. */
+    private fun interrupt(app: Context): Boolean {
+        if (interrupted != null) return true
+        val running = turn?.takeIf { state == State.WORKING && it === session } ?: return false
+        if (running.protocol.interrupt("dd-stop") == null) return false
+        interrupted = running
+        interrupts = 0
+        sendInterrupt(app)
+        return true
+    }
+
+    /** Claude Code ignores an interrupt that arrives before it has begun the message, so it is repeated. */
+    private fun sendInterrupt(app: Context) {
+        val running = interrupted ?: return
+        val line = running.protocol.interrupt("dd-stop-$generation-$interrupts")
+        if (line == null || interrupts++ == MAX_INTERRUPTS) { killTurn(app); return }
+        main.postDelayed(interruptAgain, INTERRUPT_MS)
+        running.queueWrite {
+            if (runCatching { running.write(listOf(line)) }.isFailure) main.post { if (interrupted === running) killTurn(app) }
+        }
+    }
+
+    /** Ends the turn with its process, then sends the queue's next message. */
+    private fun killTurn(app: Context) {
+        val waiting = queue.toList()
+        stop(app)
+        queue.addAll(waiting)
+        sendNext(app)
+    }
+
+    private fun sendNext(app: Context) {
+        if (queue.isEmpty()) return
+        val next = queue.removeAt(0)
+        send(app, next.text, next.files)
+    }
+
+    private fun interruptEnded() {
+        interrupted = null
+        main.removeCallbacks(interruptAgain)
+    }
+
     /** Ends the turn now: its process and everything it started, a build included. */
     fun stop(context: Context) {
         val app = context.applicationContext
+        interruptEnded()
+        leftRunning = false
         val running = turn
         turn = null
         queue.clear()
@@ -532,7 +612,7 @@ object AgentHost {
             running.process.destroy()
         }
         dropSession()
-        if (state == State.WORKING) finish(app, null, stopped = true)
+        if (state == State.WORKING) finish(app, null, ended = true)
     }
 
     fun unqueue(item: Queued) {
@@ -543,10 +623,8 @@ object AgentHost {
     fun sendNow(context: Context, item: Queued) {
         val app = context.applicationContext
         if (!queue.remove(item)) return
-        val rest = queue.toList()
-        stop(app)
-        queue.addAll(rest)
-        send(app, item.text, item.files)
+        queue.add(0, item)
+        if (!interrupt(app)) killTurn(app)
     }
 
     /** Starts a new conversation; the current one stays in the history. */
@@ -671,8 +749,13 @@ object AgentHost {
         AgentHostService.update(app)
     }
 
-    private fun finish(app: Context, error: String?, stopped: Boolean = false, usage: Usage? = null) {
+    private fun finish(app: Context, reported: String?, ended: Boolean = false, usage: Usage? = null) {
         if (state != State.WORKING) return
+        // The CLI reports a turn it was asked to end as a failed one.
+        val wasInterrupted = interrupted != null
+        interruptEnded()
+        val stopped = ended || wasInterrupted
+        val error = if (stopped) null else reported
         turn = null
         approvals.clear()
         approvalsChanged(app)
@@ -704,10 +787,9 @@ object AgentHost {
             return
         }
         retrying = false
-        if (!stopped && queue.isNotEmpty()) {
-            val next = queue.removeAt(0)
-            send(app, next.text, next.files)
-        } else if (!stopped) notifyEnded(app, error)
+        if (wasInterrupted) leftRunning = (session != null && launchedBackground) || (labFromTurn && lab?.running == true)
+        if ((!stopped || wasInterrupted) && queue.isNotEmpty()) sendNext(app)
+        else if (!stopped) notifyEnded(app, error)
     }
 
     private fun notifyEnded(app: Context, error: String?) {
@@ -885,6 +967,8 @@ object AgentHost {
     /** The raw output of the latest turn, for working out what a CLI did when the chat shows nothing. */
     private const val TURN_LOG = "agent/turn.log"
     private const val RETRY_MS = 3_000L
+    private const val INTERRUPT_MS = 1_000L
+    private const val MAX_INTERRUPTS = 4
     /** How long the CLI process stays open after a turn, waiting for background work to wake it. */
     private const val LINGER_MS = 20 * 60_000L
 

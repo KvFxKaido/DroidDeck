@@ -98,6 +98,8 @@ interface AgentProtocol {
     fun parse(line: String): AgentEvent?
     /** The line that answers [approval]. */
     fun answer(approval: AgentHost.Approval, allow: Boolean): String
+    /** The line that ends the running turn but not the process or its background work, or null when the CLI has none. */
+    fun interrupt(id: String): String? = null
 }
 
 /** The message a CLI tells its model when the user denies a tool call. */
@@ -204,6 +206,8 @@ object ClaudeCode : AgentHarness {
         override fun input(message: String, conversation: String?, options: AgentHarness.Options, started: Boolean) = listOf(this@ClaudeCode.input(message))
         override fun parse(line: String) = this@ClaudeCode.parse(line)
         override fun answer(approval: AgentHost.Approval, allow: Boolean) = this@ClaudeCode.answer(approval, allow)
+        override fun interrupt(id: String): String = JSONObject().put("type", "control_request").put("request_id", id)
+            .put("request", JSONObject().put("subtype", "interrupt")).toString()
     }
 
     @VisibleForTesting

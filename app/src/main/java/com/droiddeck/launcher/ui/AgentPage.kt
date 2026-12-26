@@ -775,7 +775,7 @@ private fun AgentComposer(
             "/plan" -> AgentHost.choosePlan(context, !AgentHost.plan)
             "/history" -> onPanel(AgentPanel.HISTORY)
             "/processes" -> onPanel(AgentPanel.PROCESSES)
-            "/stop" -> AgentHost.stop(context)
+            "/stop" -> AgentHost.stopReply(context)
             else -> {
                 if (text.isEmpty() && AgentAttachments.pending.isEmpty()) return@send
                 AgentHost.send(context, text, AgentAttachments.pending.toList())
@@ -914,8 +914,8 @@ private fun AgentEditor(composer: ComposerState, draftState: MutableState<String
                 )
             } }
         val actions: @Composable () -> Unit = {
-            if (working) RoundButton(Icons.Outlined.Stop, stringResource(R.string.agent_stop), pal.error.copy(alpha = 0.22f), colors.error, "agent-stop") {
-                AgentHost.stop(context)
+            if (working || AgentHost.leftRunning) RoundButton(Icons.Outlined.Stop, stringResource(R.string.agent_stop), pal.error.copy(alpha = 0.22f), colors.error, "agent-stop") {
+                AgentHost.stopReply(context)
             }
             val canSend = draft.isNotBlank() || AgentAttachments.pending.isNotEmpty()
             // An empty message has nothing to send, so the button there dictates one instead.
