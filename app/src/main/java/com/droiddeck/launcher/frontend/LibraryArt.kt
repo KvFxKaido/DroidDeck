@@ -72,10 +72,12 @@ object LibraryArt {
     }
 
     internal fun resetIn(dir: File, slot: AddedGameArt.Slot) {
-        val picked = AddedGameArt.chosen(dir, slot)
-        if (picked != null) {
-            picked.delete()
-            sourceFile(dir, slot).delete()
+        // The view being reset may be showing the other slot's pick.
+        val from = slot.takeIf { AddedGameArt.chosen(dir, it) != null }
+            ?: SLOTS.firstOrNull { fetched(dir, slot) == null && AddedGameArt.chosen(dir, it) != null }
+        if (from != null) {
+            AddedGameArt.chosen(dir, from)?.delete()
+            sourceFile(dir, from).delete()
             return
         }
         for (s in SLOTS) {

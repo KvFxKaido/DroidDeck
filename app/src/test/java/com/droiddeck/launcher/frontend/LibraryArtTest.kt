@@ -66,6 +66,13 @@ class LibraryArtTest {
         assertFalse(LibraryArt.needsFetch(tmp.root, now = System.currentTimeMillis(), keyChangedAt = 0))
     }
 
+    @Test fun aResetInOneViewDropsThePickItBorrowsFromTheOther() {
+        put("chosen-header-0000000000001.jpg")
+        LibraryArt.resetIn(tmp.root, AddedGameArt.Slot.COVER)
+        assertNull(LibraryArt.shown(tmp.root, AddedGameArt.Slot.WIDE))
+        assertFalse(File(tmp.root, "auto-off").exists())
+    }
+
     @Test fun artIsFetchedOnceAndAMissIsRetriedAfterAWeekOrANewKey() {
         val now = System.currentTimeMillis()
         assertTrue(LibraryArt.needsFetch(tmp.root, now, keyChangedAt = 0))

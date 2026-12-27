@@ -605,7 +605,7 @@ internal fun LibraryPage(
     val sizesPending = sizeSort && !sizesWaited && candidates.any { sizeOf(it) == null && sizeComing(it) }
     val ratingSort = !soundMode && sort in SessionPrefs.RATING_SORTS
     val wantRatings = ratingSort || (!soundMode && LibraryDisplay.ratings)
-    LaunchedEffect(wantRatings, candidates.map { it.key }) {
+    LaunchedEffect(wantRatings, candidates.map { it.key to it.title }) {
         if (!wantRatings) return@LaunchedEffect
         val wants = candidates.map { scoreWant(it) }
         var token = 0
