@@ -20,6 +20,7 @@ object LibraryArt {
     private const val ROOT = "library-art"
     private const val OFF = "auto-off"
     private const val TRIED = "auto-tried"
+    private const val STEAM_ID = "steam-appid"
     private const val RETRY_AFTER_MS = 7L * 24 * 3600 * 1000
     private val SLOTS = setOf(AddedGameArt.Slot.COVER, AddedGameArt.Slot.WIDE)
 
@@ -28,6 +29,7 @@ object LibraryArt {
     var version by mutableIntStateOf(0)
         private set
     private val known = ConcurrentHashMap<String, Array<File?>>()
+    private val edits = Any()
 
     internal fun folder(key: String): String =
         MessageDigest.getInstance("SHA-1").digest(key.toByteArray(Charsets.UTF_8)).take(10).joinToString("") { "%02x".format(it) }
@@ -54,20 +56,25 @@ object LibraryArt {
         runCatching { sourceFile(dir(context, key), slot).readText() }.getOrDefault("")
 
     fun choices(context: Context, key: String, title: String, slot: AddedGameArt.Slot): AddedGameArt.Choices {
-        val (found, status) = AddedGameArt.sgdbChoices(context, File(dir(context, key), "sgdb-id"), null, title, slot)
-        return AddedGameArt.Choices(found, status)
+        val dir = dir(context, key).apply { mkdirs() }
+        val steam = runCatching { AddedGameArt.remembered(File(dir, STEAM_ID), retryMiss = true) { AddedGameArt.search(title) } }.getOrNull()
+            ?.let { AddedGameArt.steamOption(it, slot) }
+        val (found, status) = AddedGameArt.sgdbChoices(context, File(dir, "sgdb-id"), null, title, slot)
+        return AddedGameArt.Choices(listOfNotNull(steam) + found, status)
     }
 
     fun set(context: Context, key: String, slot: AddedGameArt.Slot, option: AddedGameArt.Option): Boolean {
         val dir = dir(context, key)
-        if (!AddedGameArt.store(dir, slot, option)) return false
-        runCatching { sourceFile(dir, slot).writeText(option.full) }
+        synchronized(edits) {
+            if (!AddedGameArt.store(dir, slot, option)) return false
+            runCatching { sourceFile(dir, slot).writeText(option.full) }
+        }
         changed(key)
         return true
     }
 
     fun reset(context: Context, key: String, slot: AddedGameArt.Slot) {
-        resetIn(dir(context, key), slot)
+        synchronized(edits) { resetIn(dir(context, key), slot) }
         changed(key)
     }
 
@@ -89,15 +96,19 @@ object LibraryArt {
     }
 
     fun renamed(context: Context, key: String) {
-        val dir = dir(context, key)
+        renamedIn(dir(context, key))
+        changed(key)
+    }
+
+    internal fun renamedIn(dir: File) {
+        File(dir, "sgdb-id").delete()
+        File(dir, STEAM_ID).delete()
         if (SLOTS.any { AddedGameArt.chosen(dir, it) != null }) return
         for (s in SLOTS) {
             File(dir, SteamGridDb.cacheName(s)).delete()
             File(dir, SteamGridDb.cacheName(s) + ".src").delete()
         }
-        File(dir, "sgdb-id").delete()
         File(dir, TRIED).delete()
-        changed(key)
     }
 
     private fun changed(key: String) {

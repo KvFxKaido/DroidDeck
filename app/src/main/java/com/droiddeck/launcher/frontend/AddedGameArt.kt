@@ -200,8 +200,9 @@ object AddedGameArt {
         var dst = File(cache, "chosen-${slot.key}-" + "%013d".format(nextStamp()) + "." + suffix)
         while (dst.exists()) dst = File(cache, "chosen-${slot.key}-" + "%013d".format(nextStamp()) + "." + suffix)
         val tmp = File(cache, dst.name + ".tmp")
-        tmp.writeBytes(bytes)
-        return if (tmp.renameTo(dst)) dst else null
+        val stored = runCatching { tmp.writeBytes(bytes) }.isSuccess && tmp.renameTo(dst)
+        if (!stored) tmp.delete()
+        return dst.takeIf { stored }
     }
 
     fun chosenSource(context: Context, game: AddedGames.Game, slot: Slot): Pair<String, String> {

@@ -40,6 +40,7 @@ object ShelfArt {
     var version by mutableIntStateOf(0)
         private set
     private val known = ConcurrentHashMap<String, Array<File?>>()
+    private val edits = Any()
 
     private fun dir(context: Context, key: String) = File(context.filesDir, "$ROOT/${LibraryArt.folder(key)}")
 
@@ -57,14 +58,16 @@ object ShelfArt {
 
     fun set(context: Context, key: String, option: AddedGameArt.Option): Boolean {
         val dir = dir(context, key)
-        if (!AddedGameArt.store(dir, SLOT, option)) return false
-        runCatching { File(dir, SOURCE).writeText(option.full) }
+        synchronized(edits) {
+            if (!AddedGameArt.store(dir, SLOT, option)) return false
+            runCatching { File(dir, SOURCE).writeText(option.full) }
+        }
         changed(key)
         return true
     }
 
     fun reset(context: Context, key: String) {
-        resetIn(dir(context, key))
+        synchronized(edits) { resetIn(dir(context, key)) }
         changed(key)
     }
 

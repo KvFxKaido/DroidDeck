@@ -73,6 +73,28 @@ class LibraryArtTest {
         assertFalse(File(tmp.root, "auto-off").exists())
     }
 
+    @Test fun aRenameLooksTheGameUpAgainButKeepsAPick() {
+        val markers = listOf("sgdb-id", "steam-appid").map { put(it, "1") }
+        val picked = put("chosen-p-0000000000001.jpg")
+        val fetched = put("header.jpg")
+        LibraryArt.renamedIn(tmp.root)
+        assertTrue(markers.none { it.exists() })
+        assertTrue(picked.exists() && fetched.exists())
+        picked.delete()
+        LibraryArt.renamedIn(tmp.root)
+        assertFalse(fetched.exists())
+    }
+
+    @Test fun aPickThatCannotBeSavedKeepsTheEarlierOne() {
+        val slot = AddedGameArt.Slot.COVER
+        val option = AddedGameArt.Option(AddedGameArt.FILE, "", put("new.png").path)
+        val notAFolder = put("file")
+        assertFalse(AddedGameArt.store(notAFolder, slot, option))
+        val earlier = put("chosen-p-0000000000001.jpg")
+        assertFalse(AddedGameArt.store(tmp.root, slot, AddedGameArt.Option(AddedGameArt.FILE, "", File(tmp.root, "gone.png").path)))
+        assertEquals(earlier, AddedGameArt.chosen(tmp.root, slot))
+    }
+
     @Test fun artIsFetchedOnceAndAMissIsRetriedAfterAWeekOrANewKey() {
         val now = System.currentTimeMillis()
         assertTrue(LibraryArt.needsFetch(tmp.root, now, keyChangedAt = 0))
