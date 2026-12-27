@@ -1,10 +1,12 @@
 package com.droiddeck.launcher
 
-import android.app.Activity
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import com.droiddeck.launcher.core.WirelessAdbFix
 import com.droiddeck.launcher.ui.DualScreenPanel
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * An app's splash screen can start its main screen in a task of its own. If that task is already open on the phone,
@@ -14,17 +16,34 @@ internal object TvLanding {
     private const val CHECKS = 15
     private val PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
 
-    fun launched(activity: Activity, packageName: String, tv: Int) {
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private val launches = AtomicInteger()
+
+    /** Something else was opened since, so the last app stays where it is. */
+    fun cancel() {
+        launches.incrementAndGet()
+    }
+
+    /** [moved] runs on the main thread once the app is on the TV: a front end that was in front meanwhile took it for closed. */
+    fun launched(activity: ComponentActivity, packageName: String, tv: Int, moved: () -> Unit) {
+        val launch = launches.incrementAndGet()
         val app = activity.applicationContext
         val frontEnd = activity.taskId
         if (packageName == app.packageName || !PACKAGE.matches(packageName) || !WirelessAdbFix.hasSavedPairing(app)) return
         Thread({
             runCatching {
                 val task = WirelessAdbFix.shell(app, findCommand(packageName)).trim().toIntOrNull() ?: return@runCatching
+                if (launch != launches.get() || !TvOutput.panelOnPhone(app, tv)) return@runCatching
                 // TvFrontEnd takes the TV back from anything the front end did not just open.
-                Handler(Looper.getMainLooper()).post { DualScreenPanel.yieldTo(frontEnd, true) }
-                WirelessAdbFix.shell(app, "am display move-stack $task $tv")
+                main.post { DualScreenPanel.yieldTo(frontEnd, true) }
+                try {
+                    WirelessAdbFix.shell(app, "am display move-stack $task $tv")
+                } catch (e: Exception) {
+                    main.post { if (activity.lifecycle.currentState == Lifecycle.State.RESUMED) DualScreenPanel.yieldTo(frontEnd, false) }
+                    throw e
+                }
                 TvOutput.log(app, "$packageName opened on the phone: moved task $task to TV $tv")
+                main.post { if (launch == launches.get()) moved() }
             }.onFailure { TvOutput.log(app, "could not check that $packageName opened on TV $tv: $it") }
         }, "tv-landing").start()
     }
@@ -35,6 +54,6 @@ internal object TvLanding {
             "t=\$(dumpsys activity activities | awk -v p=' $packageName/' '" +
             "/^Display #/{phone=(\$2==\"#0\")} " +
             "/^  \\* Task\\{/{t=\"\"; if (phone && / visible=true / && / mode=fullscreen / && match(\$0, /#[0-9]+/)) t=substr(\$0, RSTART+1, RLENGTH-1)} " +
-            "/^    \\* Hist /{if (t!=\"\" && !found && index(\$0, p)) {found=1; print t}}'); " +
+            "/^ +\\* Hist /{if (t!=\"\" && !found && index(\$0, p)) {found=1; print t}}'); " +
             "if [ -n \"\$t\" ]; then echo \$t; break; fi; sleep 0.3; done"
 }

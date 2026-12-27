@@ -177,6 +177,7 @@ object HomeApp {
     fun launch(context: Context, app: LaunchableApp, displayId: Int? = null, bounds: Rect? = null) {
         val options = displayId?.let { ActivityOptions.makeBasic().setLaunchDisplayId(it).toBundle() }
         val launcher = context.getSystemService(LauncherApps::class.java)
+        TvLanding.cancel()
         launcher.startMainActivity(app.component, app.user ?: Process.myUserHandle(), bounds, options)
     }
 
@@ -259,6 +260,7 @@ object HomeApp {
         // LauncherApps is not told which activity asks, so a front end on the TV names its own display.
         val options = activity?.takeIf { Build.VERSION.SDK_INT >= 30 }?.display?.displayId?.takeIf { TvOutput.panelOnPhone(context, it) }
             ?.let { ActivityOptions.makeBasic().setLaunchDisplayId(it).toBundle() }
+        TvLanding.cancel()
         task?.let { com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(it, true) }
         try {
             context.getSystemService(LauncherApps::class.java).startShortcut(info, null, options)

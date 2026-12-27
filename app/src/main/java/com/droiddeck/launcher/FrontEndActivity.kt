@@ -3098,9 +3098,12 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                 HomeApp.launch(this, app, displayId ?: own.takeIf { onTv })
                 com.droiddeck.launcher.core.KustomFeed.launched(this, com.droiddeck.launcher.core.KustomFeed.appKey(app))
                 if (onTv && onOwnScreen) {
-                    com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
-                    TvLanding.launched(this, app.packageName, own)
-                    com.droiddeck.launcher.input.StickPointer.opened(this, app.packageName)
+                    val opened = {
+                        com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
+                        com.droiddeck.launcher.input.StickPointer.opened(this, app.packageName)
+                    }
+                    opened()
+                    TvLanding.launched(this, app.packageName, own, opened)
                 }
             } catch (_: Exception) {
                 com.droiddeck.launcher.ui.DualScreenPanel.yieldTo(taskId, false)
@@ -3153,8 +3156,9 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             com.droiddeck.launcher.core.KustomFeed.launched(this, game.key)
             val own = display?.displayId ?: Display.DEFAULT_DISPLAY
             if (TvOutput.panelOnPhone(this, own)) {
-                com.droiddeck.launcher.ui.CompanionQuit.launched(this, launch.packageName, target.label)
-                TvLanding.launched(this, launch.packageName, own)
+                val opened = { com.droiddeck.launcher.ui.CompanionQuit.launched(this, launch.packageName, target.label) }
+                opened()
+                TvLanding.launched(this, launch.packageName, own, opened)
             }
         } catch (e: Exception) {
             android.util.Log.w("AndroidRoms", "${launch.packageName}/${launch.activity}: $e")

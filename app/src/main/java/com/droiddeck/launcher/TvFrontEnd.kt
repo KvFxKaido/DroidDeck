@@ -56,6 +56,7 @@ internal class TvFrontEnd(
     fun sessionStarting() {
         TvOutput.log(activity, "front end on the TV: starting the session on the phone screen")
         sessionStartedAt = SystemClock.uptimeMillis()
+        TvLanding.cancel()
     }
 
     fun onStart() {

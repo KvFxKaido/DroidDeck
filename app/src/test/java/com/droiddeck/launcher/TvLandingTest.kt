@@ -36,6 +36,10 @@ class TvLandingTest {
         assertEquals("", run(onPhone.replace("app.video/", "app.video.kids/")))
     }
 
+    @Test fun anAppSplitIntoPanesIsFound() {
+        assertEquals("8326", run(onPhone.replace("    * Hist  #0: ActivityRecord{220253191", "    * TaskFragment{1a2b3c mode=multi-window}\n      * Hist  #0: ActivityRecord{220253191")))
+    }
+
     private fun run(dump: String): String {
         val script = "dumpsys() { cat <<'DUMP'\n$dump\nDUMP\n}\n" + TvLanding.findCommand("app.video", checks = 1)
         val process = ProcessBuilder("sh", "-c", script).redirectErrorStream(true).start()
