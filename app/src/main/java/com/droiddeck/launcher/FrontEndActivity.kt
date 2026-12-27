@@ -3099,6 +3099,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                 com.droiddeck.launcher.core.KustomFeed.launched(this, com.droiddeck.launcher.core.KustomFeed.appKey(app))
                 if (onTv && onOwnScreen) {
                     com.droiddeck.launcher.ui.CompanionQuit.launched(this, app.packageName, app.label, app.game)
+                    TvLanding.launched(this, app.packageName, own)
                     com.droiddeck.launcher.input.StickPointer.opened(this, app.packageName)
                 }
             } catch (_: Exception) {
@@ -3150,7 +3151,11 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
             com.droiddeck.launcher.core.RedmagicPerformance.applyAppForGame(this, launch.packageName, game.key, game.title)
             startActivity(intent)
             com.droiddeck.launcher.core.KustomFeed.launched(this, game.key)
-            if (TvOutput.panelOnPhone(this, display?.displayId ?: Display.DEFAULT_DISPLAY)) com.droiddeck.launcher.ui.CompanionQuit.launched(this, launch.packageName, target.label)
+            val own = display?.displayId ?: Display.DEFAULT_DISPLAY
+            if (TvOutput.panelOnPhone(this, own)) {
+                com.droiddeck.launcher.ui.CompanionQuit.launched(this, launch.packageName, target.label)
+                TvLanding.launched(this, launch.packageName, own)
+            }
         } catch (e: Exception) {
             android.util.Log.w("AndroidRoms", "${launch.packageName}/${launch.activity}: $e")
             android.widget.Toast.makeText(this, getString(R.string.library_rom_open_failed, target.label), android.widget.Toast.LENGTH_LONG).show()
