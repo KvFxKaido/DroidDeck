@@ -40,6 +40,11 @@ class TvLandingTest {
         assertEquals("8326", run(onPhone.replace("    * Hist  #0: ActivityRecord{220253191", "    * TaskFragment{1a2b3c mode=multi-window}\n      * Hist  #0: ActivityRecord{220253191")))
     }
 
+    @Test fun aSplitScreenOnThePhoneIsLeftAlone() {
+        val child = "    * Task{1a2b3c #8327 type=standard A=10554:app.video U=0 visible=true visibleRequested=true mode=multi-window translucent=false sz=1}"
+        assertEquals("", run(onPhone.replace("    * Hist  #0: ActivityRecord{220253191", "$child\n      * Hist  #0: ActivityRecord{220253191")))
+    }
+
     private fun run(dump: String): String {
         val script = "dumpsys() { cat <<'DUMP'\n$dump\nDUMP\n}\n" + TvLanding.findCommand("app.video", checks = 1)
         val process = ProcessBuilder("sh", "-c", script).redirectErrorStream(true).start()

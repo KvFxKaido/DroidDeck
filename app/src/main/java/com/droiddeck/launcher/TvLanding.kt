@@ -39,7 +39,10 @@ internal object TvLanding {
                 try {
                     WirelessAdbFix.shell(app, "am display move-stack $task $tv")
                 } catch (e: Exception) {
-                    main.post { if (activity.lifecycle.currentState == Lifecycle.State.RESUMED) DualScreenPanel.yieldTo(frontEnd, false) }
+                    main.post {
+                        val uncovered = activity.lifecycle.currentState == Lifecycle.State.RESUMED
+                        if (launch == launches.get() && uncovered) DualScreenPanel.yieldTo(frontEnd, false)
+                    }
                     throw e
                 }
                 TvOutput.log(app, "$packageName opened on the phone: moved task $task to TV $tv")
@@ -54,6 +57,7 @@ internal object TvLanding {
             "t=\$(dumpsys activity activities | awk -v p=' $packageName/' '" +
             "/^Display #/{phone=(\$2==\"#0\")} " +
             "/^  \\* Task\\{/{t=\"\"; if (phone && / visible=true / && / mode=fullscreen / && match(\$0, /#[0-9]+/)) t=substr(\$0, RSTART+1, RLENGTH-1)} " +
+            "/^   +\\* Task\\{/{t=\"\"} " +
             "/^ +\\* Hist /{if (t!=\"\" && !found && index(\$0, p)) {found=1; print t}}'); " +
             "if [ -n \"\$t\" ]; then echo \$t; break; fi; sleep 0.3; done"
 }
