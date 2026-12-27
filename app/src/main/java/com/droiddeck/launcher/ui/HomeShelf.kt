@@ -813,7 +813,6 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         ShelfRenameDialog(e.title, renamed = e.key in entryNames, onSave = { name ->
             renaming = null
             EntryNames.set(ctx, e.key, name)
-            com.droiddeck.launcher.stores.LibraryScores.forget(e.key)
             ShelfArt.renamed(ctx, e.key)
             com.droiddeck.launcher.frontend.LibraryArt.renamed(ctx, e.key)
         }) { renaming = null }

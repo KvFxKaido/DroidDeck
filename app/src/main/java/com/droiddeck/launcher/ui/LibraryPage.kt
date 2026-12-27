@@ -605,7 +605,7 @@ internal fun LibraryPage(
     val sizesPending = sizeSort && !sizesWaited && candidates.any { sizeOf(it) == null && sizeComing(it) }
     val ratingSort = !soundMode && sort in SessionPrefs.RATING_SORTS
     val wantRatings = ratingSort || (!soundMode && LibraryDisplay.ratings)
-    LaunchedEffect(wantRatings, candidates.map { it.key to it.title }) {
+    LaunchedEffect(wantRatings, candidates.map { it.scoreKey }) {
         if (!wantRatings) return@LaunchedEffect
         val wants = candidates.map { scoreWant(it) }
         var token = 0
@@ -616,15 +616,15 @@ internal fun LibraryPage(
     }
     var ratingsWaited by remember(ratingSort) { mutableStateOf(false) }
     LaunchedEffect(ratingSort) { if (ratingSort) { kotlinx.coroutines.delay(8_000); ratingsWaited = true } }
-    val ratingsPending = ratingSort && !ratingsWaited && candidates.any { !LibraryScores.known(it.key) }
+    val ratingsPending = ratingSort && !ratingsWaited && candidates.any { !LibraryScores.known(it.scoreKey) }
     val sortPending = sizesPending || ratingsPending
     val sorted = sortGames(
         candidates, sort, title = { it.title }, releaseDate = { it.item?.releaseDate.orEmpty() },
         lastPlayed = { e -> entryTime(e.game?.lastPlayed, e.storeKey?.let { lastPlayed[it] }) },
         installedAt = { e -> entryTime(e.storeKey?.let { installedAt[it] }, e.game?.installedAt ?: e.app?.installedAt ?: e.rom?.modified ?: e.deck?.hostPath?.lastModified()) },
         size = { e -> sizeOf(e) ?: 0L },
-        metacritic = { e -> LibraryScores.metacritic[e.key] ?: 0 },
-        steamRating = { e -> LibraryScores.steam[e.key]?.rating ?: -1.0 },
+        metacritic = { e -> LibraryScores.metacritic[e.scoreKey] ?: 0 },
+        steamRating = { e -> LibraryScores.steam[e.scoreKey]?.rating ?: -1.0 },
     )
     var stable by remember { mutableStateOf(emptyList<LibraryEntry>()) }
     val ordered = if (sortPending) retainOrder(candidates, stable) { it.key } else sorted
@@ -1410,8 +1410,8 @@ private fun LibraryArt(e: LibraryEntry, wide: Any?, tall: Any?, download: Downlo
 
 @Composable
 private fun LibraryRatings(e: LibraryEntry, text: Color = Color.White) {
-    val metacritic = LibraryScores.metacritic[e.key]?.takeIf { it > 0 }
-    val steam = LibraryScores.steam[e.key]
+    val metacritic = LibraryScores.metacritic[e.scoreKey]?.takeIf { it > 0 }
+    val steam = LibraryScores.steam[e.scoreKey]
     if (metacritic != null) Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.height(15.dp).widthIn(min = 20.dp).clip(RoundedCornerShape(4.dp)).background(metacriticColour(metacritic)).padding(horizontal = 3.dp),
@@ -1430,11 +1430,14 @@ private fun steamRatingColour(percent: Int): Color = when {
     else -> Color(0xFFC35C2C)
 }
 
-internal fun scoreWant(e: LibraryEntry): LibraryScores.Want = LibraryScores.Want(
-    e.key, e.title,
-    e.game?.takeIf { Library.fromSteamClient(it) && it.appId > 0 }?.appId?.toLong()
-        ?: e.item?.takeIf { it.store == Store.STEAM }?.id?.toLongOrNull(),
-)
+private val LibraryEntry.steamAppId: Long?
+    get() = game?.takeIf { Library.fromSteamClient(it) && it.appId > 0 }?.appId?.toLong()
+        ?: item?.takeIf { it.store == Store.STEAM }?.id?.toLongOrNull()
+
+/** Scores are looked up by title unless Steam names the game, so a rename must not find the ones of the earlier name. */
+internal val LibraryEntry.scoreKey: String get() = if (steamAppId != null) key else "$key|$title"
+
+internal fun scoreWant(e: LibraryEntry): LibraryScores.Want = LibraryScores.Want(e.scoreKey, e.title, e.steamAppId)
 
 @Composable
 internal fun ArtCard(
