@@ -132,7 +132,7 @@ internal object WatchPlayer {
 
         override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
             failed = false
-            endOffer()
+            nextIn = null
             if (item != null) controller?.takeIf { it.playbackState == Player.STATE_IDLE }?.let(::prepare)
         }
 
@@ -190,7 +190,7 @@ internal object WatchPlayer {
     /** Leaves the screen; what plays goes on. */
     fun hide() {
         finishSeek()
-        endOffer()
+        nextIn = null
         shown = false
     }
 
@@ -280,11 +280,6 @@ internal object WatchPlayer {
         presses++
     }
 
-    private fun endOffer() {
-        offer = null
-        nextIn = null
-    }
-
     fun cycleSubtitles() {
         presses++
         val c = controller ?: return
@@ -309,6 +304,10 @@ internal object WatchPlayer {
             }
             if (key == WatchKey.INFO) {
                 watchCredits()
+                return true
+            }
+            if (key == WatchKey.SUBTITLES) {
+                toggle()
                 return true
             }
         }
@@ -393,7 +392,8 @@ internal object WatchPlayer {
         hasPrevious = false
         hasNext = false
         next = null
-        endOffer()
+        offer = null
+        nextIn = null
         silent = null
         failed = false
         seekingTo = null
@@ -418,7 +418,7 @@ internal object WatchPlayer {
     }
 
     private fun save(path: String, positionMs: Long, lengthMs: Long) {
-        app?.let { WatchProgress.save(it, path, positionMs, lengthMs) }
+        app?.let { WatchProgress.save(it, path, offer?.takeIf { it.path == path }?.spot(positionMs) ?: positionMs, lengthMs) }
     }
 
     private fun prefs() = app?.getSharedPreferences("watch", Context.MODE_PRIVATE)

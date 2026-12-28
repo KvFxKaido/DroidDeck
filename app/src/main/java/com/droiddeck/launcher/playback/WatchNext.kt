@@ -10,6 +10,9 @@ internal class WatchNextUp(val path: String, private val creditsMs: Long, privat
     /** The user would rather see the credits. */
     var declined = false
 
+    /** What to keep as the spot: an episode left in its credits has been watched, however long they are. */
+    fun spot(positionMs: Long): Long = if (positionMs >= creditsMs) lengthMs else positionMs
+
     /** How long until the next episode plays, or null while it is not offered. */
     fun left(positionMs: Long): Long? {
         if (declined || positionMs < creditsMs) {

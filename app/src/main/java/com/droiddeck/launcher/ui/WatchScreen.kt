@@ -233,7 +233,8 @@ private fun WatchNextCard(unit: Dp, side: Dp, tall: Boolean) = Box(Modifier.fill
     val name = episodeName(episode)
     Column(Modifier.padding(start = side, top = unit * 440f).width(unit * 640f)) {
         val label = sized(unit * 30f)
-        Text(stringResource(R.string.watch_next_in, spelled(((left + 999) / 1_000).toInt().coerceAtLeast(1))).uppercase(), style = smallStyle(font, label), color = Color.White.copy(alpha = 0.9f), fontSize = label, maxLines = 1)
+        val soon = if (WatchPlayer.playing || WatchPlayer.buffering) stringResource(R.string.watch_next_in, spelled(((left + 999) / 1_000).toInt().coerceAtLeast(1))) else stringResource(R.string.watch_paused)
+        Text(soon.uppercase(), style = smallStyle(font, label), color = Color.White.copy(alpha = 0.9f), fontSize = label, maxLines = 1)
         val big = sized(unit * if (name == null) 72f else 104f)
         Text((name ?: episode.title).uppercase(), Modifier.padding(top = unit * 14f, bottom = unit * 8f), style = thin, fontSize = big, lineHeight = big, maxLines = 3, overflow = TextOverflow.Ellipsis)
         val sub = sized(unit * 46f)
@@ -245,6 +246,7 @@ private fun WatchNextCard(unit: Dp, side: Dp, tall: Boolean) = Box(Modifier.fill
         Modifier.align(if (tall) Alignment.BottomEnd else Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = unit * 60f, vertical = unit * 40f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        ShelfHint("X", if (WatchPlayer.playing) R.string.soundtracks_pause else R.string.soundtracks_play, WatchPlayer::toggle, keepLabel = touch)
         ShelfHint("Y", R.string.watch_credits, WatchPlayer::watchCredits, keepLabel = touch)
         ShelfHint("B", R.string.watch_back, WatchPlayer::close, keepLabel = touch)
         ShelfHint("A", R.string.watch_play_now, { WatchPlayer.step(1) }, keepLabel = touch)

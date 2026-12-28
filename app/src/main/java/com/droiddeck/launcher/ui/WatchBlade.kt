@@ -541,7 +541,7 @@ private fun WatchList(browse: WatchBrowse, title: String, unit: Dp, modifier: Mo
                 ) {
                     val light = if (selected || !marked) 1f else 0.6f
                     number?.let {
-                        Text(it, Modifier.widthIn(min = unit * 24f * digits), style = lineStyle(font, it, size), color = Color.White.copy(alpha = light),
+                        Text(it, Modifier.padding(end = unit * 10f).widthIn(min = unit * 24f * digits), style = lineStyle(font, it, size), color = Color.White.copy(alpha = light),
                             fontSize = size, maxLines = 1, textAlign = TextAlign.End)
                     }
                     Text(name.uppercase(), Modifier.weight(1f, fill = false).then(if (selected) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),

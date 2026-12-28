@@ -65,6 +65,13 @@ class WatchNextTest {
     }
 
     @Test
+    fun anEpisodeLeftInItsCreditsHasBeenWatched() {
+        val next = WatchNextUp("a", 1_300_000, 1_420_000)
+        assertEquals(1_299_000L, next.spot(1_299_000))
+        assertEquals(1_420_000L, next.spot(1_300_000))
+    }
+
+    @Test
     fun goingBackStartsTheCountAgainAndSkippingAheadDoesNotEndIt() {
         val next = WatchNextUp("a", 100_000, 147_000)
         assertEquals(15_000L, next.left(120_000))
