@@ -38,8 +38,10 @@ internal object WatchFiles {
 internal data class WatchSpot(val positionMs: Long, val durationMs: Long, val at: Long) {
     val finished get() = durationMs > 0 && positionMs >= durationMs - (durationMs / 20).coerceIn(30_000L, 300_000L)
 
+    val begun get() = positionMs >= 10_000L
+
     /** Where to go on from: the start for a video barely begun, or stopped in its credits. */
-    val resumeMs get() = if (positionMs < 10_000L || finished) 0L else positionMs
+    val resumeMs get() = if (!begun || finished) 0L else positionMs
 
     fun encode() = "$positionMs,$durationMs,$at"
 
@@ -56,11 +58,13 @@ internal object WatchProgress {
 
     private fun prefs(context: Context) = context.getSharedPreferences("watch_progress", Context.MODE_PRIVATE)
 
-    fun of(context: Context, id: String): WatchSpot? = WatchSpot.decode(prefs(context).getString(id, null))
+    fun of(context: Context, id: String): WatchSpot? = WatchSpot.decode(prefs(context).getString(id, null))?.takeIf { it.begun }
 
     fun save(context: Context, id: String, positionMs: Long, durationMs: Long) {
-        if (durationMs <= 0) return
-        prefs(context).edit().putString(id, WatchSpot(positionMs.coerceIn(0, durationMs), durationMs, System.currentTimeMillis()).encode()).apply()
+        val spot = WatchSpot(positionMs.coerceAtMost(durationMs), durationMs, System.currentTimeMillis())
+        // An episode opened by mistake keeps its old spot, and the show stays on the one being watched.
+        if (durationMs <= 0 || !spot.begun) return
+        prefs(context).edit().putString(id, spot.encode()).apply()
         version++
     }
 }
