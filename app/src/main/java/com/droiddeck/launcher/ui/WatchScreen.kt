@@ -85,6 +85,7 @@ internal fun WatchHost(onShown: (Boolean) -> Unit) {
         changed(true)
         onDispose { changed(false) }
     }
+    VeilRing()
     BackHandler { WatchPlayer.close() }
     WatchScreen()
 }
@@ -121,7 +122,6 @@ private fun WatchScreen() {
             Modifier.aspectRatio(shape, matchHeightConstraintsFirst = shape < screen).testTag("watch-video"),
             onRelease = WatchPlayer::detach,
         ) { it.keepScreenOn = playing }
-        WatchCues(unit, Modifier.align(Alignment.BottomCenter).padding(bottom = unit * if (controls) 360f else 70f))
         val problem = when {
             WatchPlayer.failed -> stringResource(R.string.watch_failed)
             else -> WatchPlayer.silent?.let { stringResource(R.string.watch_no_sound, it.substringAfter('/').uppercase()) }
@@ -133,6 +133,7 @@ private fun WatchScreen() {
         AnimatedVisibility(controls, Modifier.align(Alignment.BottomCenter), enter = fadeIn(Motion.tw(120)), exit = fadeOut(Motion.tw(300))) {
             WatchControls(unit)
         }
+        WatchCues(unit, Modifier.align(Alignment.BottomCenter).padding(bottom = unit * if (controls) 360f else 70f))
     }
 }
 

@@ -124,7 +124,7 @@ internal object WatchPlayer {
 
         override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
             failed = false
-            if (controller?.playbackState == Player.STATE_IDLE) controller?.prepare()
+            if (item != null) controller?.takeIf { it.playbackState == Player.STATE_IDLE }?.let(::prepare)
         }
 
         override fun onTracksChanged(tracks: Tracks) = readTracks(tracks)
@@ -187,7 +187,10 @@ internal object WatchPlayer {
         shown = false
         wanted = null
         controller?.let {
+            // The decoder must let go of the surface before the view takes it away, or it breaks for the next video.
+            it.clearVideoSurface()
             it.pause()
+            it.stop()
             it.clearMediaItems()
             it.release()
         }
@@ -222,7 +225,7 @@ internal object WatchPlayer {
                 if (c.playbackState == Player.STATE_ENDED) c.seekTo(0)
                 if (c.playbackState == Player.STATE_IDLE) {
                     failed = false
-                    c.prepare()
+                    prepare(c)
                 }
                 c.play()
             }
@@ -296,8 +299,17 @@ internal object WatchPlayer {
             ).build()
         }
         c.setMediaItems(items, index, resume(files[index].path))
-        c.prepare()
+        prepare(c)
         c.play()
+    }
+
+    /** A failed video can leave the player without its surface, and setting the same view again does nothing. */
+    private fun prepare(c: MediaController) {
+        view?.let {
+            c.clearVideoSurface()
+            c.setVideoSurfaceView(it)
+        }
+        c.prepare()
     }
 
     private fun connect(block: (MediaController) -> Unit) {
