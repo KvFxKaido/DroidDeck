@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_space_add">Add to Game Space</string>
+    <string name="game_space_remove">Remove from Game Space</string>
+    <string name="game_space_added">%1$s is in Game Space now</string>
+    <string name="game_space_removed">%1$s is no longer in Game Space</string>
+    <string name="game_space_failed">Game Space did not take the change for %1$s</string>
+</resources>

@@ -3,6 +3,7 @@ package com.droiddeck.launcher.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.R
 import com.droiddeck.launcher.frontend.AndroidEmulators
@@ -61,6 +62,26 @@ class LibraryEntryMenuTest {
         val emulator = AndroidEmulators.Installed(AndroidEmulators.recipes.first { it.system == "ps2" }, "example.ps2", "PS2")
         val target = modeTarget(entry, mapOf("ps2" to listOf(emulator)), emptyMap(), emptyMap())
         assertEquals(ModeTarget.App("example.ps2", "PS2", forRom = "Gran Turismo 4", game = game.key), target)
+    }
+
+    @Test fun gameSpaceIsOfferedOnlyWhereItsListCanBeRead() {
+        val listed = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+        var asked = 0
+        compose.setContent {
+            DroidDeckTheme {
+                LibraryEntryDialog(
+                    "Game", favorite = false, onFavorite = {}, onArt = {}, onPerformance = {}, hidden = false, onHide = {}, onRemove = {},
+                    inGameSpace = listed.value, onGameSpace = { asked++ },
+                ) {}
+            }
+        }
+        compose.onNodeWithText(text(R.string.game_space_add)).assertDoesNotExist()
+        listed.value = false
+        compose.onNodeWithText(text(R.string.game_space_add)).performScrollTo().performClick()
+        assertEquals(1, asked)
+        listed.value = true
+        compose.onNodeWithText(text(R.string.game_space_remove)).assertExists()
+        compose.onNodeWithText(text(R.string.game_space_add)).assertDoesNotExist()
     }
 
     @Test fun anEntryThatIsFoundAutomaticallyOffersNoRemove() {

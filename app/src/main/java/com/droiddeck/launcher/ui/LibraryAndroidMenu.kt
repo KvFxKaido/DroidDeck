@@ -3,7 +3,9 @@ package com.droiddeck.launcher.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,18 +19,21 @@ import com.droiddeck.launcher.R
 @Composable
 internal fun LibraryEntryDialog(
     title: String, favorite: Boolean, onFavorite: () -> Unit, onArt: () -> Unit, onPerformance: (() -> Unit)?,
-    hidden: Boolean, onHide: () -> Unit, onRemove: (() -> Unit)?, onDismiss: () -> Unit,
+    hidden: Boolean, onHide: () -> Unit, onRemove: (() -> Unit)?, inGameSpace: Boolean? = null, onGameSpace: () -> Unit = {}, onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 TextButton(onClick = onFavorite, modifier = Modifier.focusGlide(CircleShape)) {
                     Text(stringResource(if (favorite) R.string.fm_favorite_remove else R.string.fm_favorite_add))
                 }
                 TextButton(onClick = onArt, modifier = Modifier.focusGlide(CircleShape)) { Text(stringResource(R.string.library_art_change)) }
                 if (onPerformance != null) TextButton(onClick = onPerformance, modifier = Modifier.focusGlide(CircleShape)) { Text(stringResource(R.string.redmagic_perf_title)) }
+                if (inGameSpace != null) TextButton(onClick = onGameSpace, modifier = Modifier.focusGlide(CircleShape)) {
+                    Text(stringResource(if (inGameSpace) R.string.game_space_remove else R.string.game_space_add))
+                }
                 TextButton(onClick = onHide, modifier = Modifier.focusGlide(CircleShape)) { Text(stringResource(if (hidden) R.string.game_unhide else R.string.common_hide)) }
                 if (onRemove != null) TextButton(onClick = onRemove, modifier = Modifier.focusGlide(CircleShape)) { Text(stringResource(R.string.library_remove)) }
             }

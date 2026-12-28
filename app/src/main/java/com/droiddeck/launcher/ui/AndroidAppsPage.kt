@@ -124,6 +124,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.PointerEventPass
+import com.droiddeck.launcher.GameSpaceGames
 import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.HomeFolders
 import com.droiddeck.launcher.HomeHidden
@@ -1094,11 +1095,13 @@ private fun AppMenu(
     val ctx = LocalContext.current
     var choosing by remember { mutableStateOf(false) }
     var shortcuts by remember { mutableStateOf<List<Pair<ShortcutInfo, Bitmap?>>>(emptyList()) }
+    var inGameSpace by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(open) {
         if (!open) {
             choosing = false
             return@LaunchedEffect
         }
+        inGameSpace = withContext(Dispatchers.IO) { GameSpaceGames.listed(ctx, app) }
         shortcuts = withContext(Dispatchers.IO) {
             HomeApp.shortcuts(ctx, app).map { it to HomeApp.shortcutIcon(ctx, it, 64) }
         }
@@ -1152,6 +1155,12 @@ private fun AppMenu(
             MenuItem(stringResource(if (inLibrary) R.string.library_remove else R.string.library_add), checked = false) {
                 onDismiss()
                 HomeLibrary.set(ctx, app, !inLibrary)
+            }
+            inGameSpace?.let { listed ->
+                MenuItem(stringResource(if (listed) R.string.game_space_remove else R.string.game_space_add), checked = false) {
+                    onDismiss()
+                    GameSpaceGames.set(ctx, app, !listed)
+                }
             }
             if (!isHidden || inLibrary) MenuItem(stringResource(if (favorite) R.string.fm_favorite_remove else R.string.fm_favorite_add), checked = false) {
                 onDismiss()

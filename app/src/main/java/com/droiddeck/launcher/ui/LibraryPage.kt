@@ -109,6 +109,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.droiddeck.launcher.GameSpaceGames
 import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.HomeLibrary
 import com.droiddeck.launcher.R
@@ -141,7 +142,9 @@ import com.droiddeck.launcher.stores.retainOrder
 import com.droiddeck.launcher.stores.xbox.XboxLibraryFilter
 import com.droiddeck.launcher.stores.entryTime
 import com.droiddeck.launcher.stores.sortGames
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 
 internal class LibraryEntry(
@@ -780,6 +783,9 @@ internal fun LibraryPage(
     }
     artFor?.let { request -> LibraryArtChooser(request, s.storesView) { artFor = null } }
     appMenu?.takeIf { preview == LibraryPreview.OFF }?.let { entry ->
+        val inGameSpace by produceState<Boolean?>(null, entry.key) {
+            value = entry.app?.let { withContext(Dispatchers.IO) { GameSpaceGames.listed(ctx, it) } }
+        }
         LibraryEntryDialog(
             entry.title, favorite = entry.favoriteKey in LibraryFavorites.keys,
             onFavorite = { appMenu = null; LibraryFavorites.toggle(ctx, entry.favoriteKey) },
@@ -790,6 +796,8 @@ internal fun LibraryPage(
             hidden = LibraryHidden.isHidden(entry),
             onHide = { appMenu = null; LibraryHidden.set(ctx, entry.favoriteKey, null, !LibraryHidden.isHidden(entry)) },
             onRemove = entry.app?.let { app -> { appMenu = null; HomeLibrary.set(ctx, app, false) } },
+            inGameSpace = inGameSpace,
+            onGameSpace = { appMenu = null; entry.app?.let { GameSpaceGames.set(ctx, it, inGameSpace != true) } },
         ) { appMenu = null }
     }
     choosingRom?.let { game ->
