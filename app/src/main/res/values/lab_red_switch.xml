@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="red_switch_title">Red switch shows %1$s</string>
+    <string name="red_switch_hint">Slide RedMagic\'s red switch to show it over any app, and back to hide it. The switch no longer opens Game Space.</string>
+    <string name="red_switch_failed">RedMagic\'s switch was not changed. Check that Wireless debugging is on and paired.</string>
+</resources>

@@ -145,6 +145,7 @@ internal object AgentPet {
     fun install(app: Application) {
         enabled = AgentHost.prefs(app).getBoolean(KEY, false)
         allowed = PetWindows.allowed(app)
+        RedSwitch.load(app)
         val scope = MainScope()
         scope.launch {
             snapshotFlow { Triple(AgentHost.state, AgentHost.entries.size, AgentHost.lab?.running) }.collect { since = SystemClock.elapsedRealtime() }

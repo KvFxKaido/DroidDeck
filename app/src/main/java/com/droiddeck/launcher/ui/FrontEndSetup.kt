@@ -798,6 +798,10 @@ internal fun SetupPanel(
                                 ToggleRow(host, "agent-pet", stringResource(R.string.rail_agent), stringResource(R.string.dev_harness_overlay_hint), AgentPet.enabled, sideBySide = true) {
                                     AgentPet.set(ctx, it)
                                 }
+                                if (remember { RedSwitch.available(ctx) }) ToggleRow(
+                                    host, "red-switch", stringResource(R.string.red_switch_title, stringResource(R.string.rail_agent)),
+                                    stringResource(R.string.red_switch_hint), RedSwitch.on, sideBySide = true,
+                                ) { RedSwitch.set(ctx, it) }
                                 if (AgentPet.enabled && !AgentPet.allowed && AgentPet.usesOverlayWindows(com.droiddeck.launcher.session.QuestExperimental.isSupported())) ActionRow(
                                     stringResource(R.string.setup_agent_pet_float), stringResource(R.string.setup_agent_pet_float_hint),
                                     stringResource(R.string.setup_agent_pet_allow), onClick = { AgentPet.requestFloating(ctx) }, sideBySide = true,
