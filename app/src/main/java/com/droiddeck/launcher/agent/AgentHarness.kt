@@ -187,7 +187,7 @@ object ClaudeCode : AgentHarness {
      * answering none, so a turn that would leave plan mode ends on its plan.
      */
     override fun turn(message: String, conversation: String?, options: AgentHarness.Options) = buildList {
-        addAll(listOf(binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages"))
+        addAll(listOf(binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--replay-user-messages"))
         val mode = if (options.plan) "plan" else MODES[options.permission] ?: "manual"
         addAll(listOf("--permission-mode", mode))
         if (mode != "plan" && mode != "bypassPermissions") add("--permission-prompt-tool=stdio")

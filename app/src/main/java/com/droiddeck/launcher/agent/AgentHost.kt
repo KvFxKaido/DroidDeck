@@ -166,7 +166,8 @@ object AgentHost {
     private var sessionKey: String? = null
     /** The running turn is one the CLI started itself, not an answer to the user. */
     private var background = false
-    private val reap = Runnable { if (state != State.WORKING) dropSession() }
+    private val reap = Runnable { if (state != State.WORKING && !linkHolds) dropSession() }
+    private val linkHolds: Boolean get() = AgentChatLink.enabled && harness === ClaudeCode
     /** Counts turns, so a process that starts after its turn was stopped is not adopted by the next one. */
     @Volatile private var generation = 0
     private var labProcess by mutableStateOf<Process?>(null)
@@ -210,6 +211,7 @@ object AgentHost {
         limits = decodeLimits(prefs(app).getString(limitsKey(harness), null))
         available = LinuxRuntime.hasRootfs(app)
         installed = harness.files.all { guestFileExists(app, it) }
+        AgentChatLink.load(app)
         if (!installed) state = State.MISSING else if (state == State.MISSING) state = State.IDLE
         if (!loaded) {
             loaded = true
@@ -217,6 +219,7 @@ object AgentHost {
             if (migrated != null) prefs(app).edit().remove(LEGACY_CONVERSATION_KEY).putString(CHAT_KEY, migrated).apply()
             prefs(app).getString(CHAT_KEY, null)?.let { load(app, it) }
             resumeAfterRestart(app)
+            AgentChatLink.processChanged()
             tick()
         }
     }
@@ -419,39 +422,64 @@ object AgentHost {
         state = State.IDLE
     }
 
-    private fun spawn(app: Context, gen: Int, current: AgentHarness, prompt: String, resumed: String?, options: AgentHarness.Options, key: String) {
+    /** The open chat's CLI process, when it can be opened in the Claude app. */
+    internal fun linkable(): Turn? = session?.takeIf { harness === ClaudeCode && it.process.isAlive }
+
+    /** Starts the open chat's CLI process without a message; false when there is no conversation to open. */
+    internal fun openForLink(app: Context): Boolean {
+        if (harness !== ClaudeCode || !installed || state != State.IDLE || AgentSetup.signingOut) return false
+        val resumed = conversation ?: return false
+        dropSession()
+        val options = AgentHarness.Options(model, plan && harness.plans, BRIEF, effort, permission, workspace(app))
+        spawn(app, ++generation, harness, null, resumed, options, keyFor(chat ?: return false))
+        return true
+    }
+
+    /** The Claude app no longer holds the process open, so it ends after the usual wait. */
+    internal fun linkReleased() {
+        main.removeCallbacks(reap)
+        if (session != null && state != State.WORKING) main.postDelayed(reap, LINGER_MS)
+    }
+
+    /** Starts a CLI process; without a [prompt] it waits for messages and no turn begins. */
+    private fun spawn(app: Context, gen: Int, current: AgentHarness, prompt: String?, resumed: String?, options: AgentHarness.Options, key: String) {
+        val wanted = { generation == gen && (prompt == null || state == State.WORKING) }
         val workdir = options.workdir
-        val command = current.turn(prompt, resumed, options)
+        val command = current.turn(prompt.orEmpty(), resumed, options)
         val protocol = current.protocol()
         var threadConversation = resumed
         Thread({
             runCatching { current.prepare(LinuxRuntime.rootDir(app)) }
             runCatching { AgentSetup.installHelpers(app) }
             val child = try {
-                guest(app, command, workdir, requirePatchedProot = true, stillRunning = { generation == gen && state == State.WORKING })
+                guest(app, command, workdir, requirePatchedProot = true, stillRunning = wanted)
             } catch (e: Exception) {
                 Log.w(TAG, "could not start ${current.name}", e)
-                main.post { if (generation == gen) finish(app, e.message ?: "could not start") }
+                main.post {
+                    if (generation == gen) finish(app, e.message ?: "could not start")
+                    if (generation == gen && prompt == null) AgentChatLink.ended(e.message ?: "could not start")
+                }
                 return@Thread
             }
             val started = Turn(child, AgentProcesses.pidOf(child), protocol, child.outputStream).apply {
                 if (current === ClaudeCode) costs = AgentCostTracker()
             }
-            if (generation != gen || state != State.WORKING) {
+            if (!wanted()) {
                 AgentProcesses.killTree(started.pid)
                 child.destroy()
                 return@Thread
             }
             OrphanReaper.keep(started.pid)
             main.post {
-                if (generation == gen && state == State.WORKING && turn == null) {
-                    turn = started
+                if (wanted() && turn == null) {
+                    if (prompt != null) turn = started
                     session = started
                     sessionKey = key
+                    AgentChatLink.processChanged()
                 } else AgentProcesses.killTree(started.pid)
             }
-            if (generation == gen && state == State.WORKING) {
-                runCatching { started.write(protocol.input(prompt, resumed, options, started = true)) }
+            if (wanted()) {
+                if (prompt != null) runCatching { started.write(protocol.input(prompt, resumed, options, started = true)) }
                     .onFailure { lost(app, started, current, it) }
             } else {
                 AgentProcesses.killTree(started.pid)
@@ -465,7 +493,8 @@ object AgentHost {
             runCatching {
                 child.inputStream.bufferedReader().forEachLine { output ->
                     runCatching { raw?.apply { write(output); newLine(); flush() } }
-                    val parsed = protocol.parse(output) ?: return@forEachLine
+                    AgentChatLink.read(started, output)
+                    val parsed = AgentChatLink.asked(output) ?: protocol.parse(output) ?: return@forEachLine
                     if (parsed.reply.isNotEmpty()) runCatching { started.write(parsed.reply) }.onFailure { lost(app, started, current, it) }
                     parsed.conversation?.let { threadConversation = it }
                     val done = parsed.entries.any { it is Entry.Finished }
@@ -490,6 +519,7 @@ object AgentHost {
             launchedBackground = false
             main.removeCallbacks(reap)
             AgentHostService.backgroundDone(app)
+            AgentChatLink.ended(app.getString(R.string.agent_exited, current.name, status))
         }
         if (turn === exited) {
             turn = null
@@ -549,6 +579,7 @@ object AgentHost {
         session = null
         AgentProcesses.killTree(kept.pid)
         kept.process.destroy()
+        AgentChatLink.processChanged()
     }
 
     /** Ends the reply and leaves its background work running. Pressed again, or when the CLI cannot do that, ends everything. */

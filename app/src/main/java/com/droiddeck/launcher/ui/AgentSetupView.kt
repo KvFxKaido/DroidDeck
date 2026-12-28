@@ -167,7 +167,10 @@ internal fun AgentSetupView(modifier: Modifier, firstControl: Modifier = Modifie
                 AgentDrawerLayout.set(context, it)
             }
         }
-        if (AgentHost.harness == com.droiddeck.launcher.agent.ClaudeCode && AgentSetup.ready) RemoteControlRow()
+        if (AgentHost.harness == com.droiddeck.launcher.agent.ClaudeCode && AgentSetup.ready) {
+            ChatLinkRow()
+            RemoteControlRow()
+        }
         if (AgentSetup.ready || AgentSetup.completed(context)) PrimaryButton(stringResource(R.string.agent_setup_done), main = true, onClick = onDone)
         StorageCard()
     }
@@ -319,6 +322,30 @@ private fun pair(context: android.content.Context) {
     }
     WirelessAdbPairingService.start(context)
     PairingGuideActivity.start(context, null, false)
+}
+
+/** Opens the Agent tab's own chat in the Claude app, through [AgentChatLink]. */
+@Composable
+private fun ChatLinkRow() {
+    val context = LocalContext.current
+    val link = com.droiddeck.launcher.agent.AgentChatLink
+    LaunchedEffect(Unit) { link.load(context) }
+    val status = when (link.state) {
+        com.droiddeck.launcher.agent.AgentChatLink.State.CONNECTED -> stringResource(R.string.lab_link_connected)
+        com.droiddeck.launcher.agent.AgentChatLink.State.CONNECTING -> stringResource(R.string.lab_link_connecting)
+        com.droiddeck.launcher.agent.AgentChatLink.State.WAITING -> stringResource(R.string.lab_link_waiting)
+        com.droiddeck.launcher.agent.AgentChatLink.State.RETRYING -> stringResource(R.string.lab_link_retrying, link.detail.orEmpty())
+        com.droiddeck.launcher.agent.AgentChatLink.State.OFF -> null
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.lab_link_setting), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+            Text(status ?: stringResource(R.string.lab_link_hint), fontSize = 12.5.sp, color = LocalPalette.current.onSurfaceVariant)
+        }
+        ToggleSwitch(link.enabled, label = stringResource(R.string.lab_link_setting), modifier = Modifier.testTag("setting-agent-chat-link")) {
+            link.set(context, it)
+        }
+    }
 }
 
 /** The Lab's Remote Control switch: `claude remote-control`, kept running by [AgentRemoteControl]. */

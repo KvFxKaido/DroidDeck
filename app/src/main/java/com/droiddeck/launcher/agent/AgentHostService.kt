@@ -18,8 +18,12 @@ class AgentHostService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            if (AgentHost.state != AgentHost.State.WORKING && AgentHost.lab?.running != true && AgentRemoteControl.running) {
+            if (!linkOnly() && AgentHost.state != AgentHost.State.WORKING && AgentHost.lab?.running != true && AgentRemoteControl.running) {
                 AgentRemoteControl.set(this, false)
+                return START_NOT_STICKY
+            }
+            if (linkOnly()) {
+                AgentChatLink.set(this, false)
                 return START_NOT_STICKY
             }
             if (AgentHost.lab?.running == true) AgentHost.cancelLabBuild(this)
@@ -55,7 +59,7 @@ class AgentHostService : Service() {
         }
 
         fun stop(context: Context) {
-            if (setupSteps > 0 || waiting || AgentRemoteControl.running) return
+            if (setupSteps > 0 || waiting || AgentRemoteControl.running || AgentChatLink.holding) return
             started = false
             if (awaiting == 0) context.stopService(Intent(context, AgentHostService::class.java))
         }
@@ -93,6 +97,15 @@ class AgentHostService : Service() {
             else if (AgentHost.state != AgentHost.State.WORKING) { update(context); stop(context) }
         }
 
+        /** The chat was opened in or closed from the Claude app: the service stays up while it is open there. */
+        fun linkChanged(context: Context) {
+            if (AgentChatLink.holding) { if (started) update(context) else start(context) }
+            else if (AgentHost.state != AgentHost.State.WORKING) { update(context); stop(context) }
+        }
+
+        private fun linkOnly() = AgentHost.state != AgentHost.State.WORKING && !waiting && setupSteps == 0 &&
+            AgentHost.lab?.running != true && AgentChatLink.holding
+
         private fun remoteOnly() = AgentHost.state != AgentHost.State.WORKING && !waiting && setupSteps == 0 &&
             AgentHost.lab?.running != true && AgentRemoteControl.running
 
@@ -111,6 +124,7 @@ class AgentHostService : Service() {
             AgentSetup.detail[AgentSetup.Step.GITHUB]?.takeIf {
                 AgentSetup.status[AgentSetup.Step.GITHUB] == AgentSetup.Status.WORKING && it.startsWith("GitHub device code:")
             }?.let { return it }
+            if (linkOnly()) return context.getString(if (AgentChatLink.state == AgentChatLink.State.CONNECTED) R.string.lab_link_connected else R.string.lab_link_connecting)
             if (remoteOnly()) return context.getString(when (AgentRemoteControl.state) {
                 AgentRemoteControl.State.CONNECTED -> R.string.lab_remote_connected
                 AgentRemoteControl.State.RETRYING -> R.string.lab_remote_retrying
@@ -142,12 +156,13 @@ class AgentHostService : Service() {
                 .setContentTitle(context.getString(when {
                     lab?.prepare == true -> R.string.agent_lab_preparing
                     lab != null -> R.string.agent_lab_building
+                    linkOnly() -> R.string.lab_link_title
                     remoteOnly() -> R.string.lab_remote_title
                     else -> R.string.agent_working
                 }))
                 .setContentText(describe(context))
                 .setContentIntent(open)
-                .addAction(Notification.Action.Builder(null, context.getString(if (remoteOnly()) R.string.lab_remote_turn_off else R.string.agent_stop), stop).build())
+                .addAction(Notification.Action.Builder(null, context.getString(if (linkOnly() || remoteOnly()) R.string.lab_remote_turn_off else R.string.agent_stop), stop).build())
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
