@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.droiddeck.launcher.core.RedmagicPerformance
 
 /** Adds Android apps to RedMagic's Game Space, whose own screen for it is only reachable from inside Game Space. */
 object GameSpaceGames {
@@ -31,6 +32,15 @@ object GameSpaceGames {
     /** Null when there is no Game Space, its list cannot be read, or it cannot hold the app. Call off the UI thread. */
     fun listed(context: Context, app: HomeApp.LaunchableApp): Boolean? =
         if (app.work || !HomeApp.hasGameSpace(context)) null else runCatching { row(context, id(app)) ?: false }.getOrNull()
+
+    /** Whether Game Space holds any screen of [pkg]. Call off the UI thread. */
+    fun hasPackage(context: Context, pkg: String): Boolean = runCatching {
+        context.contentResolver.query(GAMES, arrayOf("component", "isAdd"), null, null, null)?.use { rows ->
+            var found = false
+            while (!found && rows.moveToNext()) found = rows.getInt(1) == 1 && rows.getString(0)?.startsWith("$pkg,") == true
+            found
+        }
+    }.getOrNull() ?: false
 
     /** The entry's `isAdd`, or null without an entry. */
     private fun row(context: Context, component: String): Boolean? {
@@ -65,8 +75,10 @@ object GameSpaceGames {
     fun set(context: Context, app: HomeApp.LaunchableApp, on: Boolean) {
         val ctx = context.applicationContext
         Thread({
+            val done = write(ctx, app, on)
+            if (done && on) RedmagicPerformance.addApp(ctx, app.packageName)
             val message = when {
-                !write(ctx, app, on) -> R.string.game_space_failed
+                !done -> R.string.game_space_failed
                 on -> R.string.game_space_added
                 else -> R.string.game_space_removed
             }

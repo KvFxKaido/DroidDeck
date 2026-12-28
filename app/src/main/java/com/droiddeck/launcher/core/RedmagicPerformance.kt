@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import com.droiddeck.launcher.GameSpaceGames
 import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.session.SessionEvents
 import java.util.concurrent.Executors
@@ -104,6 +105,7 @@ object RedmagicPerformance {
         val prefs = settings(context)
         prefs.edit().apply {
             remove("mode")
+            remove(OWN)
             if (games) prefs.all.keys.filter { it.startsWith("game.") }.forEach { remove(it) }
         }.commit()
     }
@@ -134,6 +136,13 @@ object RedmagicPerformance {
     internal fun withEntry(list: String, pkg: String, value: String): String? {
         if (!VALUE.matches(value) || entry(list, pkg) == null) return null
         return list.split(',').joinToString(",") { if (it.startsWith("$pkg+")) "$pkg+$value" else it }
+    }
+
+    /** The list with [pkg] added, or null when it is already in it. */
+    internal fun withNewEntry(list: String, pkg: String, mode: Int): String? {
+        if (list.split(',').any { it.startsWith("$pkg+") }) return null
+        val end = if (list.endsWith(",")) "," else ""
+        return "${list.trimEnd(',')},$pkg+$mode$end"
     }
 
     internal fun inDiablo(diablo: String, pkg: String): Boolean = diablo.split(',').any { it == pkg }
@@ -181,8 +190,23 @@ object RedmagicPerformance {
 
     fun readAppMode(context: Context, pkg: String, done: (AppMode) -> Unit) {
         val app = context.applicationContext
-        worker.execute { done(readApp(app, pkg)) }
+        worker.execute {
+            val held = readApp(app, pkg)
+            done(if (held == AppMode.NotListed && GameSpaceGames.hasPackage(app, pkg) && addNow(app, pkg)) readApp(app, pkg) else held)
+        }
     }
+
+    /** REDMAGIC gives an app put in Game Space from outside no mode, and a mode can only be changed for an app that has one. */
+    fun addApp(context: Context, pkg: String) {
+        val app = context.applicationContext
+        if (supported(app)) worker.execute { addNow(app, pkg) }
+    }
+
+    internal fun addNow(app: Context, pkg: String): Boolean = runCatching {
+        val read = parse(phone(app, readCommand())) ?: error("the mode list could not be read")
+        withNewEntry(read.list, pkg, BALANCE)?.let { phone(app, writeCommand(it)) }
+        Log.i(TAG, "$pkg has a mode")
+    }.onFailure { Log.w(TAG, "$pkg was not given a mode: ${it.message}") }.isSuccess
 
     fun writeAppMode(context: Context, pkg: String, mode: Int, done: (AppMode) -> Unit) {
         require(mode in CHOICES && mode != LEAVE)
@@ -254,6 +278,20 @@ object RedmagicPerformance {
         val app = context.applicationContext
         if (!supported(app) || mode !in CHOICES || mode == LEAVE || !com.droiddeck.launcher.TvOutput.docked(app)) return
         worker.execute { applyModes(app, listOf(app.packageName), mode, "for the app on the TV") }
+    }
+
+    /**
+     * Docked, a game on the TV would run in DroidDeck's mode, as [followOnPhone] says, so DroidDeck's entry takes the
+     * game's. Only with a mode of DroidDeck's own to go back to, and not over a mode picked for the game in DroidDeck.
+     */
+    fun followGameOnTv(context: Context, pkg: String) {
+        val app = context.applicationContext
+        if (!supported(app) || own(app) == LEAVE) return
+        worker.execute {
+            if (appWanted.containsKey(app.packageName)) return@execute
+            val mode = (readApp(app, pkg) as? AppMode.Held)?.value?.toIntOrNull()?.takeIf { it in CHOICES } ?: return@execute
+            applyModes(app, listOf(app.packageName), mode, "for $pkg on the TV")
+        }
     }
 
     /** On [worker]: each entry takes [mode], its earlier value kept for [restoreApps]; one in Diablo waits for it to go off. */
@@ -336,7 +374,7 @@ object RedmagicPerformance {
         worker.execute {
             runCatching {
                 val read = parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read")
-                val earlier = saved.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
+                val earlier = saved.all.mapNotNull { (k, v) -> (v as? String)?.let { k to if (k == app.packageName) backTo(app, it) else it } }.toMap()
                 val (list, done) = putBackApps(read, earlier)
                 if (list != null) WirelessAdbFix.shell(app, writeCommand(list))
                 saved.edit().apply { done.forEach { remove(it) } }.commit()
@@ -552,10 +590,11 @@ object RedmagicPerformance {
     private fun restore(app: Context, mine: Int) {
         if (!state(app).getBoolean(APPLIED, false)) {
             unwatchDiablo(app)
+            holdNow(app)
             return
         }
         watchDiablo(app)
-        val previous = state(app).getString(PREVIOUS, null)
+        val previous = state(app).getString(PREVIOUS, null)?.let { backTo(app, it) }
         runCatching {
             if (previous != null) {
                 val read = parse(WirelessAdbFix.shell(app, readCommand())) ?: error("the mode list could not be read")
@@ -583,5 +622,78 @@ object RedmagicPerformance {
             retryLater(app, mine)
         }
         changed()
+    }
+
+    private const val OWN = "own"
+    private const val OWN_SETTLE_MS = 1_500L
+    private const val OWN_WINDOW_MS = 60_000L
+    private const val OWN_WRITES = 3
+    internal var phone: (Context, String) -> String = WirelessAdbFix::shell
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private var ownWatch: ContentObserver? = null
+    /** When [holdNow] last wrote, so it does not trade writes with something that keeps changing the mode. */
+    internal val ownWrites = ArrayDeque<Long>()
+
+    /** The mode DroidDeck itself runs in while no game does, whatever REDMAGIC's overlay is set to. */
+    fun own(context: Context): Int = settings(context).getInt(OWN, LEAVE).takeIf { it in CHOICES } ?: LEAVE
+
+    fun setOwn(context: Context, mode: Int) {
+        require(mode in CHOICES)
+        settings(context).edit().putInt(OWN, mode).commit()
+        holdOwn(context)
+    }
+
+    /** What DroidDeck's entry goes back to after a game that found it at [before]. */
+    internal fun backTo(context: Context, before: String): String = own(context).takeIf { it != LEAVE }?.toString() ?: before
+
+    /** Sets [own] again if something else changed it, now and whenever REDMAGIC's list changes. */
+    fun holdOwn(context: Context) {
+        val app = context.applicationContext
+        if (!supported(app)) return
+        val held = own(app) != LEAVE
+        synchronized(watchLock) {
+            if (held && ownWatch == null) {
+                val hold = Runnable { worker.execute { holdNow(app) } }
+                val watch = object : ContentObserver(main) {
+                    override fun onChange(selfChange: Boolean) {
+                        main.removeCallbacks(hold)
+                        main.postDelayed(hold, OWN_SETTLE_MS)
+                    }
+                }
+                runCatching { app.contentResolver.registerContentObserver(Settings.Global.getUriFor(MODES), false, watch) }
+                    .onSuccess { ownWatch = watch }
+                    .onFailure { Log.w(TAG, "the mode list is not watched: ${it.message}") }
+            } else if (!held) {
+                ownWatch?.let { runCatching { app.contentResolver.unregisterContentObserver(it) } }
+                ownWatch = null
+            }
+        }
+        if (held) worker.execute { holdNow(app) }
+    }
+
+    /** A game, or a mode picked for the app on the TV, has DroidDeck's entry until it ends. */
+    private fun entryInUse(app: Context): Boolean = inSession || appGame != null ||
+        com.droiddeck.launcher.ui.CompanionQuit.app?.game == true ||
+        state(app).getBoolean(APPLIED, false) ||
+        app.getSharedPreferences(APP_STATE, Context.MODE_PRIVATE).contains(app.packageName)
+
+    internal fun holdNow(app: Context) {
+        val mode = own(app)
+        if (mode == LEAVE || entryInUse(app)) return
+        runCatching {
+            val read = parse(phone(app, readCommand())) ?: error("the mode list could not be read")
+            val list = change(read, app.packageName, mode.toString()) ?: return
+            val now = android.os.SystemClock.elapsedRealtime()
+            while (ownWrites.isNotEmpty() && now - ownWrites.first() >= OWN_WINDOW_MS) ownWrites.removeFirst()
+            if (ownWrites.size >= OWN_WRITES) {
+                worker.schedule({ holdNow(app) }, OWN_WINDOW_MS, TimeUnit.MILLISECONDS)
+                return
+            }
+            if (entryInUse(app)) return
+            phone(app, writeCommand(list))
+            ownWrites.addLast(now)
+            Log.i(TAG, "DroidDeck back on its own mode $mode")
+            changed()
+        }.onFailure { Log.w(TAG, "DroidDeck's own mode not set: ${it.message}") }
     }
 }

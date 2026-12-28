@@ -2815,6 +2815,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         TvPad.watch(this)
         TvPad.sync(this)
         com.droiddeck.launcher.ui.CompanionQuit.returned(this)
+        com.droiddeck.launcher.core.RedmagicPerformance.holdOwn(this)
         com.droiddeck.launcher.input.StickPointer.frontEnd(this, true)
         com.droiddeck.launcher.power.PowerManager.syncGameSpaceFan(this)
         if (!homeChoiceOpen) {

@@ -43,6 +43,7 @@ internal object CompanionQuit {
         if (!TvOutput.docked(context) || packageName == context.packageName || packageName in NEVER || !PACKAGE.matches(packageName)) return
         app = Target(packageName, label, game)
         behind = null
+        if (game) com.droiddeck.launcher.core.RedmagicPerformance.followGameOnTv(context, packageName)
         TvOutput.log(context, "companion: Quit offered for $packageName")
     }
 

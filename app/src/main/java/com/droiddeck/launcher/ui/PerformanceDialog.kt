@@ -28,6 +28,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.droiddeck.launcher.core.RedmagicPerformance
+import com.droiddeck.launcher.core.WirelessAdbFix
 import com.droiddeck.launcher.frontend.Library
 import com.droiddeck.launcher.session.GpuClockPin
 import com.droiddeck.launcher.session.SessionPrefs
@@ -136,6 +138,7 @@ fun PerformancePage(
             )
             GraphicsMemoryLimitRow(host)
             GameSpaceFanRow(host)
+            OwnModeRow(host)
             ShaderPrecompRows(host, games)
         }
         SettingsGroup(stringResource(R.string.perf_steam_ui)) {
@@ -291,6 +294,22 @@ private fun GraphicsMemoryLimitRow(host: MenuHost) {
     ) {
         SessionPrefs.setGraphicsMemoryLimitMb(context, it)
         limit = it
+    }
+}
+
+@Composable
+private fun OwnModeRow(host: MenuHost) {
+    val context = LocalContext.current
+    if (!RedmagicPerformance.supported(context)) return
+    val paired = remember { WirelessAdbFix.hasSavedPairing(context) }
+    var mode by remember { mutableStateOf(RedmagicPerformance.own(context)) }
+    ChoiceRow(
+        host, "redmagic-own", stringResource(R.string.redmagic_own),
+        stringResource(if (paired) R.string.redmagic_own_hint else R.string.redmagic_perf_unpaired),
+        RedmagicPerformance.CHOICES.map { it to redmagicModeLabel(it) }, mode, enabled = paired, sideBySide = true,
+    ) {
+        RedmagicPerformance.setOwn(context, it)
+        mode = it
     }
 }
 
