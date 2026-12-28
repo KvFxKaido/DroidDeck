@@ -292,7 +292,7 @@ object DualScreenPanel {
     }
 
     internal fun focusTask(fromPanel: Boolean): Int? {
-        if (ownerYielded || (ownerPaused && !fromPanel)) return null
+        if (ownerYielded || (ownerPaused && !fromPanel) || com.droiddeck.launcher.TvPad.padOnPhone) return null
         return ownerTask.takeIf { it >= 0 }
     }
 
@@ -334,6 +334,11 @@ object DualScreenPanel {
         val task = focusTask(true) ?: return
         dockLog("moves task $task to the front (reclaimFocus)")
         moveTaskToFront(context, task)
+    }
+
+    /** Hands back the focus the panel kept while a controller was tied to the phone. */
+    internal fun padLeftPhone(context: Context) {
+        if (activity?.window?.decorView?.hasWindowFocus() == true && !typingShown) reclaimFocus(context)
     }
 
     fun moveTaskToFront(context: Context, task: Int) {

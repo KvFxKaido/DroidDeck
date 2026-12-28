@@ -331,6 +331,11 @@ private fun InputSettingsContent(onBack: () -> Unit, onChanged: () -> Unit, embe
                             light.status?.let { stringResource(R.string.lab_scuf_bridge_status, it) } ?: stringResource(R.string.lab_scuf_light_hint),
                             light.enabled,
                         ) { light.set(context, it) }
+                        val psLight = com.droiddeck.launcher.input.PlayStationLight
+                        LaunchedEffect(Unit) { psLight.load(context) }
+                        if (psLight.supported) ToggleRow(
+                            host, "controller-ps-light", stringResource(R.string.lab_ps_light), stringResource(R.string.lab_ps_light_hint), psLight.enabled,
+                        ) { psLight.set(context, it) }
                     }
                     SettingsGroup(stringResource(R.string.lab_desktop_mouse)) {
                         val mouse = com.droiddeck.launcher.input.LabDesktopMouse

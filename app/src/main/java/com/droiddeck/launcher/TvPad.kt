@@ -2,16 +2,25 @@ package com.droiddeck.launcher
 
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.hardware.input.InputManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
+import android.view.InputDevice
 import com.droiddeck.launcher.core.WirelessAdbFix
+import com.droiddeck.launcher.input.PlayStationLight
 import com.droiddeck.launcher.input.ScufBridge
+import com.droiddeck.launcher.ui.DualScreenPanel
 
 /**
  * Docked to a TV, a pad's buttons go to whichever screen was last touched, so one tap on the phone panel strands the
  * controller there. The SCUF bridge's virtual pad ([ScufBridge]) is pinned to the TV the same way as the mouse
  * ([TvMouse]): its buttons always reach the TV, and the first one pressed brings the sticks back too. Android disables a
  * device whose pinned display is gone, so the pin comes off as soon as the TV does.
+ *
+ * PlayStation pads have no input port over Bluetooth and are pinned by descriptor, which takes Android 16. A connected
+ * pad keeps such a pin after it is removed, so instead of being released it is moved to the phone's screen.
  */
 object TvPad {
     private const val PREFS = "app-ui"
@@ -26,6 +35,28 @@ object TvPad {
     private var appliedKnown = false
     private var watching = false
 
+    private const val KEY_PADS = "tv-pad-descriptors"
+    private const val SONY = 0x054c
+    private const val RETRY_MS = 3_000L
+    private const val RETRIES = 3
+    private val DESCRIPTOR = Regex("[0-9a-f]{40}")
+    private var padsApplied: Pads? = null
+    private var padRetries = 0
+    /** Connected pads that Android now sends to the phone's screen whatever has focus. */
+    private var onPhone = emptySet<String>()
+
+    /** While true the phone's panel must keep focus it is given: a press for a screen without a focused window freezes the app. */
+    val padOnPhone: Boolean get() = onPhone.isNotEmpty()
+
+    internal data class Pads(val tv: Int?, val connected: Set<String>)
+
+    /** The helper command that brings the pads in line, or null when nothing is pinned or connected. */
+    internal fun padCommand(want: Pads, pinned: Set<String>): String? {
+        val pads = (if (want.tv != null) want.connected else pinned).filter { DESCRIPTOR.matches(it) }.sorted()
+        if (pads.isEmpty()) return null
+        return (if (want.tv != null) "pin ${want.tv} " else "move ${Display.DEFAULT_DISPLAY} ") + pads.joinToString(" ")
+    }
+
     /** Follows the TV coming and going for as long as the app runs; DroidDeck is the home app, so that is all the time. */
     fun watch(context: Context) {
         val app = context.applicationContext
@@ -36,6 +67,60 @@ object TvPad {
             override fun onDisplayRemoved(displayId: Int) = sync(app)
             override fun onDisplayChanged(displayId: Int) {}
         }, main)
+        app.getSystemService(InputManager::class.java)?.registerInputDeviceListener(object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = devicesChanged()
+            override fun onInputDeviceRemoved(deviceId: Int) = devicesChanged()
+            override fun onInputDeviceChanged(deviceId: Int) = PlayStationLight.sync(app)
+            private fun devicesChanged() {
+                PlayStationLight.sync(app)
+                syncPads(app, padTv(app))
+            }
+        }, main)
+        PlayStationLight.sync(app)
+    }
+
+    /** Null while a session holds the TV: it reads the pad through its window on the phone. */
+    private fun padTv(app: Context): Int? = if (TvSession.holds) null else TvOutput.displayId(app)
+
+    private fun connectedPads(): Set<String> = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }
+        .filter { it.vendorId == SONY && !it.isVirtual && it.supportsSource(InputDevice.SOURCE_GAMEPAD) }
+        .map { it.descriptor }.toSet()
+
+    private fun syncPads(app: Context, tv: Int?) {
+        if (Build.VERSION.SDK_INT < 36) return
+        val want = Pads(tv, connectedPads())
+        onPhone = onPhone intersect want.connected
+        if (want == padsApplied) return
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val pinned = prefs.getStringSet(KEY_PADS, emptySet()).orEmpty().toSet()
+        val command = padCommand(want, pinned)
+        if (command == null) { padsApplied = want; return }
+        if (!WirelessAdbFix.hasSavedPairing(app)) return
+        padsApplied = want
+        if (tv != null) prefs.edit().putStringSet(KEY_PADS, pinned + want.connected).apply()
+        // Marked before the move runs, so the panel already keeps focus when the first press arrives.
+        else onPhone = want.connected intersect pinned
+        TvMouse.worker.execute {
+            val result = runCatching { TvMouse.assoc(app, command).trim() }
+            TvOutput.log(app, "ps pad: $command: ${result.getOrElse { "failed, ${it.message ?: it.javaClass.simpleName}" }}")
+            main.post { padsDone(app, want, result.isSuccess) }
+        }
+    }
+
+    private fun padsDone(app: Context, want: Pads, ok: Boolean) {
+        if (want != padsApplied) return
+        if (!ok) {
+            padsApplied = null
+            if (padRetries++ < RETRIES) main.postDelayed({ syncPads(app, padTv(app)) }, RETRY_MS)
+            return
+        }
+        padRetries = 0
+        if (want.tv == null) {
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_PADS).apply()
+        } else if (onPhone.isNotEmpty()) {
+            onPhone = emptySet()
+            DualScreenPanel.padLeftPhone(app)
+        }
     }
 
     /** Pins the pad to the TV while docked with the bridge on, and unpins it otherwise. Cheap to call often. */
@@ -43,7 +128,9 @@ object TvPad {
         val app = context.applicationContext
         ScufBridge.load(app)
         // A session reads the pad through its window on the phone; a pad pinned to the TV would bypass it.
-        val tv = if (ScufBridge.enabled && !TvSession.holds) TvOutput.displayId(app) else null
+        val padTv = padTv(app)
+        syncPads(app, padTv)
+        val tv = padTv.takeIf { ScufBridge.enabled }
         if (appliedKnown && tv == applied) return
         val pinned = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
         if (tv == null && !pinned) { applied = null; appliedKnown = true; return }
