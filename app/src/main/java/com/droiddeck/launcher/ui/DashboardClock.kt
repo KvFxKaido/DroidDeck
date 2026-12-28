@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -87,8 +89,16 @@ internal fun thinStyle(font: FontFamily?) = TextStyle(
     shadow = Shadow(Color.Black, blurRadius = 10f),
 )
 
-/** The lettering a step heavier, for titles and for lines too small to hold up thin. */
+/** The lettering a step heavier, for titles. */
 internal fun strongStyle(font: FontFamily?) = thinStyle(font).copy(fontWeight = if (font == null) FontWeight.Light else FontWeight.Bold)
+
+/** For lines too small to hold up thin. The font has one weight, so an outline wider than its strokes thickens them. */
+@Composable
+internal fun smallStyle(font: FontFamily?, size: TextUnit): TextStyle {
+    if (font == null) return thinStyle(null).copy(fontWeight = FontWeight.Normal)
+    val outline = with(LocalDensity.current) { size.toPx() } * 0.045f
+    return thinStyle(font).copy(drawStyle = Stroke(outline, join = StrokeJoin.Round))
+}
 
 /** A game's title in the Dashboard cards' lettering, or in [plain] without the font. */
 @Composable
@@ -149,7 +159,7 @@ internal fun DashboardClock(showGame: Boolean) {
             ClockLine(words.minute, thin, (hour * 0.6f).sp)
             if (game != null) {
                 val name = remember(density, font, game) { widthAt100(game) }.coerceAtLeast(1)
-                ClockLine(stringResource(R.string.dashboard_last_played).uppercase(), strong, (hour * 0.28f).sp)
+                ClockLine(stringResource(R.string.dashboard_last_played).uppercase(), smallStyle(font, (hour * 0.28f).sp), (hour * 0.28f).sp)
                 ClockLine(game, strong, minOf(hour * 0.38f, width / name * 97f).coerceAtLeast(hour * 0.24f).sp)
             }
         }

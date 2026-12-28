@@ -167,7 +167,6 @@ private fun WatchControls(unit: Dp) {
     val context = LocalContext.current
     val font = remember { ClockFont.get(context) }
     val thin = thinStyle(font)
-    val strong = strongStyle(font)
     val path = WatchPlayer.id
     val file = path?.let(::File)
     val episode = remember(path) { file?.let { WatchFiles.parse(it.name) } }
@@ -188,7 +187,7 @@ private fun WatchControls(unit: Dp) {
     ) {
         @Composable
         fun line(text: String, size: Float, alpha: Float) = Text(
-            text.uppercase(), style = if (size < SMALL_LINE) strong else thin, color = Color.White.copy(alpha = alpha), fontSize = sized(unit * size), lineHeight = sized(unit * size * THIN_LINE),
+            text.uppercase(), style = if (size < SMALL_LINE) smallStyle(font, sized(unit * size)) else thin, color = Color.White.copy(alpha = alpha), fontSize = sized(unit * size), lineHeight = sized(unit * size * THIN_LINE),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         episode?.show?.let { line(it, 28f, 0.85f) }

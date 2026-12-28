@@ -134,7 +134,7 @@ internal fun ShelfFilter(label: String, onFilter: () -> Unit, modifier: Modifier
     val font = remember { ClockFont.get(context) }
     Text(
         label.uppercase(), color = Color(0xFFE2E2E2), fontSize = if (font == null) 12.sp else 14.sp,
-        style = if (font == null) detailStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp) else strongStyle(font),
+        style = if (font == null) detailStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp) else smallStyle(font, 14.sp),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = modifier.focusProperties { canFocus = false }.clickable(onClick = onFilter).padding(vertical = 8.dp),
     )

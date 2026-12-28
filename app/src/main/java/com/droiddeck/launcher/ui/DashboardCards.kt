@@ -98,6 +98,7 @@ internal fun ThinCard(
 ) {
     val context = LocalContext.current
     val font = remember { ClockFont.get(context) }
+    val thin = thinStyle(font)
     val strong = strongStyle(font)
     val shift by animateFloatAsState(if (selected && cover != null) 1f else 0f, Motion.tw(220), label = "Card cover")
     BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.CenterStart) {
@@ -131,8 +132,8 @@ internal fun ThinCard(
             wrapped.maxBy { it.first }.takeIf { oneLine < byHeight * 0.4f && it.first > oneLine } ?: (oneLine to 1)
         }
         val heading = label.uppercase()
-        val headingFit = remember(heading, width, density, font) { fitting(heading, strong) }
-        val smallFit = remember(small, width, density, font) { small?.let { fitting(it, strong) } ?: 0f }
+        val headingFit = remember(heading, width, density, font) { fitting(heading, thin) }
+        val smallFit = remember(small, width, density, font) { small?.let { fitting(it, thin) } ?: 0f }
         if (cover != null && shift > 0f) Box(
             Modifier.graphicsLayer {
                 alpha = shift
@@ -143,9 +144,13 @@ internal fun ThinCard(
             Modifier.width(room).graphicsLayer { translationX = shift * (side + gap).toPx() },
             verticalArrangement = Arrangement.Center,
         ) {
-            ThinLine(heading, strong, minOf(byHeight * LABEL, maxOf(bigSize * 0.45f, SMALLEST), headingFit), 0.9f)
+            val headingSize = minOf(byHeight * LABEL, maxOf(bigSize * 0.45f, SMALLEST), headingFit)
+            ThinLine(heading, smallStyle(font, headingSize.sp), headingSize, 0.9f)
             ThinLine(big, strong, bigSize, lines = lines)
-            if (small != null) ThinLine(small, strong, minOf(byHeight * SUBTITLE, bigSize * 0.62f, smallFit).coerceAtLeast(SMALLEST))
+            if (small != null) {
+                val smallSize = minOf(byHeight * SUBTITLE, bigSize * 0.62f, smallFit).coerceAtLeast(SMALLEST)
+                ThinLine(small, smallStyle(font, smallSize.sp), smallSize)
+            }
             footer?.invoke()
         }
     }
@@ -177,7 +182,7 @@ internal fun DashboardSearch() {
                 drawLine(Color.White, Offset(15.3f * u, 15.3f * u), Offset(21f * u, 21f * u), 1.2.dp.toPx(), StrokeCap.Round)
             }
             Box(Modifier.weight(1f).padding(start = 11.dp)) {
-                if (wide) ThinLine(stringResource(R.string.dashboard_search).uppercase(), strongStyle(font), 18f, 0.85f)
+                if (wide) ThinLine(stringResource(R.string.dashboard_search).uppercase(), smallStyle(font, 18.sp), 18f, 0.85f)
             }
             Box(
                 Modifier.fillMaxHeight().aspectRatio(1f).clip(CircleShape).focusProperties { canFocus = false }

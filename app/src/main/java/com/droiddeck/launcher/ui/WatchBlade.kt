@@ -398,10 +398,9 @@ private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, c
     val context = LocalContext.current
     val font = remember { ClockFont.get(context) }
     val thin = thinStyle(font)
-    val strong = strongStyle(font)
     @Composable
     fun line(text: String, size: Float, alpha: Float = 1f) = Text(
-        text.uppercase(), style = if (size < SMALL_LINE) strong else thin, color = Color.White.copy(alpha = alpha), fontSize = sized(unit * size), lineHeight = sized(unit * size * 1.25f),
+        text.uppercase(), style = if (size < SMALL_LINE) smallStyle(font, sized(unit * size)) else thin, color = Color.White.copy(alpha = alpha), fontSize = sized(unit * size), lineHeight = sized(unit * size * 1.25f),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
     Column(Modifier.width(width)) {
@@ -498,7 +497,7 @@ private fun WatchTitle(name: String, style: TextStyle, largest: Dp, width: Dp) {
 @Composable
 private fun WatchWords(entries: List<WatchEntry>, current: WatchEntry, unit: Dp, modifier: Modifier, choose: (WatchEntry) -> Unit, confirm: () -> Unit) {
     val context = LocalContext.current
-    val strong = strongStyle(remember { ClockFont.get(context) })
+    val style = smallStyle(remember { ClockFont.get(context) }, sized(unit * 34f))
     Row(modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         entries.forEachIndexed { i, entry ->
             val selected = entry.key == current.key
@@ -515,7 +514,7 @@ private fun WatchWords(entries: List<WatchEntry>, current: WatchEntry, unit: Dp,
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    entry.label.uppercase(), style = strong, fontSize = sized(unit * 34f), maxLines = 1, softWrap = false,
+                    entry.label.uppercase(), style = style, fontSize = sized(unit * 34f), maxLines = 1, softWrap = false,
                     color = Color.White.copy(alpha = if (selected) 1f else 0.65f),
                     modifier = Modifier.drawBehind {
                         if (selected) drawLine(SHELF_RING, Offset(0f, size.height + 6.dp.toPx()), Offset(size.width, size.height + 6.dp.toPx()), 1.5.dp.toPx())
