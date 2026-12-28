@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_episode" translatable="false">Episode %1$s</string>
+    <string name="watch_no_sound" translatable="false">No sound: this phone cannot play %1$s</string>
+    <string name="watch_failed" translatable="false">This video cannot be played</string>
+    <string name="watch_subtitles_off" translatable="false">Subtitles off</string>
+    <string name="watch_back" translatable="false">Back</string>
+</resources>

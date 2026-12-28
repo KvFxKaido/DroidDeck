@@ -36,7 +36,7 @@ internal object FileOpen {
         when (entry.kind) {
             FileKind.IMAGE -> if (entry.extension == "svg") state.dialog = ExplorerDialog.OpenWith(file)
                 else beside(FileKind.IMAGE).let { state.viewer = Viewer.Images(it, it.indexOf(file).coerceAtLeast(0)) }
-            FileKind.VIDEO -> state.viewer = Viewer.Media(listOf(file), 0)
+            FileKind.VIDEO -> if (!com.droiddeck.launcher.playback.WatchPlayer.open(context, file)) state.viewer = Viewer.Media(listOf(file), 0)
             FileKind.AUDIO -> beside(FileKind.AUDIO).let { state.viewer = Viewer.Media(it, it.indexOf(file).coerceAtLeast(0)) }
             FileKind.PDF -> state.viewer = Viewer.Pdf(file)
             FileKind.TEXT -> state.viewer = Viewer.Text(file)

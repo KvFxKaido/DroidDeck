@@ -255,7 +255,7 @@ private fun MusicControls(music: Music, selected: MusicControl?) {
 }
 
 @Composable
-private fun ControlButton(
+internal fun ControlButton(
     control: MusicControl, playing: Boolean, label: String, size: Dp, icon: Dp, line: Dp, selected: Boolean, action: () -> Unit,
 ) {
     Box(

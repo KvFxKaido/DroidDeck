@@ -1182,6 +1182,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         ticket: LaunchTicket? = null,
     ) {
         if (!SessionPrefs.soundtracksIngame(this)) com.droiddeck.launcher.playback.SoundtrackController.pause(this)
+        com.droiddeck.launcher.playback.WatchPlayer.pause()
         if (pkgStage != null) {
             ticket?.let(launchCoordinator::releaseHandling)
             onHandled()
@@ -1876,6 +1877,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                         onRom = { g ->
                             val e = emulatorList.first { it.id == g.emulatorId }
                             if (!SessionPrefs.soundtracksIngame(this)) com.droiddeck.launcher.playback.SoundtrackController.pause(this)
+                            com.droiddeck.launcher.playback.WatchPlayer.pause()
                             launchProgram(e.program, Library.launchArgs(e.id, g.guestPath).toTypedArray(), game = com.droiddeck.launcher.ui.deckRomKey(e.id, g))
                             com.droiddeck.launcher.core.KustomFeed.launched(this, com.droiddeck.launcher.ui.deckRomKey(e.id, g))
                         },
@@ -2305,6 +2307,10 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
                         com.droiddeck.launcher.ui.LaunchOrigin.flooding = null
                     }
                 }
+                com.droiddeck.launcher.ui.WatchHost {
+                    applyLauncherOrientation()
+                    applyLauncherFullscreen()
+                }
                 androidx.activity.compose.BackHandler(compatLaunch != null) { cancelCompatLaunch() }
                 compatLaunch?.loading?.let { loading ->
                     if (!loading.ended) com.droiddeck.launcher.ui.VeilRing()
@@ -2360,6 +2366,11 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == com.droiddeck.launcher.playback.WatchSession.ACTION_SHOW) {
+            com.droiddeck.launcher.playback.WatchPlayer.show()
+            return
+        }
+        if (intent.getBooleanExtra(EXTRA_HOME, false)) com.droiddeck.launcher.playback.WatchPlayer.hide()
         setIntent(intent)
         supersedeUncommittedLaunch()
         if (intent.action == SteamIntegration.ACTION_SETUP) {
@@ -2495,8 +2506,20 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         applyLauncherFullscreen(newConfig)
     }
 
+    /** A video on the phone is watched sideways, whatever the launcher's own orientation. */
+    private fun applyLauncherOrientation() {
+        val video = com.droiddeck.launcher.playback.WatchPlayer.shown && ownDisplayId() == android.view.Display.DEFAULT_DISPLAY
+        if (video) {
+            launcherRotation.update(false, launcherOrientation)
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            requestedOrientation = launcherOrientation
+            launcherRotation.update(true, launcherOrientation)
+        }
+    }
+
     private fun applyLauncherFullscreen(config: android.content.res.Configuration = resources.configuration) {
-        val launcherFullscreen = launcherFullscreenMode.hidesSystemBars(config.orientation)
+        val launcherFullscreen = com.droiddeck.launcher.playback.WatchPlayer.shown || launcherFullscreenMode.hidesSystemBars(config.orientation)
         ui.removeCallbacks(rehideSystemBars)
         // Sticky immersive draws swiped-in bars over the bottom tabs without reporting insets (#3963).
         // Plain immersive reports them, and without LAYOUT_STABLE the insets read zero while hidden.
@@ -2608,6 +2631,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         // A release still ends the confirm hold even if a mapping capture consumes it.
         if (confirm && event.action != KeyEvent.ACTION_DOWN) com.droiddeck.launcher.ui.HeldKeys.confirm = false
         if (com.droiddeck.launcher.ui.ButtonCapture.offer(event)) return true
+        if (com.droiddeck.launcher.playback.WatchPlayer.handle(event)) return true
         val tabStep = com.droiddeck.launcher.ui.dualPageStep(event)
         val tabs = com.droiddeck.launcher.ui.MainTabSteps.handler
         if (tabStep == null && event.action == KeyEvent.ACTION_DOWN) com.droiddeck.launcher.ui.MainTabSteps.otherKeys++
@@ -2808,8 +2832,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         com.droiddeck.launcher.ui.DualScreenPanel.ownerPaused(taskId, false)
         orientation = SessionPrefs.orientation(this)
         launcherOrientation = com.droiddeck.launcher.core.AppUiPrefs.orientation(this)
-        requestedOrientation = launcherOrientation
-        launcherRotation.update(true, launcherOrientation)
+        applyLauncherOrientation()
         homePage = com.droiddeck.launcher.core.AppUiPrefs.homePage(this)
         refreshWifiDiscovery()
         com.droiddeck.launcher.stores.StoresState.refresh(this)
@@ -3151,6 +3174,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         try {
             runCatching { grantUriPermission(launch.packageName, tree.first, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION) }
             if (!SessionPrefs.soundtracksIngame(this)) com.droiddeck.launcher.playback.SoundtrackController.pause(this)
+            com.droiddeck.launcher.playback.WatchPlayer.pause()
             com.droiddeck.launcher.core.RedmagicPerformance.applyAppForGame(this, launch.packageName, game.key, game.title)
             startActivity(intent)
             com.droiddeck.launcher.core.KustomFeed.launched(this, game.key)
@@ -4658,6 +4682,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
         private const val STATE_PROCESS = "process"
         private const val REQUEST_NOTIFICATIONS = 7103
         private const val EXTRA_RESTARTED = "com.droiddeck.launcher.extra.RESTARTED"
+        const val EXTRA_HOME = "com.droiddeck.launcher.extra.HOME"
         internal const val EXTRA_HANDOFF = "com.droiddeck.launcher.extra.HANDOFF"
         private const val STATE_HOME_CHOICE_OPEN = "home_choice_open"
         private const val STATE_PENDING_GATE_LAUNCH = "pending_gate_launch"

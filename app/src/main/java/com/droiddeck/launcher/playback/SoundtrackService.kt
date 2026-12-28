@@ -45,6 +45,7 @@ private class EdgeButtonsProvider(context: Context) : DefaultMediaNotificationPr
 
 class SoundtrackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var watch: MediaSession? = null
     private var exo: ExoPlayer? = null
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
@@ -189,9 +190,12 @@ class SoundtrackService : MediaSessionService() {
         live.setCustomLayout(buttons(live.player))
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        if (controllerInfo.uid == Process.myUid() && controllerInfo.connectionHints.getBoolean(WatchSession.HINT)) watch ?: WatchSession.create(this).also { watch = it }
+        else session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        watch?.player?.pause()
         val player = session?.player
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED) stopSelf()
     }
@@ -205,6 +209,11 @@ class SoundtrackService : MediaSessionService() {
             it.release()
         }
         session = null
+        watch?.let {
+            it.player.release()
+            it.release()
+        }
+        watch = null
         super.onDestroy()
     }
 
