@@ -1,6 +1,9 @@
 package com.droiddeck.launcher.ui
 
 import android.graphics.Bitmap
+import android.os.Environment
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,10 +31,19 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,39 +77,92 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.droiddeck.launcher.HomeApp
 import com.droiddeck.launcher.R
+import com.droiddeck.launcher.files.InAppFilePicker
 import com.droiddeck.launcher.playback.WatchEpisode
 import com.droiddeck.launcher.playback.WatchFiles
+import com.droiddeck.launcher.playback.WatchFolders
 import com.droiddeck.launcher.playback.WatchFrame
 import com.droiddeck.launcher.playback.WatchFrames
+import com.droiddeck.launcher.playback.WatchLibrary
 import com.droiddeck.launcher.playback.WatchNow
 import com.droiddeck.launcher.playback.WatchPlayer
 import com.droiddeck.launcher.playback.WatchProgress
+import com.droiddeck.launcher.playback.WatchRow
 import com.droiddeck.launcher.playback.WatchShow
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the page does with the keys the Shelf hands it. */
 internal class WatchInput {
     var pageLocked by mutableStateOf(false)
     var command: ((ShelfCommand) -> Unit)? = null
     var menu: (() -> Unit)? = null
+
+    /** False when the page has nothing to go back from. */
+    var back: (() -> Boolean)? = null
 }
 
-/** One word of the page's row: a show, an app, or DroidDeck's own music. */
+/** The video list while it is open: the folders gone into, each with the line selected in it. */
+internal class WatchBrowse {
+    private class Level(val folder: File?, val at: Int)
+
+    private var trail by mutableStateOf(emptyList<Level>())
+    var rows by mutableStateOf<List<WatchRow>?>(null)
+        private set
+
+    val open get() = trail.isNotEmpty()
+
+    /** Null is the list of folders chosen. */
+    val folder get() = trail.lastOrNull()?.folder
+    val at get() = (trail.lastOrNull()?.at ?: 0).coerceIn(0, (rows.orEmpty().size - 1).coerceAtLeast(0))
+    val row get() = rows?.getOrNull(at)
+
+    fun enter(folder: File?) {
+        trail = trail + Level(folder, 0)
+        rows = null
+    }
+
+    fun up(): Boolean {
+        if (!open) return false
+        trail = trail.dropLast(1)
+        rows = null
+        return true
+    }
+
+    fun select(index: Int): Boolean {
+        if (!open || index !in rows.orEmpty().indices || index == at) return false
+        trail = trail.dropLast(1) + Level(folder, index)
+        return true
+    }
+
+    fun show(folder: File?, found: List<WatchRow>) {
+        if (open && folder == this.folder) rows = found
+    }
+}
+
+/** One word of the page's row: a show, the other videos, an app, or DroidDeck's own music. */
 internal class WatchEntry(
     val key: String, val label: String, val show: WatchShow? = null, val app: HomeApp.LaunchableApp? = null, val music: Music? = null,
-)
+) {
+    val outside get() = app != null || music != null
+}
 
 private const val MUSIC_KEY = "music"
+private const val VIDEOS_KEY = "videos"
 private val MUSIC_APPS = listOf("com.google.android.apps.youtube.music", "com.spotify.music")
 
 /** Lines under this size, in the page's units, are drawn a step heavier. */
@@ -138,7 +205,7 @@ private fun episodeName(episode: WatchEpisode): String? {
 @Composable
 private fun seasonName(show: WatchShow, file: File, episode: WatchEpisode): String? {
     val folder = file.parentFile
-    return if (folder != null && folder != show.folder) splitTitle(folder.name).first
+    return if (folder != null && !folder.name.equals(show.name, ignoreCase = true)) splitTitle(folder.name).first
     else episode.season?.let { stringResource(R.string.watch_season, spelled(it)) }
 }
 
@@ -160,53 +227,91 @@ internal fun WatchBlade(
         val byPackage = s.androidApps.filter { !it.work }.associateBy { it.packageName }
         (listOfNotNull(video) + MUSIC_APPS.mapNotNull(byPackage::get) + listOfNotNull(track?.app)).distinctBy { it.packageName }
     }
-    val entries = shows.map { WatchEntry(showKey(it), showLabel(it.name, names), show = it) } +
+    val loose = WatchLibrary.loose
+    val videos = listOf(WatchEntry(VIDEOS_KEY, stringResource(R.string.watch_videos)))
+    val anyVideos = shows.isNotEmpty() || loose.isNotEmpty()
+    val entries = shows.map { WatchEntry(showKey(it), showLabel(it.name, names), show = it) } + (if (anyVideos) videos else emptyList()) +
         apps.map { app -> WatchEntry(appKey(app.packageName), appWord(app.label), app = app, music = track?.takeIf { it.app?.packageName == app.packageName }) } +
-        listOfNotNull(soundtrack?.let { WatchEntry(MUSIC_KEY, stringResource(R.string.rail_soundtracks), music = it) })
+        listOfNotNull(soundtrack?.let { WatchEntry(MUSIC_KEY, stringResource(R.string.rail_soundtracks), music = it) }) + (if (anyVideos) emptyList() else videos)
     val spots = WatchProgress.version
     val nows = remember(shows, spots) { shows.associate { show -> showKey(show) to show.now { WatchProgress.of(context, it.path) } } }
+    val looseNow = remember(loose, spots) {
+        loose.mapNotNull { file -> WatchProgress.of(context, file.path)?.takeIf { !it.finished }?.let { WatchNow(file, it, it.at) } }.maxByOrNull { it.watchedAt }
+    }
     val loaded = WatchPlayer.id?.let(::File)
+    val looseLoaded = loaded?.takeIf { file -> shows.none { file in it.episodes } }
     val playing = listOfNotNull(
         shows.firstOrNull { WatchPlayer.playing && loaded in it.episodes }?.let(::showKey),
+        VIDEOS_KEY.takeIf { looseLoaded != null && WatchPlayer.playing },
         track?.takeIf { it.playing }?.app?.let { appKey(it.packageName) },
         MUSIC_KEY.takeIf { soundtrack?.playing == true },
     )
     var chosen by remember { mutableStateOf<String?>(null) }
     var control by remember { mutableStateOf<MusicControl?>(null) }
     var episodes by remember { mutableStateOf(false) }
-    val recent = nows.filterValues { it.watchedAt > 0 }.maxByOrNull { it.value.watchedAt }?.key
+    var folderMenu by remember { mutableStateOf(false) }
+    val browse = remember { WatchBrowse() }
+    val recent = (if (looseNow == null) nows else nows + (VIDEOS_KEY to looseNow)).filterValues { it.watchedAt > 0 }.maxByOrNull { it.value.watchedAt }?.key
     val current = entries.firstOrNull { it.key == chosen } ?: watchLanding(playing, recent, entries.map { it.key })?.let { key -> entries.first { it.key == key } }
     val now = current?.show?.let { show ->
         val kept = nows.getValue(showKey(show))
         loaded?.takeIf { it in show.episodes }?.let { WatchNow(it, WatchProgress.of(context, it.path), kept.watchedAt) } ?: kept
-    }
+    } ?: if (current?.key != VIDEOS_KEY) null else looseLoaded?.let { WatchNow(it, WatchProgress.of(context, it.path), 0L) } ?: looseNow
     val inPlayer = now != null && now.file == loaded
 
     fun choose(entry: WatchEntry) {
         chosen = entry.key
         control = null
     }
+    fun openRow(row: WatchRow) {
+        if (row.isFolder) browse.enter(row.file)
+        else WatchPlayer.open(context, row.file, WatchFiles.run(row.file, browse.rows.orEmpty().filter { !it.isFolder }.map { it.file }))
+    }
+    // With one folder there is nothing to choose, so the list starts inside it.
+    fun browseVideos() = browse.enter(WatchLibrary.folders.singleOrNull())
     fun confirm() {
+        if (browse.open) {
+            browse.row?.let(::openRow)
+            return
+        }
         val entry = current ?: return
         chosen = entry.key
         val button = control
         when {
             button != null && entry.music != null -> entry.music.run(button)
-            entry.show != null && now != null -> WatchPlayer.open(context, now.file, entry.show.episodes)
+            now != null -> WatchPlayer.open(context, now.file, entry.show?.episodes ?: listOf(now.file))
+            entry.key == VIDEOS_KEY -> browseVideos()
             entry.music != null -> entry.music.toggle()
             entry.app != null -> a.onAndroidApp(entry.app, null)
         }
     }
     fun menu() {
+        if (browse.open) {
+            folderMenu = true
+            return
+        }
         val entry = current ?: return
         chosen = entry.key
         when {
             entry.show != null -> episodes = true
+            entry.key == VIDEOS_KEY -> browseVideos()
             entry.app != null -> a.onAndroidApp(entry.app, null)
             else -> ShelfState.leave("soundtracks")
         }
     }
+    fun back(): Boolean = browse.up().also { if (it) ShelfSounds.play(ShelfCue.BACK) }
     fun command(action: ShelfCommand) {
+        if (browse.open) {
+            when (action) {
+                ShelfCommand.UP -> if (browse.select(browse.at - 1)) ShelfSounds.play(ShelfCue.MOVE)
+                ShelfCommand.DOWN -> if (browse.select(browse.at + 1)) ShelfSounds.play(ShelfCue.MOVE)
+                ShelfCommand.CONFIRM -> confirm()
+                ShelfCommand.BACK -> back()
+                ShelfCommand.SWITCH, ShelfCommand.SHORTCUTS -> if (loaded != null) WatchPlayer.toggle()
+                else -> Unit
+            }
+            return
+        }
         val entry = current ?: return
         val by = when (action) {
             ShelfCommand.LEFT -> -1
@@ -239,16 +344,30 @@ internal fun WatchBlade(
         }
     }
     SideEffect {
-        input.pageLocked = episodes
+        input.pageLocked = episodes || folderMenu
         input.command = ::command
         input.menu = ::menu
+        input.back = ::back
     }
     DisposableEffect(input) {
         onDispose {
             input.pageLocked = false
             input.command = null
             input.menu = null
+            input.back = null
         }
+    }
+    LaunchedEffect(browse.open, browse.folder, WatchLibrary.version) {
+        if (!browse.open) return@LaunchedEffect
+        val folder = browse.folder
+        val folders = WatchLibrary.folders
+        browse.show(folder, withContext(Dispatchers.IO) { if (folder == null) WatchLibrary.top(folders) else WatchLibrary.rows(folder) })
+    }
+    val peek = browse.row?.peek?.takeIf { browse.open }
+    val pictured = when {
+        browse.open -> peek?.let { file -> WatchNow(file, WatchProgress.of(context, file.path)?.takeIf { browse.row?.isFolder == false }, 0L) }
+        now == null && current?.key == VIDEOS_KEY -> (loose.firstOrNull() ?: shows.firstOrNull()?.episodes?.first())?.let { WatchNow(it, null, 0L) }
+        else -> now
     }
 
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -266,12 +385,20 @@ internal fun WatchBlade(
         }
         // Past the safe area on every side, whatever the cutout takes.
         Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(-start, -top).size(fullWidth, fullHeight).graphicsLayer { alpha = 1f - kotlin.math.abs(shift()) }.background(Color.Black)) {
-            WatchBackdrop(current, now, inPlayer && WatchPlayer.playing, fullWidth, fullHeight, tall, unit)
+            WatchBackdrop(current, pictured, inPlayer && WatchPlayer.playing && !browse.open, browse.open, fullWidth, fullHeight, tall, unit)
         }
         if (current == null) return@BoxWithConstraints
         val side = if (onTv) unit * 80f else maxOf(unit * 40f, 16.dp)
         val textWidth = if (tall) maxWidth - side * 2 else unit * if (onTv) 900f else 700f
-        Column(
+        val hintSpace = SHELF_HINT_HEIGHT * hintScale
+        if (browse.open) WatchList(
+            browse, browse.folder?.let { if (it in WatchLibrary.folders) WatchFolders.label(it) else it.name } ?: current.label, unit,
+            Modifier.graphicsLayer { translationX = shift() * fullWidth.toPx() }
+                .padding(start = side, top = if (tall) maxOf(maxWidth * 0.62f, hintSpace) else unit * 40f, bottom = unit * 14f).width(textWidth).fillMaxHeight(),
+        ) { index, row ->
+            browse.select(index)
+            openRow(row)
+        } else Column(
             Modifier.fillMaxSize().graphicsLayer { translationX = shift() * size.width }.padding(start = side, end = side, bottom = unit * if (onTv) 44f else 14f),
             verticalArrangement = Arrangement.Bottom,
         ) {
@@ -284,21 +411,29 @@ internal fun WatchBlade(
         ShelfScaled(hintScale, Modifier.align(Alignment.TopEnd).padding(end = hintInset).graphicsLayer { translationX = shift() * fullWidth.toPx() }) {
             Row(Modifier.height(SHELF_HINT_HEIGHT).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 if (!touch) ShelfHint("LB", R.string.shelf_games, close)
-                if (inPlayer) ShelfHint("X", if (WatchPlayer.playing) R.string.soundtracks_pause else R.string.soundtracks_play, WatchPlayer::toggle, keepLabel = touch)
-                if (current.show != null || current.music != null) ShelfHint(
+                if (inPlayer || browse.open && loaded != null) ShelfHint("X", if (WatchPlayer.playing) R.string.soundtracks_pause else R.string.soundtracks_play, WatchPlayer::toggle, keepLabel = touch)
+                if (browse.open || now != null || current.music != null) ShelfHint(
                     "Y", when {
+                        browse.open -> R.string.watch_folders
                         current.show != null -> R.string.watch_episodes
+                        now != null -> R.string.watch_browse
                         current.app != null -> R.string.watch_open_app
                         else -> R.string.rail_soundtracks
                     }, ::menu, keepLabel = touch,
                 )
-                if (!touch) ShelfHint("B", R.string.shelf_back, close)
-                ShelfHint(
+                if (!touch || browse.open) ShelfHint("B", R.string.shelf_back, { if (!back()) close() }, keepLabel = touch)
+                if (!touch || !browse.open) ShelfHint(
                     "A", when {
+                        browse.open -> when {
+                            browse.row?.isFolder != false -> R.string.shelf_open
+                            (pictured?.resumeMs ?: 0L) > 0L -> R.string.watch_resume
+                            else -> R.string.soundtracks_play
+                        }
                         current.music != null -> if (current.music.playing) R.string.soundtracks_pause else R.string.soundtracks_play
                         current.app != null -> R.string.watch_open_app
+                        now == null -> R.string.watch_browse
                         inPlayer -> R.string.watch_show
-                        (now?.resumeMs ?: 0L) > 0L -> R.string.watch_resume
+                        now.resumeMs > 0L -> R.string.watch_resume
                         else -> R.string.soundtracks_play
                     }, ::confirm, keepLabel = touch,
                 )
@@ -310,7 +445,104 @@ internal fun WatchBlade(
         episodes = false
         WatchPlayer.open(context, file, show.episodes)
     }
+    if (folderMenu) WatchFolderMenu { folderMenu = false }
 }
+
+/** The folders the page looks in. Taking one off the list leaves its files alone. */
+@Composable
+private fun WatchFolderMenu(dismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var leaving by remember { mutableStateOf<File?>(null) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        InAppFilePicker.pickedFile(result.data)?.let {
+            WatchFolders.add(context, it)
+            scope.launch { WatchLibrary.refresh(context) }
+        }
+    }
+    val add = stringResource(R.string.watch_add_folder)
+    val away = stringResource(R.string.watch_away)
+    val folder = leaving
+    if (folder == null) ShelfMenu(
+        stringResource(R.string.watch_folders),
+        WatchLibrary.folders.map { ShelfMenuRow(if (it.isDirectory) WatchFolders.label(it) else "${WatchFolders.label(it)} ($away)", icon = Icons.Outlined.Folder) { leaving = it } } +
+            ShelfMenuRow(add, icon = Icons.Outlined.Add) {
+                pick.launch(InAppFilePicker.buildDirIntent(context, add, Environment.getExternalStorageDirectory().path))
+            },
+        confirm = stringResource(R.string.home_dock_done), onDismiss = dismiss,
+    ) else ShelfMenu(
+        WatchFolders.label(folder),
+        listOf(ShelfMenuRow(stringResource(R.string.watch_remove_folder)) {
+            WatchFolders.remove(context, folder)
+            leaving = null
+            scope.launch { WatchLibrary.refresh(context) }
+        }),
+        onDismiss = { leaving = null },
+    )
+}
+
+private fun episodeNumbers(episode: WatchEpisode): String? = episode.first?.let { first ->
+    if (episode.last != null && episode.last > first) "$first\u2013${episode.last}" else "$first"
+}
+
+@Composable
+private fun WatchList(browse: WatchBrowse, title: String, unit: Dp, modifier: Modifier, open: (Int, WatchRow) -> Unit) {
+    val context = LocalContext.current
+    val font = remember { ClockFont.get(context) }
+    val rows = browse.rows
+    val height = maxOf(unit * 66f, 44.dp)
+    val list = rememberLazyListState()
+    val marked = shelfFocusVisible()
+    val offset = with(LocalDensity.current) { height.roundToPx() }
+    LaunchedEffect(browse.folder, rows, browse.at) {
+        if (!rows.isNullOrEmpty()) list.animateScrollToItem(browse.at, offset / 2 - list.layoutInfo.viewportSize.height / 2)
+    }
+    Column(modifier) {
+        val heading = sized(unit * 30f)
+        Text(title.uppercase(), Modifier.padding(bottom = unit * 14f), style = lineStyle(font, title, heading), color = Color.White.copy(alpha = 0.75f),
+            fontSize = heading, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (rows != null && rows.isEmpty()) {
+            val empty = stringResource(if (browse.folder?.isDirectory == false) R.string.watch_away else R.string.watch_empty)
+            val size = sized(unit * 46f)
+            Text(empty.uppercase(), style = thinStyle(font), fontSize = size, lineHeight = size * THIN_LINE)
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("watch-list"), state = list) {
+            itemsIndexed(rows.orEmpty(), key = { _, row -> row.file.path }) { i, row ->
+                val selected = marked && i == browse.at
+                val spot = if (row.isFolder) null else remember(row.file, WatchProgress.version) { WatchProgress.of(context, row.file.path) }
+                val name = if (row.isFolder) (if (browse.folder == null) WatchFolders.label(row.file) else row.file.name) else {
+                    val episode = remember(row.file) { WatchFiles.parse(row.file.name) }
+                    if (episode.first == null) WatchFiles.title(row.file.name)
+                    else listOfNotNull(episodeNumbers(episode), episode.title.ifBlank { episode.show }).joinToString("  ")
+                }
+                val size = sized(unit * 36f)
+                Row(
+                    Modifier.fillMaxWidth().height(height).focusProperties { canFocus = false }
+                        .clickable(interactionSource = null, indication = null, role = Role.Button) { open(i, row) }
+                        .semantics { this.selected = selected }.testTag("watch-row:${row.file.name}")
+                        .drawBehind {
+                            if (selected) drawLine(SHELF_RING, Offset(0f, this.size.height * 0.24f), Offset(0f, this.size.height * 0.76f), 2.dp.toPx(), StrokeCap.Round)
+                        }.padding(start = unit * 24f),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(unit * 18f),
+                ) {
+                    val light = if (selected || !marked) 1f else 0.6f
+                    Text(name.uppercase(), Modifier.weight(1f, fill = false), style = lineStyle(font, name, size), color = Color.White.copy(alpha = light),
+                        fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    when {
+                        row.isFolder -> Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(unit * 36f), tint = Color.White.copy(alpha = light * 0.7f))
+                        spot?.finished == true -> Icon(Icons.Outlined.Check, stringResource(R.string.watch_finished), Modifier.size(unit * 32f), tint = Color.White.copy(alpha = light * 0.7f))
+                        spot != null -> WatchLine(spot.positionMs.toFloat() / spot.durationMs, unit, Modifier.width(unit * 90f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** An outline hollows out letters that are not the font's own, so names with others in them stay filled. */
+@Composable
+private fun lineStyle(font: FontFamily?, text: String, size: TextUnit): TextStyle =
+    if (text.all { it in ' '..'~' }) smallStyle(font, size) else strongStyle(font)
 
 @Composable
 private fun WatchEpisodes(show: WatchShow, at: File, dismiss: () -> Unit, open: (File) -> Unit) {
@@ -320,10 +552,7 @@ private fun WatchEpisodes(show: WatchShow, at: File, dismiss: () -> Unit, open: 
         val seasons = parsed.mapNotNull { it.season }.distinct().size > 1
         show.episodes.mapIndexed { i, file ->
             val episode = parsed[i]
-            val number = episode.first?.let { first ->
-                val numbers = if (episode.last != null && episode.last > first) "$first\u2013${episode.last}" else "$first"
-                if (seasons && episode.season != null) "${episode.season}\u00D7$numbers" else numbers
-            }
+            val number = episodeNumbers(episode)?.let { if (seasons && episode.season != null) "${episode.season}\u00D7$it" else it }
             ShelfMenuRow(listOfNotNull(number, episode.title.ifBlank { null }).joinToString("  "), checked = WatchProgress.of(context, file.path)?.finished == true) { open(file) }
         }
     }
@@ -337,20 +566,21 @@ private sealed interface WatchArt {
 }
 
 @Composable
-private fun WatchBackdrop(current: WatchEntry?, now: WatchNow?, playing: Boolean, width: Dp, height: Dp, tall: Boolean, unit: Dp) {
+private fun WatchBackdrop(current: WatchEntry?, now: WatchNow?, playing: Boolean, browsing: Boolean, width: Dp, height: Dp, tall: Boolean, unit: Dp) {
     val context = LocalContext.current
     var frame by remember { mutableStateOf<Pair<String, WatchFrame>?>(null) }
     // Read once for each stop, so a video that plays on does not have its picture taken again and again.
     LaunchedEffect(now?.file, playing) {
         val file = now?.file ?: return@LaunchedEffect
         if (playing && frame?.first == file.path) return@LaunchedEffect
+        if (browsing) delay(180)
         WatchFrames.of(context, file, now.resumeMs.takeIf { it > 0L })?.let { frame = file.path to it }
     }
     val cover = current?.music?.cover
     val aspect = rememberCoverAspect(cover)
     val art = when {
         current == null -> null
-        now != null -> frame?.takeIf { (path, _) -> path == now.file.path }?.let { WatchArt.Frame(it.second) }
+        now != null -> frame?.takeIf { (path, _) -> browsing || path == now.file.path }?.let { WatchArt.Frame(it.second) }
         cover != null -> WatchArt.Cover(cover, aspect)
         else -> current.app?.icon?.let(WatchArt::Icon)
     }
@@ -405,7 +635,7 @@ private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, c
     Column(Modifier.width(width)) {
         val music = entry.music
         when {
-            entry.show != null && now != null -> {
+            now != null -> {
                 val episode = remember(now.file) { WatchFiles.parse(now.file.name) }
                 val resume = now.resumeMs
                 line(
@@ -418,9 +648,11 @@ private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, c
                         },
                     ), 28f, 0.9f,
                 )
-                WatchTitle(entry.label, thin, unit * 150f, width)
-                seasonName(entry.show, now.file, episode)?.let { line(it, 46f) }
-                line(episodeName(episode) ?: episode.title, 46f)
+                if (entry.show == null) WatchTitle(WatchFiles.title(now.file.name), thin, unit * 120f, width) else {
+                    WatchTitle(entry.label, thin, unit * 150f, width)
+                    seasonName(entry.show, now.file, episode)?.let { line(it, 46f) }
+                    line(episodeName(episode) ?: episode.title, 46f)
+                }
                 var at by remember(now.file, inPlayer) { mutableLongStateOf(if (inPlayer) WatchPlayer.position() else resume) }
                 LaunchedEffect(now.file, inPlayer, WatchPlayer.playing, resume) {
                     at = if (inPlayer) WatchPlayer.position() else resume
@@ -434,7 +666,7 @@ private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, c
                     WatchLine(at.toFloat() / length, unit, Modifier.padding(top = unit * 26f).width(unit * 430f))
                     Spacer(Modifier.height(unit * 10f))
                     line(timeLeft(length - at), 30f, 0.85f)
-                } else if (episode.first != null && episode.title.isNotBlank()) {
+                } else if (entry.show != null && episode.first != null && episode.title.isNotBlank()) {
                     Spacer(Modifier.height(unit * 10f))
                     line(episode.title, 30f, 0.85f)
                 }
@@ -448,6 +680,13 @@ private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, c
                     val size = maxOf(unit * 76f, 44.dp)
                     MusicButtons(music, size, size * 0.42f, 1.4.dp, control)
                 }
+            }
+            entry.key == VIDEOS_KEY -> {
+                val count = WatchLibrary.loose.size + WatchLibrary.shows.sumOf { it.episodes.size }
+                WatchTitle(entry.label, thin, unit * 150f, width)
+                line(if (count == 1) stringResource(R.string.watch_one_video) else stringResource(R.string.watch_count, spelled(count)), 46f)
+                Spacer(Modifier.height(unit * 10f))
+                line(WatchLibrary.folders.joinToString("  \u00B7  ", transform = WatchFolders::label), 30f, 0.85f)
             }
             else -> WatchTitle(entry.label, thin, unit * 130f, width)
         }
@@ -502,7 +741,7 @@ private fun WatchWords(entries: List<WatchEntry>, current: WatchEntry, unit: Dp,
             val selected = entry.key == current.key
             val bring = remember(entry.key) { BringIntoViewRequester() }
             LaunchedEffect(selected) { if (selected) bring.bringIntoView() }
-            if (i > 0 && entry.show == null && entries[i - 1].show != null) {
+            if (i > 0 && entry.outside && !entries[i - 1].outside) {
                 Box(Modifier.padding(end = unit * 58f).size(1.dp, unit * 34f).background(Color.White.copy(alpha = 0.33f)))
             }
             Box(

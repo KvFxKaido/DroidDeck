@@ -1,7 +1,11 @@
 package com.droiddeck.launcher.ui
 
+import com.droiddeck.launcher.playback.WatchRow
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchBladeTest {
@@ -39,5 +43,30 @@ class WatchBladeTest {
     @Test
     fun anAppGoesByItsNameWithoutItsStore() {
         assertEquals(listOf("SmartTube", "YT Music", "F-Droid"), listOf("SmartTube F-Droid", "YT Music", "F-Droid").map(::appWord))
+    }
+
+    @Test
+    fun theListRemembersItsLineInEveryFolder() {
+        val folders = listOf("Avatar", "Films").map { WatchRow(File("/Movies/$it"), true, File("/Movies/$it/a.mkv")) }
+        val films = listOf("Heat.mkv", "Ran.mkv").map { File("/Movies/Films/$it") }.map { WatchRow(it, false, it) }
+        val browse = WatchBrowse()
+        assertFalse(browse.up())
+        browse.enter(null)
+        browse.show(null, folders)
+        assertFalse(browse.select(-1))
+        assertTrue(browse.select(1))
+        browse.enter(folders[1].file)
+        assertNull(browse.row)
+        browse.show(null, folders)
+        assertNull(browse.row)
+        browse.show(folders[1].file, films)
+        assertEquals(films[0], browse.row)
+        assertTrue(browse.up())
+        browse.show(null, folders)
+        assertEquals(folders[1], browse.row)
+        browse.show(null, folders.take(1))
+        assertEquals(folders[0], browse.row)
+        assertTrue(browse.up())
+        assertFalse(browse.open)
     }
 }

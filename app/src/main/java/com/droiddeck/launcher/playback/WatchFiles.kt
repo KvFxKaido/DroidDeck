@@ -22,6 +22,22 @@ internal object WatchFiles {
         return WatchEpisode(show.ifBlank { null }, season.toInt(), first.toInt(), (last.ifEmpty { first }).toInt(), title)
     }
 
+    private val RELEASE = Regex("""[\s\[(]+(?:\d{3,4}[pi]|4k|uhd|blu-?ray|b[dr]rip|web-?dl|web-?rip|hdtv|dvd-?rip|[xh]\.?26[45]|hevc)\b.*$""", RegexOption.IGNORE_CASE)
+
+    /** "Big.Buck.Bunny.2008.1080p.x264.mkv" is Big Buck Bunny 2008. */
+    fun title(name: String): String {
+        val base = name.substringBeforeLast('.')
+        val spaced = if (' ' in base) base else base.replace(Regex("[._]+"), " ")
+        return spaced.replace(RELEASE, "").trim().ifEmpty { base }
+    }
+
+    /** The episodes of the same show in [beside], or the video alone: a film does not run on into the next one. */
+    fun run(file: File, beside: List<File>): List<File> {
+        val episode = parse(file.name)
+        if (episode.first == null) return listOf(file)
+        return ordered(beside.filter { other -> parse(other.name).let { it.first != null && it.show.equals(episode.show, ignoreCase = true) } })
+    }
+
     /** Seasons and episodes in number order. Files without numbers follow, by name. */
     fun ordered(files: List<File>): List<File> = files.map { it to parse(it.name) }
         .sortedWith(compareBy({ it.second.season ?: Int.MAX_VALUE }, { it.second.first ?: Int.MAX_VALUE }, { it.first.name.lowercase() }))

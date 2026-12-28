@@ -19,4 +19,14 @@
     <string name="watch_failed" translatable="false">This video cannot be played</string>
     <string name="watch_subtitles_off" translatable="false">Subtitles off</string>
     <string name="watch_back" translatable="false">Back</string>
+    <string name="watch_videos" translatable="false">Videos</string>
+    <string name="watch_browse" translatable="false">Browse</string>
+    <string name="watch_folders" translatable="false">Folders</string>
+    <string name="watch_add_folder" translatable="false">Add a folder</string>
+    <string name="watch_remove_folder" translatable="false">Take off the list (the files stay)</string>
+    <string name="watch_away" translatable="false">Not connected</string>
+    <string name="watch_empty" translatable="false">No videos here</string>
+    <string name="watch_finished" translatable="false">Watched</string>
+    <string name="watch_count" translatable="false">%1$s videos</string>
+    <string name="watch_one_video" translatable="false">One video</string>
 </resources>

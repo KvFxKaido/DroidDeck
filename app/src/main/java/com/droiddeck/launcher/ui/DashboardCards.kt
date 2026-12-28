@@ -132,8 +132,8 @@ internal fun ThinCard(
             wrapped.maxBy { it.first }.takeIf { oneLine < byHeight * 0.4f && it.first > oneLine } ?: (oneLine to 1)
         }
         val heading = label.uppercase()
-        val headingFit = remember(heading, width, density, font) { fitting(heading, thin) }
-        val smallFit = remember(small, width, density, font) { small?.let { fitting(it, thin) } ?: 0f }
+        val headingFit = remember(heading, width, density, font) { fitting(heading, thin.copy(letterSpacing = SMALL_SPACING)) }
+        val smallFit = remember(small, width, density, font) { small?.let { fitting(it, thin.copy(letterSpacing = SMALL_SPACING)) } ?: 0f }
         if (cover != null && shift > 0f) Box(
             Modifier.graphicsLayer {
                 alpha = shift

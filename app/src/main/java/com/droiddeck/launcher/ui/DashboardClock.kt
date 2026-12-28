@@ -33,6 +33,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.droiddeck.launcher.R
@@ -92,12 +93,15 @@ internal fun thinStyle(font: FontFamily?) = TextStyle(
 /** The lettering a step heavier, for titles. */
 internal fun strongStyle(font: FontFamily?) = thinStyle(font).copy(fontWeight = if (font == null) FontWeight.Light else FontWeight.Bold)
 
+/** Thicker letters need a little more room between them. */
+internal val SMALL_SPACING = 0.04.em
+
 /** For lines too small to hold up thin. The font has one weight, so an outline wider than its strokes thickens them. */
 @Composable
 internal fun smallStyle(font: FontFamily?, size: TextUnit): TextStyle {
     if (font == null) return thinStyle(null).copy(fontWeight = FontWeight.Normal)
     val outline = with(LocalDensity.current) { size.toPx() } * 0.045f
-    return thinStyle(font).copy(drawStyle = Stroke(outline, join = StrokeJoin.Round))
+    return thinStyle(font).copy(letterSpacing = SMALL_SPACING, drawStyle = Stroke(outline, join = StrokeJoin.Round))
 }
 
 /** A game's title in the Dashboard cards' lettering, or in [plain] without the font. */

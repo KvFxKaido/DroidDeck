@@ -389,7 +389,8 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         watchPackage(apps.keys)?.let(apps::get)
     }
     val shows = com.droiddeck.launcher.playback.WatchLibrary.shows
-    val hasWatch = watchApp != null || shows.isNotEmpty()
+    val hasWatch = watchApp != null || shows.isNotEmpty() || com.droiddeck.launcher.playback.WatchLibrary.loose.isNotEmpty() ||
+        com.droiddeck.launcher.playback.WatchFolders.chosen(ctx)
     val pager = rememberPagerState { if (hasWatch) ShelfPage.entries.size else ShelfPage.WATCH.ordinal }
     val scope = rememberCoroutineScope()
     val dashboard = pager.currentPage == ShelfPage.DASHBOARD.ordinal
@@ -518,7 +519,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     fun showDashboard() = turnTo(ShelfPage.DASHBOARD)
     fun showWatch() = turnTo(ShelfPage.WATCH)
     fun turn(by: Int) = turnTo(ShelfPage.entries[pager.currentPage].turn(by, pager.pageCount))
-    BackHandler(!blocked) { if (onWidgets) widgetInput.back?.invoke() else if (watching()) games() else back() }
+    BackHandler(!blocked) { if (onWidgets) widgetInput.back?.invoke() else if (watching()) { if (watchInput.back?.invoke() != true) games() } else back() }
     val focus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     var resumes by remember { mutableStateOf(0) }
@@ -533,7 +534,23 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     LaunchedEffect(pager) {
         androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { index -> ShelfSounds.play(pageCues.turn(ShelfPage.entries[index])) }
     }
-    LaunchedEffect(resumes) { com.droiddeck.launcher.playback.WatchLibrary.refresh() }
+    var drives by remember { mutableStateOf(0) }
+    DisposableEffect(ctx) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                drives++
+            }
+        }
+        val changes = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_MEDIA_MOUNTED)
+            addAction(android.content.Intent.ACTION_MEDIA_UNMOUNTED)
+            addAction(android.content.Intent.ACTION_MEDIA_BAD_REMOVAL)
+            addDataScheme("file")
+        }
+        androidx.core.content.ContextCompat.registerReceiver(ctx, receiver, changes, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { ctx.unregisterReceiver(receiver) }
+    }
+    LaunchedEffect(resumes, drives) { com.droiddeck.launcher.playback.WatchLibrary.refresh(ctx) }
     LaunchedEffect(blocked, resumes, entries.isEmpty()) {
         if (blocked) return@LaunchedEffect
         repeat(30) {
