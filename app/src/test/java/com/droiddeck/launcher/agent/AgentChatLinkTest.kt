@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -56,6 +57,13 @@ class AgentChatLinkTest {
     @After fun end() {
         AgentChatLink.set(app, false)
         AgentHost.forget(app)
+        answerServiceStarts()
+    }
+
+    /** Android answers every service start; an unanswered one would keep the service from stopping in later tests. */
+    private fun answerServiceStarts() {
+        val service = Robolectric.buildService(AgentHostService::class.java).create().get()
+        while (true) service.onStartCommand(shadowOf(app).nextStartedService ?: return, 0, 1)
     }
 
     private fun says(line: String) {
