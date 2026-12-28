@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -637,7 +638,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         val watchShift = { (ShelfPage.WATCH.ordinal - pager.currentPage - pager.currentPageOffsetFraction).coerceIn(-1f, 1f) }
         val watchSeen by remember(pager) { androidx.compose.runtime.derivedStateOf { kotlin.math.abs(watchShift()) < 0.995f } }
         val watchOnly by remember(pager) { androidx.compose.runtime.derivedStateOf { kotlin.math.abs(watchShift()) < 0.005f } }
-        if (watchSeen) WatchBlade(s, a, shows, watchApp, watchInput, onTv, hintScale, watchShift, ::games)
+        if (watchSeen) WatchBlade(s, a, shows, watchApp, watchInput, onTv, hintScale, hintInset, watchShift, ::games)
         // The bar is thin and its hints are hidden from a mouse, so the click area reaches past both ends.
         val reach = 20.dp * hintScale
         val inset = minOf(reach, hintInset)
@@ -908,7 +909,7 @@ internal fun ShelfTile(e: LibraryEntry, size: Dp, focused: Boolean, modifier: Mo
     Box(
         modifier.size(size)
             .shelfHighlight(focused, shape, width = size * 0.022f, fill = Color.Transparent)
-            .clip(shape).background(SHELF_SURFACE)
+            .clip(shape).background(SHELF_SURFACE).border(1.dp, COVER_EDGE, shape)
             .semantics { contentDescription = e.title },
     ) {
         when (art) {

@@ -3,6 +3,7 @@ package com.droiddeck.launcher.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -195,9 +196,10 @@ internal fun rememberCoverAspect(cover: Any?): Float {
 }
 
 @Composable
-private fun MusicCover(model: Any, width: Dp, aspect: Float = 1f) {
+private fun MusicCover(model: Any, width: Dp, aspect: Float = 1f, edge: Boolean = true) {
     val height = width / aspect
-    AsyncImage(model, null, Modifier.size(width, height).clip(RoundedCornerShape(height * 0.12f)), contentScale = ContentScale.Crop)
+    val shape = RoundedCornerShape(height * 0.12f)
+    AsyncImage(model, null, Modifier.size(width, height).clip(shape).then(if (edge) Modifier.border(1.dp, COVER_EDGE, shape) else Modifier), contentScale = ContentScale.Crop)
 }
 
 private val PHONE_BAR = 56.dp
@@ -229,7 +231,7 @@ internal fun PhoneMusicBar(music: Music, modifier: Modifier = Modifier, open: ()
                     .testTag("phone-music-open"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                music.cover?.let { MusicCover(it, PHONE_BAR) }
+                music.cover?.let { MusicCover(it, PHONE_BAR, edge = false) }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(songTitle(music.title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = colors.onBackground,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)

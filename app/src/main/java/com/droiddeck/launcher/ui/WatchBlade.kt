@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -98,6 +99,9 @@ internal class WatchEntry(
 private const val MUSIC_KEY = "music"
 private val MUSIC_APPS = listOf("com.google.android.apps.youtube.music", "com.spotify.music")
 
+/** Lines under this size, in the page's units, are drawn a step heavier. */
+internal const val SMALL_LINE = 40f
+
 internal fun showKey(show: WatchShow) = "show:${show.folder.path}"
 internal fun appKey(packageName: String) = "app:$packageName"
 
@@ -146,7 +150,7 @@ private fun seasonName(show: WatchShow, file: File, episode: WatchEpisode): Stri
 @Composable
 internal fun WatchBlade(
     s: FrontEndState, a: FrontEndActions, shows: List<WatchShow>, video: HomeApp.LaunchableApp?, input: WatchInput,
-    onTv: Boolean, hintScale: Float, shift: () -> Float, close: () -> Unit,
+    onTv: Boolean, hintScale: Float, hintInset: Dp, shift: () -> Float, close: () -> Unit,
 ) {
     val context = LocalContext.current
     WatchNowPlaying()
@@ -274,36 +278,31 @@ internal fun WatchBlade(
         ) {
             WatchDetails(current, now, inPlayer, control, unit, textWidth)
             Spacer(Modifier.height(unit * if (onTv) 76f else 44f))
-            val hints = @Composable {
-                ShelfScaled(hintScale) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (inPlayer) ShelfHint("X", if (WatchPlayer.playing) R.string.soundtracks_pause else R.string.soundtracks_play, WatchPlayer::toggle, keepLabel = true)
-                        if (current.show != null || current.music != null) ShelfHint(
-                            "Y", when {
-                                current.show != null -> R.string.watch_episodes
-                                current.app != null -> R.string.watch_open_app
-                                else -> R.string.rail_soundtracks
-                            }, ::menu, keepLabel = true,
-                        )
-                        ShelfHint(
-                            "A", when {
-                                current.music != null -> if (current.music.playing) R.string.soundtracks_pause else R.string.soundtracks_play
-                                current.app != null -> R.string.watch_open_app
-                                inPlayer -> R.string.watch_show
-                                (now?.resumeMs ?: 0L) > 0L -> R.string.watch_resume
-                                else -> R.string.soundtracks_play
-                            }, ::confirm, keepLabel = true,
-                        )
-                    }
-                }
-            }
-            val row = Modifier.height(maxOf(unit * 64f, 44.dp))
-            if (tall) {
-                WatchWords(entries, current, unit, row.fillMaxWidth(), ::choose, ::confirm)
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { hints() }
-            } else Row(verticalAlignment = Alignment.CenterVertically) {
-                WatchWords(entries, current, unit, row.weight(1f), ::choose, ::confirm)
-                hints()
+            WatchWords(entries, current, unit, Modifier.fillMaxWidth().height(maxOf(unit * 64f, 44.dp)), ::choose, ::confirm)
+        }
+        // Touch has no buttons to name, but still needs what they do.
+        val touch = !shelfFocusVisible()
+        ShelfScaled(hintScale, Modifier.align(Alignment.TopEnd).padding(end = hintInset).graphicsLayer { translationX = shift() * fullWidth.toPx() }) {
+            Row(Modifier.height(SHELF_HINT_HEIGHT).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                if (!touch) ShelfHint("LB", R.string.shelf_games, close)
+                if (inPlayer) ShelfHint("X", if (WatchPlayer.playing) R.string.soundtracks_pause else R.string.soundtracks_play, WatchPlayer::toggle, keepLabel = touch)
+                if (current.show != null || current.music != null) ShelfHint(
+                    "Y", when {
+                        current.show != null -> R.string.watch_episodes
+                        current.app != null -> R.string.watch_open_app
+                        else -> R.string.rail_soundtracks
+                    }, ::menu, keepLabel = touch,
+                )
+                if (!touch) ShelfHint("B", R.string.shelf_back, close)
+                ShelfHint(
+                    "A", when {
+                        current.music != null -> if (current.music.playing) R.string.soundtracks_pause else R.string.soundtracks_play
+                        current.app != null -> R.string.watch_open_app
+                        inPlayer -> R.string.watch_show
+                        (now?.resumeMs ?: 0L) > 0L -> R.string.watch_resume
+                        else -> R.string.soundtracks_play
+                    }, ::confirm, keepLabel = touch,
+                )
             }
         }
     }
@@ -376,7 +375,7 @@ private fun WatchBackdrop(current: WatchEntry?, now: WatchNow?, playing: Boolean
                         shown.model, null,
                         Modifier.align(if (tall) Alignment.TopCenter else Alignment.CenterEnd)
                             .padding(top = if (tall) height * 0.12f else 0.dp, end = if (tall) 0.dp else width * 0.08f)
-                            .size(high * shown.aspect, high).clip(RoundedCornerShape(high * 0.06f)),
+                            .size(high * shown.aspect, high).clip(RoundedCornerShape(high * 0.06f)).border(1.dp, COVER_EDGE, RoundedCornerShape(high * 0.06f)),
                         contentScale = ContentScale.Crop,
                     )
                 }
@@ -388,6 +387,8 @@ private fun WatchBackdrop(current: WatchEntry?, now: WatchNow?, playing: Boolean
                 null -> Unit
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient((if (shown is WatchArt.Cover) 0.78f else 0.66f) to Color.Transparent, 0.89f to Color.Black.copy(alpha = 0.8f), 1f to Color.Black)))
+            // The hints lie on the picture's brightest corner.
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.65f), 0.22f to Color.Transparent)))
         }
     }
 }
@@ -395,10 +396,12 @@ private fun WatchBackdrop(current: WatchEntry?, now: WatchNow?, playing: Boolean
 @Composable
 private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, control: MusicControl?, unit: Dp, width: Dp) {
     val context = LocalContext.current
-    val thin = thinStyle(remember { ClockFont.get(context) })
+    val font = remember { ClockFont.get(context) }
+    val thin = thinStyle(font)
+    val strong = strongStyle(font)
     @Composable
     fun line(text: String, size: Float, alpha: Float = 1f) = Text(
-        text.uppercase(), style = thin, color = Color.White.copy(alpha = alpha), fontSize = sized(unit * size), lineHeight = sized(unit * size * 1.25f),
+        text.uppercase(), style = if (size < SMALL_LINE) strong else thin, color = Color.White.copy(alpha = alpha), fontSize = sized(unit * size), lineHeight = sized(unit * size * 1.25f),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
     Column(Modifier.width(width)) {
@@ -415,7 +418,7 @@ private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, c
                             now.watchedAt > 0L -> R.string.watch_next
                             else -> R.string.watch_first
                         },
-                    ), 28f, 0.8f,
+                    ), 28f, 0.9f,
                 )
                 WatchTitle(entry.label, thin, unit * 150f, width)
                 seasonName(entry.show, now.file, episode)?.let { line(it, 46f) }
@@ -432,14 +435,14 @@ private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, c
                 if ((resume > 0L || inPlayer) && length > 0L) {
                     WatchLine(at.toFloat() / length, unit, Modifier.padding(top = unit * 26f).width(unit * 430f))
                     Spacer(Modifier.height(unit * 10f))
-                    line(timeLeft(length - at), 30f, 0.75f)
+                    line(timeLeft(length - at), 30f, 0.85f)
                 } else if (episode.first != null && episode.title.isNotBlank()) {
                     Spacer(Modifier.height(unit * 10f))
-                    line(episode.title, 30f, 0.75f)
+                    line(episode.title, 30f, 0.85f)
                 }
             }
             music != null -> {
-                line(stringResource(if (music.playing) R.string.watch_playing_in else R.string.watch_paused_in, entry.label), 28f, 0.8f)
+                line(stringResource(if (music.playing) R.string.watch_playing_in else R.string.watch_paused_in, entry.label), 28f, 0.9f)
                 WatchTitle(songTitle(music.title), thin, unit * 104f, width)
                 music.artist?.let { line(it, 46f, 0.8f) }
                 if (music.durationMs > 0) WatchLine(rememberProgress(music), unit, Modifier.padding(top = unit * 26f).width(unit * 430f))
@@ -495,7 +498,7 @@ private fun WatchTitle(name: String, style: TextStyle, largest: Dp, width: Dp) {
 @Composable
 private fun WatchWords(entries: List<WatchEntry>, current: WatchEntry, unit: Dp, modifier: Modifier, choose: (WatchEntry) -> Unit, confirm: () -> Unit) {
     val context = LocalContext.current
-    val thin = thinStyle(remember { ClockFont.get(context) })
+    val strong = strongStyle(remember { ClockFont.get(context) })
     Row(modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         entries.forEachIndexed { i, entry ->
             val selected = entry.key == current.key
@@ -512,8 +515,8 @@ private fun WatchWords(entries: List<WatchEntry>, current: WatchEntry, unit: Dp,
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    entry.label.uppercase(), style = thin, fontSize = sized(unit * 34f), maxLines = 1, softWrap = false,
-                    color = Color.White.copy(alpha = if (selected) 1f else 0.55f),
+                    entry.label.uppercase(), style = strong, fontSize = sized(unit * 34f), maxLines = 1, softWrap = false,
+                    color = Color.White.copy(alpha = if (selected) 1f else 0.65f),
                     modifier = Modifier.drawBehind {
                         if (selected) drawLine(SHELF_RING, Offset(0f, size.height + 6.dp.toPx()), Offset(size.width, size.height + 6.dp.toPx()), 1.5.dp.toPx())
                     },

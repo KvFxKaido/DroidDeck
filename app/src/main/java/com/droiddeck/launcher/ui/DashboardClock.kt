@@ -87,6 +87,9 @@ internal fun thinStyle(font: FontFamily?) = TextStyle(
     shadow = Shadow(Color.Black, blurRadius = 10f),
 )
 
+/** The lettering a step heavier, for titles and for lines too small to hold up thin. */
+internal fun strongStyle(font: FontFamily?) = thinStyle(font).copy(fontWeight = if (font == null) FontWeight.Light else FontWeight.Bold)
+
 /** A game's title in the Dashboard cards' lettering, or in [plain] without the font. */
 @Composable
 internal fun ShelfTitle(title: String, size: Float, plain: TextStyle, modifier: Modifier = Modifier, lines: Int = 1) {
@@ -130,7 +133,7 @@ internal fun DashboardClock(showGame: Boolean) {
     val game = if (showGame) KustomFeed.last(context)?.title?.uppercase() else null
     val font = remember { ClockFont.get(context) }
     val thin = thinStyle(font)
-    val strong = thin.copy(fontWeight = if (font == null) FontWeight.Light else FontWeight.Bold)
+    val strong = strongStyle(font)
     BoxWithConstraints(Modifier.fillMaxSize().padding(12.dp)) {
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
@@ -146,7 +149,7 @@ internal fun DashboardClock(showGame: Boolean) {
             ClockLine(words.minute, thin, (hour * 0.6f).sp)
             if (game != null) {
                 val name = remember(density, font, game) { widthAt100(game) }.coerceAtLeast(1)
-                ClockLine(stringResource(R.string.dashboard_last_played).uppercase(), thin, (hour * 0.28f).sp)
+                ClockLine(stringResource(R.string.dashboard_last_played).uppercase(), strong, (hour * 0.28f).sp)
                 ClockLine(game, strong, minOf(hour * 0.38f, width / name * 97f).coerceAtLeast(hour * 0.24f).sp)
             }
         }

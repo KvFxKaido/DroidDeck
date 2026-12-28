@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,6 +79,9 @@ import kotlin.math.roundToInt
 
 internal val SHELF_HINT_HEIGHT = 40.dp
 internal val SHELF_RING = Color(0xFFF2F2F2)
+
+/** Keeps a cover with a black background from looking like a hole in the wallpaper. */
+internal val COVER_EDGE = Color.White.copy(alpha = 0.2f)
 
 /** Follows Android's animation scale and DroidDeck's own animation switch; at 0 the Shelf snaps. */
 private fun <T> shelfTween(ms: Int) = tween<T>((ms * Motion.scale).roundToInt())
@@ -126,9 +130,12 @@ internal fun ShelfViews(
 
 @Composable
 internal fun ShelfFilter(label: String, onFilter: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val font = remember { ClockFont.get(context) }
     Text(
-        label.uppercase(), color = Color(0xFFE2E2E2), fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
-        letterSpacing = 1.sp, style = detailStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        label.uppercase(), color = Color(0xFFE2E2E2), fontSize = if (font == null) 12.sp else 14.sp,
+        style = if (font == null) detailStyle.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp) else strongStyle(font),
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = modifier.focusProperties { canFocus = false }.clickable(onClick = onFilter).padding(vertical = 8.dp),
     )
 }
