@@ -1,6 +1,9 @@
 package com.droiddeck.launcher.playback
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.droiddeck.launcher.files.FileKind
 import com.droiddeck.launcher.files.FileKinds
 import java.io.File
@@ -47,6 +50,10 @@ internal data class WatchSpot(val positionMs: Long, val durationMs: Long, val at
 }
 
 internal object WatchProgress {
+    /** Changes with every [save], for screens that show a spot. */
+    var version by mutableIntStateOf(0)
+        private set
+
     private fun prefs(context: Context) = context.getSharedPreferences("watch_progress", Context.MODE_PRIVATE)
 
     fun of(context: Context, id: String): WatchSpot? = WatchSpot.decode(prefs(context).getString(id, null))
@@ -54,5 +61,6 @@ internal object WatchProgress {
     fun save(context: Context, id: String, positionMs: Long, durationMs: Long) {
         if (durationMs <= 0) return
         prefs(context).edit().putString(id, WatchSpot(positionMs.coerceIn(0, durationMs), durationMs, System.currentTimeMillis()).encode()).apply()
+        version++
     }
 }

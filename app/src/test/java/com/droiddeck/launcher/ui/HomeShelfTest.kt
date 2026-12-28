@@ -12,7 +12,7 @@ import org.junit.Test
 
 class HomeShelfTest {
     @Test
-    fun bumpersGoRoundAndSkipWatchWithoutItsApp() {
+    fun bumpersGoRoundAndSkipWatchWithNothingToWatch() {
         assertEquals(ShelfPage.GAMES, ShelfPage.DASHBOARD.turn(1, 3))
         assertEquals(ShelfPage.WATCH, ShelfPage.GAMES.turn(1, 3))
         assertEquals(ShelfPage.DASHBOARD, ShelfPage.WATCH.turn(1, 3))
@@ -30,14 +30,6 @@ class HomeShelfTest {
         assertEquals(youtube, watchPackage(listOf(googleTv, youtube)))
         assertEquals(googleTv, watchPackage(listOf("com.google.android.youtube", googleTv)))
         assertEquals(null, watchPackage(listOf("com.google.android.youtube")))
-    }
-
-    @Test
-    fun onlyTurningToWatchOpensItsApp() {
-        assertEquals(true, opensWatch(ShelfPage.GAMES, ShelfPage.WATCH))
-        assertEquals(false, opensWatch(null, ShelfPage.WATCH))
-        assertEquals(false, opensWatch(ShelfPage.WATCH, ShelfPage.WATCH))
-        assertEquals(false, opensWatch(ShelfPage.WATCH, ShelfPage.GAMES))
     }
 
     @Test

@@ -138,7 +138,7 @@ private fun WatchScreen() {
 }
 
 @Composable
-private fun sized(size: Dp) = with(LocalDensity.current) { size.toSp() }
+internal fun sized(size: Dp) = with(LocalDensity.current) { size.toSp() }
 
 private val cueStyle = TextStyle(shadow = Shadow(Color.Black, Offset(0f, 2f), blurRadius = 10f), fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
 

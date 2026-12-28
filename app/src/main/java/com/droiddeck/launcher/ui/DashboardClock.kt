@@ -43,7 +43,7 @@ private val ONES = listOf(
     "", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE", "THIRTEEN",
     "FOURTEEN", "FIFTEEN", "SIXTEEN", "SEVENTEEN", "EIGHTEEN", "NINETEEN",
 )
-private val TENS = listOf("", "", "TWENTY", "THIRTY", "FORTY", "FIFTY")
+private val TENS = listOf("", "", "TWENTY", "THIRTY", "FORTY", "FIFTY", "SIXTY", "SEVENTY", "EIGHTY", "NINETY")
 private const val WIDEST_MINUTE = "TWENTY SEVEN"
 internal const val THIN_LINE = 1.12f
 
@@ -59,6 +59,13 @@ internal fun clockWords(hour: Int, minute: Int) = ClockWords(
         else -> "${TENS[minute / 10]} ${ONES[minute % 10]}".trim()
     },
 )
+
+/** A number in the clock's words, up to ninety-nine. */
+internal fun spelled(number: Int): String = when {
+    number !in 1..99 -> "$number"
+    number < 20 -> ONES[number]
+    else -> "${TENS[number / 10]} ${ONES[number % 10]}".trim()
+}
 
 internal object ClockFont {
     private var loaded = false

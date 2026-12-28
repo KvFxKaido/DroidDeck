@@ -57,7 +57,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -281,18 +280,6 @@ internal fun ShelfPageIndicator(pager: PagerState, modifier: Modifier) {
 @Composable
 internal fun ShelfPageButton(label: String, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier.fillMaxHeight().focusProperties { canFocus = false }.clickable(onClickLabel = label, role = Role.Button, onClick = onClick))
-}
-
-/** Seen only while the page slides in: settling on it opens the app. */
-@Composable
-internal fun ShelfWatch(label: String, icon: android.graphics.Bitmap?) {
-    Column(
-        Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        if (icon != null) androidx.compose.foundation.Image(icon.asImageBitmap(), contentDescription = null, modifier = Modifier.size(96.dp))
-        Text(label, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, style = detailStyle)
-    }
 }
 
 @Composable

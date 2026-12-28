@@ -115,11 +115,7 @@ internal fun musicStep(at: MusicControl?, direction: ShelfCommand): MusicStep = 
 
 @Composable
 internal fun rememberMusic(soundtracks: List<Library.SteamGame>, apps: List<HomeApp.LaunchableApp>, watching: Boolean): Music? {
-    val context = LocalContext.current
-    val owner = LocalLifecycleOwner.current
-    if (watching) LaunchedEffect(owner) {
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { NowPlaying.watch(context) }
-    }
+    if (watching) WatchNowPlaying()
     val own = if (SoundtrackController.currentId != null) SoundtrackController.playing else null
     val track = NowPlaying.track
     var last by remember { mutableStateOf<MusicSource?>(null) }
@@ -128,25 +124,43 @@ internal fun rememberMusic(soundtracks: List<Library.SteamGame>, apps: List<Home
         if (own == true || track?.playing == true) last = source
     }
     return when (source) {
-        MusicSource.SOUNDTRACK -> {
-            val album = soundtracks.firstOrNull { SoundtrackController.belongs(it.gameFiles) }
-            Music(
-                SoundtrackController.title.ifBlank { album?.name ?: stringResource(R.string.rail_soundtracks) },
-                SoundtrackController.artist.ifBlank { album?.name.orEmpty() }.ifBlank { null },
-                SoundtrackController.playing, SoundtrackController.durationMs, null, album?.art,
-                SoundtrackController::position, SoundtrackController::toggleCurrent,
-                { SoundtrackController.previous(context) }, { SoundtrackController.next(context) }, own = true,
-            )
-        }
-        MusicSource.APP -> track?.let { t ->
-            val app = apps.find { it.packageName == t.app }
-            Music(
-                t.title, t.artist.ifBlank { null }, t.playing, t.durationMs, app, NowPlaying.cover,
-                { t.position(NowPlaying.now()) }, NowPlaying::toggle, NowPlaying::previous, NowPlaying::next,
-            )
-        }
+        MusicSource.SOUNDTRACK -> soundtrackMusic(soundtracks)
+        MusicSource.APP -> appMusic(apps)
         null -> null
     }
+}
+
+/** Follows what other apps play while the screen is up. */
+@Composable
+internal fun WatchNowPlaying() {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { NowPlaying.watch(context) }
+    }
+}
+
+/** What DroidDeck's own music player has loaded. */
+@Composable
+internal fun soundtrackMusic(soundtracks: List<Library.SteamGame>): Music? {
+    if (SoundtrackController.currentId == null) return null
+    val context = LocalContext.current
+    val album = soundtracks.firstOrNull { SoundtrackController.belongs(it.gameFiles) }
+    return Music(
+        SoundtrackController.title.ifBlank { album?.name ?: stringResource(R.string.rail_soundtracks) },
+        SoundtrackController.artist.ifBlank { album?.name.orEmpty() }.ifBlank { null },
+        SoundtrackController.playing, SoundtrackController.durationMs, null, album?.art,
+        SoundtrackController::position, SoundtrackController::toggleCurrent,
+        { SoundtrackController.previous(context) }, { SoundtrackController.next(context) }, own = true,
+    )
+}
+
+/** What another app has loaded. */
+internal fun appMusic(apps: List<HomeApp.LaunchableApp>): Music? = NowPlaying.track?.let { t ->
+    Music(
+        t.title, t.artist.ifBlank { null }, t.playing, t.durationMs, apps.find { it.packageName == t.app }, NowPlaying.cover,
+        { t.position(NowPlaying.now()) }, NowPlaying::toggle, NowPlaying::previous, NowPlaying::next,
+    )
 }
 
 /** The song that plays, in the clock's lettering; without one, the way into Soundtracks. */
@@ -169,7 +183,7 @@ internal fun DashboardMusic(music: Music?, s: FrontEndState, selected: Boolean, 
 
 /** Loads a picture that is only an address before the card is selected, so its shape is known when it slides in. */
 @Composable
-private fun rememberCoverAspect(cover: Any?): Float {
+internal fun rememberCoverAspect(cover: Any?): Float {
     val context = LocalContext.current
     var aspect by remember(cover) { mutableStateOf((cover as? Bitmap)?.let { coverAspect(it.width.toFloat(), it.height.toFloat()) } ?: 1f) }
     LaunchedEffect(cover) {
@@ -190,7 +204,7 @@ private val PHONE_BAR = 56.dp
 
 /** How much of the song has played, from 0 to 1. */
 @Composable
-private fun rememberProgress(music: Music): Float {
+internal fun rememberProgress(music: Music): Float {
     var at by remember { mutableLongStateOf(music.position()) }
     LaunchedEffect(music.title, music.playing, music.durationMs, music.position) {
         at = music.position()
@@ -231,7 +245,7 @@ internal fun PhoneMusicBar(music: Music, modifier: Modifier = Modifier, open: ()
 }
 
 @Composable
-private fun MusicButtons(music: Music, size: Dp, icon: Dp, line: Dp, selected: MusicControl? = null) {
+internal fun MusicButtons(music: Music, size: Dp, icon: Dp, line: Dp, selected: MusicControl? = null) {
     for (control in MusicControl.entries) {
         ControlButton(control, music.playing, stringResource(music.label(control)), size, icon, line, control == selected) { music.run(control) }
     }

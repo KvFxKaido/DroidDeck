@@ -150,8 +150,8 @@ internal object WatchPlayer {
 
     fun position(): Long = seekingTo ?: controller?.currentPosition ?: 0L
 
-    /** False when there is no screen for it, so the caller shows the video its own way. */
-    fun open(context: Context, file: File): Boolean {
+    /** Plays [file], then what follows it [among] the others, or in its folder. False when there is no screen for it. */
+    fun open(context: Context, file: File, among: List<File>? = null): Boolean {
         if (hosts == 0) return false
         app = context.applicationContext
         SoundtrackController.pause(context)
@@ -164,7 +164,7 @@ internal object WatchPlayer {
         wanted = file.path
         failed = false
         thread(name = "watch-folder") {
-            val files = WatchFiles.beside(file)
+            val files = among?.takeIf { file in it } ?: WatchFiles.beside(file)
             handler.post { if (wanted == file.path) connect { play(it, files, files.indexOf(file).coerceAtLeast(0)) } }
         }
         return true

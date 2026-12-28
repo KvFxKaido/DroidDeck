@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="watch_page" translatable="false">Watch</string>
     <string name="watch_episode" translatable="false">Episode %1$s</string>
+    <string name="watch_episodes_range" translatable="false">Episodes %1$s to %2$s</string>
+    <string name="watch_season" translatable="false">Season %1$s</string>
+    <string name="watch_episodes" translatable="false">Episodes</string>
+    <string name="watch_last" translatable="false">Last watched</string>
+    <string name="watch_next" translatable="false">Up next</string>
+    <string name="watch_first" translatable="false">Not started</string>
+    <string name="watch_playing" translatable="false">Playing</string>
+    <string name="watch_paused" translatable="false">Paused</string>
+    <string name="watch_playing_in" translatable="false">Playing in %1$s</string>
+    <string name="watch_paused_in" translatable="false">Paused in %1$s</string>
+    <string name="watch_resume" translatable="false">Resume</string>
+    <string name="watch_show" translatable="false">Watch</string>
+    <string name="watch_open_app" translatable="false">Open app</string>
     <string name="watch_no_sound" translatable="false">No sound: this phone cannot play %1$s</string>
     <string name="watch_failed" translatable="false">This video cannot be played</string>
     <string name="watch_subtitles_off" translatable="false">Subtitles off</string>

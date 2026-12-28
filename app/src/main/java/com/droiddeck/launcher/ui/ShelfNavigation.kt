@@ -12,19 +12,15 @@ internal const val SHELF_ROWS = 3
 internal enum class ShelfPage {
     DASHBOARD, GAMES, WATCH;
 
-    /** All three pages go round; without the Watch page's app the other two stop at the ends. */
+    /** All three pages go round; with nothing to watch the other two stop at the ends. */
     fun turn(by: Int, count: Int): ShelfPage =
         entries[if (count == entries.size) (ordinal + by).mod(count) else (ordinal + by).coerceIn(0, count - 1)]
 }
 
-/** The first one installed is the Watch page. SmartTube, F-Droid's build, keeps playing in the background; YouTube's TV app cannot. */
+/** The first one installed is on the Watch page. SmartTube, F-Droid's build, keeps playing in the background; YouTube's TV app cannot. */
 private val WATCH_PACKAGES = listOf("app.smarttube.fdroid", "com.google.android.youtube.tv", "com.google.android.videos")
 
 internal fun watchPackage(installed: Collection<String>): String? = WATCH_PACKAGES.firstOrNull { it in installed }
-
-/** Turning to Watch opens its app. A page restored there does not, or DroidDeck would open the app by itself. */
-internal fun opensWatch(previous: ShelfPage?, settled: ShelfPage): Boolean =
-    previous != null && previous != ShelfPage.WATCH && settled == ShelfPage.WATCH
 
 internal data class ShelfSelection(val key: String?, val pending: String? = null) {
     fun resolve(previous: List<String>, keys: List<String>): ShelfSelection {

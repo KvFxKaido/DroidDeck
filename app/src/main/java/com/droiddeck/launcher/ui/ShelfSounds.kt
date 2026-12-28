@@ -17,8 +17,7 @@ internal class ShelfPageCues {
     fun turn(to: ShelfPage): ShelfCue? {
         val from = previous
         previous = to
-        // Watch silently resets to Games behind the external app.
-        if (from == null || from == to || from == ShelfPage.WATCH) return null
+        if (from == null || from == to) return null
         return if (from.turn(1, ShelfPage.entries.size) == to) ShelfCue.RIGHT else ShelfCue.LEFT
     }
 }

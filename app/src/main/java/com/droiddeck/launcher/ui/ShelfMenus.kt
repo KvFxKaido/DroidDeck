@@ -90,9 +90,9 @@ private fun Modifier.menuAction(onClick: () -> Unit, role: Role = Role.Button): 
 }
 
 @Composable
-internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String? = null, onDismiss: () -> Unit) {
+internal fun ShelfMenu(title: String, rows: List<ShelfMenuRow>, confirm: String? = null, start: Int = 0, onDismiss: () -> Unit) {
     val returnFocus = remember { FocusRequester() }
-    var activated by remember { mutableStateOf(0) }
+    var activated by remember { mutableStateOf(start) }
     val colors = MaterialTheme.colorScheme
     val input = LocalShelfInput.current
     fun back() {

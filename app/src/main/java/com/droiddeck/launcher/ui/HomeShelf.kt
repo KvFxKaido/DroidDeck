@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -130,7 +131,6 @@ import com.droiddeck.launcher.frontend.ShelfArt
 import com.droiddeck.launcher.input.StickPointer
 import com.droiddeck.launcher.stores.Store
 import com.droiddeck.launcher.stores.StoresState
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -388,7 +388,9 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         val apps = s.androidApps.filter { !it.work }.associateBy { it.packageName }
         watchPackage(apps.keys)?.let(apps::get)
     }
-    val pager = rememberPagerState { if (watchApp != null) ShelfPage.entries.size else ShelfPage.WATCH.ordinal }
+    val shows = com.droiddeck.launcher.playback.WatchLibrary.shows
+    val hasWatch = watchApp != null || shows.isNotEmpty()
+    val pager = rememberPagerState { if (hasWatch) ShelfPage.entries.size else ShelfPage.WATCH.ordinal }
     val scope = rememberCoroutineScope()
     val dashboard = pager.currentPage == ShelfPage.DASHBOARD.ordinal
     var dockId by remember(dashboard) { mutableStateOf<String?>(null) }
@@ -411,6 +413,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     val onWidgets = dashboard && activeDock == null
     val blocked by rememberUpdatedState(modal || popup != null)
     val widgetInput = remember { DashboardInput() }
+    val watchInput = remember { WatchInput() }
     LaunchedEffect(companion, companionEngine?.kind, companionEngine?.name, companionArt, dashboard) {
         ShelfCompanion.focused = companion?.let { e ->
             val now = { entriesNow.firstOrNull { !blocked && !dashboard && it.key == e.key } }
@@ -454,12 +457,18 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     }
     fun watching() = pager.currentPage == ShelfPage.WATCH.ordinal
     fun confirm() {
-        if (watching()) return
+        if (watching()) {
+            watchInput.command?.invoke(ShelfCommand.CONFIRM)
+            return
+        }
         val slot = slotNow()
         if (slot != null) activate(slot) else gameNow()?.let { select(it); open(it) }
     }
     fun menu() {
-        if (watching()) return
+        if (watching()) {
+            watchInput.menu?.invoke()
+            return
+        }
         val slot = slotNow()
         if (slot != null) dockMenu = slot else itemMenu = gameNow()
     }
@@ -501,7 +510,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
     }.windowInsetsPadding(WindowInsets.safeDrawing)
     val pageCues = remember(pager) { ShelfPageCues() }
     fun turnTo(page: ShelfPage) {
-        if (blockedNow() || widgetInput.pageLocked) return
+        if (blockedNow() || widgetInput.pageLocked || watchInput.pageLocked) return
         ShelfSounds.play(pageCues.turn(page))
         scope.launch { pager.animateScrollToPage(page.ordinal, animationSpec = Motion.tw(240)) }
     }
@@ -521,25 +530,10 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         lifecycle.addObserver(watch)
         onDispose { lifecycle.removeObserver(watch) }
     }
-    val openWatch by rememberUpdatedState({ watchApp?.let { a.onAndroidApp(it, null) } })
-    LaunchedEffect(pager, lifecycle) {
-        var last: ShelfPage? = null
-        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { index ->
-            val page = ShelfPage.entries[index]
-            ShelfSounds.play(pageCues.turn(page))
-            val opens = opensWatch(last, page)
-            last = page
-            if (page != ShelfPage.WATCH) return@collect
-            if (opens) {
-                openWatch()
-                kotlinx.coroutines.withTimeoutOrNull(WATCH_OPENS_MS) {
-                    lifecycle.currentStateFlow.first { !it.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }
-                }
-            }
-            // The app covers the Shelf by now, so coming back lands on Games.
-            scope.launch { pager.scrollToPage(ShelfPage.GAMES.ordinal) }
-        }
+    LaunchedEffect(pager) {
+        androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { index -> ShelfSounds.play(pageCues.turn(ShelfPage.entries[index])) }
     }
+    LaunchedEffect(resumes) { com.droiddeck.launcher.playback.WatchLibrary.refresh() }
     LaunchedEffect(blocked, resumes, entries.isEmpty()) {
         if (blocked) return@LaunchedEffect
         repeat(30) {
@@ -562,7 +556,7 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
             if (onWidgets) return@onPreviewKeyEvent widgetInput.handle?.invoke(k) ?: true
             val action = shelfCommand(k.keyCode, slotNow() != null)
             if (action != null && watching()) {
-                if (action == ShelfCommand.BACK && event.type == KeyEventType.KeyDown) games()
+                if (action.runOn(event.type == KeyEventType.KeyDown, k.repeatCount)) watchInput.command?.invoke(action)
                 return@onPreviewKeyEvent true
             }
             if (blockedNow()) true else if (action == null) false else {
@@ -584,15 +578,16 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
         val hintTextScale = hintScale * density.fontScale
         val axis = maxWidth * 0.19f
         val separateHints = maxWidth < 660.dp * hintTextScale ||
-            (!position.grid && axis + shelfHeight * 0.13f > maxWidth - (if (watchApp != null) 538.dp else 438.dp) * hintTextScale)
+            (!position.grid && axis + shelfHeight * 0.13f > maxWidth - (if (hasWatch) 538.dp else 438.dp) * hintTextScale)
         val filterName = stringResource(if (installedOnly) R.string.shelf_installed else R.string.shelf_favorites)
+        val watchLabel = stringResource(R.string.watch_page)
         val hintInset = maxWidth * 0.035f
         HorizontalPager(
             state = pager, modifier = Modifier.fillMaxWidth().height(shelfHeight),
-            userScrollEnabled = !blocked && !widgetInput.pageLocked,
+            userScrollEnabled = !blocked && !widgetInput.pageLocked && !watchInput.pageLocked,
         ) { page ->
             if (page == ShelfPage.WATCH.ordinal) {
-                watchApp?.let { ShelfScaled(hintScale) { ShelfWatch(it.label, it.icon) } }
+                Spacer(Modifier.fillMaxSize())
                 return@HorizontalPager
             }
             val widgets = page == ShelfPage.DASHBOARD.ordinal
@@ -632,13 +627,17 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
                             position, currentSlot?.let { hasShortcuts(it.id) } == true,
                             { command(if (currentSlot == null) ShelfCommand.SWITCH else ShelfCommand.SHORTCUTS) },
                             ::menu, back, ::confirm, if (widgets) ::games else ::showDashboard,
-                            watchApp?.label?.takeIf { !widgets && !separateHints }, ::showWatch,
+                            watchLabel.takeIf { hasWatch && !widgets && !separateHints }, ::showWatch,
                             Modifier.height(SHELF_HINT_HEIGHT).horizontalScroll(rememberScrollState()), widgets,
                         )
                     }
                 }
             }
         }
+        val watchShift = { (ShelfPage.WATCH.ordinal - pager.currentPage - pager.currentPageOffsetFraction).coerceIn(-1f, 1f) }
+        val watchSeen by remember(pager) { androidx.compose.runtime.derivedStateOf { kotlin.math.abs(watchShift()) < 0.995f } }
+        val watchOnly by remember(pager) { androidx.compose.runtime.derivedStateOf { kotlin.math.abs(watchShift()) < 0.005f } }
+        if (watchSeen) WatchBlade(s, a, shows, watchApp, watchInput, onTv, hintScale, watchShift, ::games)
         // The bar is thin and its hints are hidden from a mouse, so the click area reaches past both ends.
         val reach = 20.dp * hintScale
         val inset = minOf(reach, hintInset)
@@ -650,16 +649,17 @@ private fun ShelfContent(s: FrontEndState, a: FrontEndActions, input: ShelfInput
             )
             if (!input.showFocus && !blocked && !widgetInput.pageLocked) Row(Modifier.matchParentSize()) {
                 if (!dashboard) ShelfPageButton(stringResource(R.string.shelf_dashboard), Modifier.weight(1f), ::showDashboard)
-                if (dashboard) ShelfPageButton(stringResource(R.string.shelf_games), Modifier.weight(1f), ::games)
-                else if (watchApp != null) ShelfPageButton(watchApp.label, Modifier.weight(1f), ::showWatch)
+                if (dashboard || watching()) ShelfPageButton(stringResource(R.string.shelf_games), Modifier.weight(1f), ::games)
+                else if (hasWatch) ShelfPageButton(watchLabel, Modifier.weight(1f), ::showWatch)
             }
         }
         LaunchedEffect(activeDock, ids, step, maxWidth) {
             val center = with(density) { (step * (ids.indexOf(activeDock ?: DockPrefs.LIBRARY) + 0.5f) - maxWidth / 2).roundToPx() }
             scroll.scrollTo(center.coerceAtLeast(0))
         }
-        Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = bottomGap).height(dockHeight)
+        // The Watch page has its own row where the dock is.
+        if (!watchOnly) Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = bottomGap).height(dockHeight).graphicsLayer { alpha = kotlin.math.abs(watchShift()) }
                 .dimContent(onWidgets && widgetInput.marked).horizontalScroll(scroll),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -950,8 +950,6 @@ private fun dockPageLabel(page: String): Int = when (page) {
     DockPrefs.DESKTOP -> R.string.rail_desktop
     else -> R.string.rail_steam
 }
-
-private const val WATCH_OPENS_MS = 4_000L
 
 private class DockSlot(val id: String, val label: String, val glyph: DockGlyph?, val app: HomeApp.LaunchableApp?, val icon: Bitmap?, val iconApp: HomeApp.LaunchableApp)
 
