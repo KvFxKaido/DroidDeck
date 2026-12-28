@@ -7,4 +7,5 @@
     <string name="lab_link_connecting">Connecting…</string>
     <string name="lab_link_waiting">Starts with the first message of a Claude Code chat.</string>
     <string name="lab_link_retrying">Not connected, trying again: %1$s</string>
+    <string name="lab_link_turn_off">Turn off</string>
 </resources>
