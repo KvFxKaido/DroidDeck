@@ -35,4 +35,9 @@ class WatchBladeTest {
         val twins = listOf("Avatar - The Last Airbender", "Avatar - The Legend of Korra")
         assertEquals(twins, twins.map { showLabel(it, twins) })
     }
+
+    @Test
+    fun anAppGoesByItsNameWithoutItsStore() {
+        assertEquals(listOf("SmartTube", "YT Music", "F-Droid"), listOf("SmartTube F-Droid", "YT Music", "F-Droid").map(::appWord))
+    }
 }

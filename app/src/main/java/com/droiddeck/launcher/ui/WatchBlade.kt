@@ -23,10 +23,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -107,6 +107,9 @@ internal fun showLabel(name: String, all: List<String>): String {
     return if (all.count { splitTitle(it).first.equals(short, ignoreCase = true) } > 1) name else short
 }
 
+/** F-Droid's build of SmartTube carries the store in its name. */
+internal fun appWord(label: String) = label.removeSuffix(" F-Droid")
+
 /** The page opens on what plays, or on the show last watched. */
 internal fun watchLanding(playing: List<String>, recent: String?, keys: List<String>): String? =
     playing.firstOrNull { it in keys } ?: recent?.takeIf { it in keys } ?: keys.firstOrNull()
@@ -155,7 +158,7 @@ internal fun WatchBlade(
         (listOfNotNull(video) + MUSIC_APPS.mapNotNull(byPackage::get) + listOfNotNull(track?.app)).distinctBy { it.packageName }
     }
     val entries = shows.map { WatchEntry(showKey(it), showLabel(it.name, names), show = it) } +
-        apps.map { app -> WatchEntry(appKey(app.packageName), app.label, app = app, music = track?.takeIf { it.app?.packageName == app.packageName }) } +
+        apps.map { app -> WatchEntry(appKey(app.packageName), appWord(app.label), app = app, music = track?.takeIf { it.app?.packageName == app.packageName }) } +
         listOfNotNull(soundtrack?.let { WatchEntry(MUSIC_KEY, stringResource(R.string.rail_soundtracks), music = it) })
     val spots = WatchProgress.version
     val nows = remember(shows, spots) { shows.associate { show -> showKey(show) to show.now { WatchProgress.of(context, it.path) } } }
@@ -259,7 +262,7 @@ internal fun WatchBlade(
             else -> maxHeight / 760f
         }
         // Past the safe area on every side, whatever the cutout takes.
-        Box(Modifier.offset(-start, -top).requiredSize(fullWidth, fullHeight).graphicsLayer { alpha = 1f - kotlin.math.abs(shift()) }.background(Color.Black)) {
+        Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(-start, -top).size(fullWidth, fullHeight).graphicsLayer { alpha = 1f - kotlin.math.abs(shift()) }.background(Color.Black)) {
             WatchBackdrop(current, now, inPlayer && WatchPlayer.playing, fullWidth, fullHeight, tall, unit)
         }
         if (current == null) return@BoxWithConstraints
@@ -275,16 +278,17 @@ internal fun WatchBlade(
                 ShelfScaled(hintScale) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (inPlayer) ShelfHint("X", if (WatchPlayer.playing) R.string.soundtracks_pause else R.string.soundtracks_play, WatchPlayer::toggle, keepLabel = true)
-                        ShelfHint(
+                        if (current.show != null || current.music != null) ShelfHint(
                             "Y", when {
                                 current.show != null -> R.string.watch_episodes
                                 current.app != null -> R.string.watch_open_app
                                 else -> R.string.rail_soundtracks
                             }, ::menu, keepLabel = true,
                         )
-                        if (current.show != null || current.music != null) ShelfHint(
+                        ShelfHint(
                             "A", when {
                                 current.music != null -> if (current.music.playing) R.string.soundtracks_pause else R.string.soundtracks_play
+                                current.app != null -> R.string.watch_open_app
                                 inPlayer -> R.string.watch_show
                                 (now?.resumeMs ?: 0L) > 0L -> R.string.watch_resume
                                 else -> R.string.soundtracks_play
@@ -383,7 +387,7 @@ private fun WatchBackdrop(current: WatchEntry?, now: WatchNow?, playing: Boolean
                 )
                 null -> Unit
             }
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.66f to Color.Transparent, 0.89f to Color.Black.copy(alpha = 0.8f), 1f to Color.Black)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient((if (shown is WatchArt.Cover) 0.78f else 0.66f) to Color.Transparent, 0.89f to Color.Black.copy(alpha = 0.8f), 1f to Color.Black)))
         }
     }
 }
