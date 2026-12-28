@@ -69,4 +69,19 @@ class WatchBladeTest {
         assertTrue(browse.up())
         assertFalse(browse.open)
     }
+
+    @Test
+    fun theListStartsOverWhenItsFoldersChange() {
+        val browse = WatchBrowse()
+        browse.restart(File("/Movies"))
+        assertFalse(browse.open)
+        browse.enter(File("/Movies"))
+        browse.enter(File("/Movies/Films"))
+        browse.restart(null)
+        assertTrue(browse.open)
+        assertNull(browse.folder)
+        assertNull(browse.rows)
+        assertTrue(browse.up())
+        assertFalse(browse.open)
+    }
 }

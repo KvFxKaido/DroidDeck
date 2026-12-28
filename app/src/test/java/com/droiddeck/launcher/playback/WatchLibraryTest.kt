@@ -74,6 +74,7 @@ class WatchLibraryTest {
         assertEquals(listOf(files[2], files[1]), WatchFiles.run(files[1], files))
         assertEquals("Big Buck Bunny 2008", WatchFiles.title("Big.Buck.Bunny.2008.1080p.x264.mkv"))
         assertEquals("Holiday 2025", WatchFiles.title("Holiday 2025.mp4"))
+        assertEquals("Test Film 2026", WatchFiles.parse("Test.Film.2026.1080p.x264.mkv").title)
     }
 
     @Test

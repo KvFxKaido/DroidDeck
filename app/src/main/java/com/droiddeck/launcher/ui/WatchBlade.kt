@@ -101,6 +101,7 @@ import com.droiddeck.launcher.playback.WatchProgress
 import com.droiddeck.launcher.playback.WatchRow
 import com.droiddeck.launcher.playback.WatchShow
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -133,6 +134,13 @@ internal class WatchBrowse {
 
     fun enter(folder: File?) {
         trail = trail + Level(folder, 0)
+        rows = null
+    }
+
+    /** Back to where the list starts, as the folder it was in may be gone from it. */
+    fun restart(folder: File?) {
+        if (!open) return
+        trail = listOf(Level(folder, 0))
         rows = null
     }
 
@@ -251,6 +259,7 @@ internal fun WatchBlade(
     var episodes by remember { mutableStateOf(false) }
     var folderMenu by remember { mutableStateOf(false) }
     val browse = remember { WatchBrowse() }
+    val scope = rememberCoroutineScope()
     val recent = (if (looseNow == null) nows else nows + (VIDEOS_KEY to looseNow)).filterValues { it.watchedAt > 0 }.maxByOrNull { it.value.watchedAt }?.key
     val current = entries.firstOrNull { it.key == chosen } ?: watchLanding(playing, recent, entries.map { it.key })?.let { key -> entries.first { it.key == key } }
     val now = current?.show?.let { show ->
@@ -269,6 +278,7 @@ internal fun WatchBlade(
     }
     // With one folder there is nothing to choose, so the list starts inside it.
     fun browseVideos() = browse.enter(WatchLibrary.folders.singleOrNull())
+    LaunchedEffect(WatchLibrary.folders) { browse.restart(WatchLibrary.folders.singleOrNull()) }
     fun confirm() {
         if (browse.open) {
             browse.row?.let(::openRow)
@@ -445,14 +455,13 @@ internal fun WatchBlade(
         episodes = false
         WatchPlayer.open(context, file, show.episodes)
     }
-    if (folderMenu) WatchFolderMenu { folderMenu = false }
+    if (folderMenu) WatchFolderMenu(scope) { folderMenu = false }
 }
 
 /** The folders the page looks in. Taking one off the list leaves its files alone. */
 @Composable
-private fun WatchFolderMenu(dismiss: () -> Unit) {
+private fun WatchFolderMenu(scope: CoroutineScope, dismiss: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var leaving by remember { mutableStateOf<File?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         InAppFilePicker.pickedFile(result.data)?.let {

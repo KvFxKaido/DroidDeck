@@ -112,6 +112,8 @@ internal object WatchPlayer {
         }
     }
 
+    private val closeAtEnd = Runnable { if (controller?.playbackState == Player.STATE_ENDED) close() }
+
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = sync(player)
 
@@ -135,6 +137,9 @@ internal object WatchPlayer {
         override fun onPlayerError(error: PlaybackException) {
             android.util.Log.w(TAG, "cannot play $id", error)
             failed = true
+        }
+        override fun onPlaybackStateChanged(state: Int) {
+            if (state == Player.STATE_ENDED) handler.post(closeAtEnd)
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             handler.removeCallbacks(saveOften)
@@ -222,7 +227,6 @@ internal object WatchPlayer {
         when {
             c.isPlaying -> c.pause()
             else -> {
-                if (c.playbackState == Player.STATE_ENDED) c.seekTo(0)
                 if (c.playbackState == Player.STATE_IDLE) {
                     failed = false
                     prepare(c)

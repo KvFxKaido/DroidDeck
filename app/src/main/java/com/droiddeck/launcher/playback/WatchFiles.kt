@@ -17,7 +17,7 @@ internal object WatchFiles {
 
     fun parse(name: String): WatchEpisode {
         val base = name.substringBeforeLast('.')
-        val match = NUMBERED.find(base) ?: return WatchEpisode(null, null, null, null, base)
+        val match = NUMBERED.find(base) ?: return WatchEpisode(null, null, null, null, title(name))
         val (show, season, first, last, title) = match.destructured
         return WatchEpisode(show.ifBlank { null }, season.toInt(), first.toInt(), (last.ifEmpty { first }).toInt(), title)
     }
