@@ -6,7 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -375,7 +374,7 @@ private fun WatchBackdrop(current: WatchEntry?, now: WatchNow?, playing: Boolean
                         shown.model, null,
                         Modifier.align(if (tall) Alignment.TopCenter else Alignment.CenterEnd)
                             .padding(top = if (tall) height * 0.12f else 0.dp, end = if (tall) 0.dp else width * 0.08f)
-                            .size(high * shown.aspect, high).clip(RoundedCornerShape(high * 0.06f)).border(1.dp, COVER_EDGE, RoundedCornerShape(high * 0.06f)),
+                            .size(high * shown.aspect, high).clip(RoundedCornerShape(high * 0.06f)),
                         contentScale = ContentScale.Crop,
                     )
                 }

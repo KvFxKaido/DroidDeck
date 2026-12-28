@@ -80,9 +80,6 @@ import kotlin.math.roundToInt
 internal val SHELF_HINT_HEIGHT = 40.dp
 internal val SHELF_RING = Color(0xFFF2F2F2)
 
-/** Keeps a cover with a black background from looking like a hole in the wallpaper. */
-internal val COVER_EDGE = Color.White.copy(alpha = 0.2f)
-
 /** Follows Android's animation scale and DroidDeck's own animation switch; at 0 the Shelf snaps. */
 private fun <T> shelfTween(ms: Int) = tween<T>((ms * Motion.scale).roundToInt())
 private val detailStyle = TextStyle(shadow = Shadow(Color.Black, blurRadius = 8f))

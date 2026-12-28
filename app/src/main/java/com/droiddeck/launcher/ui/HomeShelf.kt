@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -909,7 +908,7 @@ internal fun ShelfTile(e: LibraryEntry, size: Dp, focused: Boolean, modifier: Mo
     Box(
         modifier.size(size)
             .shelfHighlight(focused, shape, width = size * 0.022f, fill = Color.Transparent)
-            .clip(shape).background(SHELF_SURFACE).border(1.dp, COVER_EDGE, shape)
+            .clip(shape).background(SHELF_SURFACE)
             .semantics { contentDescription = e.title },
     ) {
         when (art) {
