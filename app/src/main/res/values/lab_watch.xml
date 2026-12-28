@@ -19,6 +19,9 @@
     <string name="watch_failed" translatable="false">This video cannot be played</string>
     <string name="watch_subtitles_off" translatable="false">Subtitles off</string>
     <string name="watch_back" translatable="false">Back</string>
+    <string name="watch_next_in" translatable="false">Next in %1$s</string>
+    <string name="watch_play_now" translatable="false">Play now</string>
+    <string name="watch_credits" translatable="false">Watch credits</string>
     <string name="watch_videos" translatable="false">Videos</string>
     <string name="watch_browse" translatable="false">Browse</string>
     <string name="watch_folders" translatable="false">Folders</string>

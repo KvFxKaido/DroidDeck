@@ -79,6 +79,11 @@ internal object WatchPlayer {
         private set
     var hasNext by mutableStateOf(false)
         private set
+    var next by mutableStateOf<File?>(null)
+        private set
+    /** How long until [next] plays, while it is offered over the credits. */
+    var nextIn by mutableStateOf<Long?>(null)
+        private set
     /** The sound's format, when the phone cannot play it. */
     var silent by mutableStateOf<String?>(null)
         private set
@@ -98,6 +103,7 @@ internal object WatchPlayer {
     private var future: ListenableFuture<MediaController>? = null
     private var view: SurfaceView? = null
     private var wanted: String? = null
+    private var offer: WatchNextUp? = null
     private val handler = Handler(Looper.getMainLooper())
 
     private val commitSeek = Runnable {
@@ -126,6 +132,7 @@ internal object WatchPlayer {
 
         override fun onMediaItemTransition(item: MediaItem?, reason: Int) {
             failed = false
+            endOffer()
             if (item != null) controller?.takeIf { it.playbackState == Player.STATE_IDLE }?.let(::prepare)
         }
 
@@ -183,6 +190,7 @@ internal object WatchPlayer {
     /** Leaves the screen; what plays goes on. */
     fun hide() {
         finishSeek()
+        endOffer()
         shown = false
     }
 
@@ -257,6 +265,26 @@ internal object WatchPlayer {
         c.play()
     }
 
+    /** Called while the player is on screen and [path] is what it plays. */
+    fun offerNext(path: String, creditsMs: Long) {
+        val c = controller ?: return
+        if (c.currentMediaItem?.mediaId != path || next == null || seekingTo != null) return
+        val current = offer?.takeIf { it.path == path } ?: WatchNextUp(path, creditsMs, durationMs).also { offer = it }
+        nextIn = current.left(c.currentPosition)
+        if (nextIn == 0L) step(1)
+    }
+
+    fun watchCredits() {
+        offer?.declined = true
+        nextIn = null
+        presses++
+    }
+
+    private fun endOffer() {
+        offer = null
+        nextIn = null
+    }
+
     fun cycleSubtitles() {
         presses++
         val c = controller ?: return
@@ -274,6 +302,16 @@ internal object WatchPlayer {
             return true
         }
         if (event.action != KeyEvent.ACTION_DOWN) return true
+        if (nextIn != null && event.repeatCount == 0) {
+            if (event.keyCode in CONFIRM) {
+                step(1)
+                return true
+            }
+            if (key == WatchKey.INFO) {
+                watchCredits()
+                return true
+            }
+        }
         when (key) {
             WatchKey.BACKWARD -> seekBy(-watchStepMs(event.repeatCount))
             WatchKey.FORWARD -> seekBy(watchStepMs(event.repeatCount))
@@ -354,6 +392,8 @@ internal object WatchPlayer {
         hasSubtitles = false
         hasPrevious = false
         hasNext = false
+        next = null
+        endOffer()
         silent = null
         failed = false
         seekingTo = null
@@ -366,6 +406,7 @@ internal object WatchPlayer {
         durationMs = player.duration.takeIf { it > 0 } ?: 0L
         hasPrevious = player.currentMediaItemIndex > 0
         hasNext = player.currentMediaItemIndex < player.mediaItemCount - 1
+        next = if (hasNext) File(player.getMediaItemAt(player.currentMediaItemIndex + 1).mediaId) else null
     }
 
     private fun resume(path: String): Long = app?.let { WatchProgress.of(it, path)?.resumeMs } ?: 0L
@@ -415,6 +456,7 @@ internal object WatchPlayer {
         controller?.let { readTracks(it.currentTracks) }
     }
 
+    private val CONFIRM = setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
     private const val TAG = "WatchPlayer"
     private const val SUBTITLE = "subtitle"
     private const val SAVE_MS = 5_000L

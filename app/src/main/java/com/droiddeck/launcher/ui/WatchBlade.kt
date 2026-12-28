@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -79,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -204,7 +207,7 @@ internal fun timeLeft(ms: Long): String {
 }
 
 @Composable
-private fun episodeName(episode: WatchEpisode): String? {
+internal fun episodeName(episode: WatchEpisode): String? {
     val first = episode.first ?: return null
     val last = episode.last ?: first
     return if (last > first) stringResource(R.string.watch_episodes_range, spelled(first), spelled(last)) else stringResource(R.string.watch_episode, spelled(first))
@@ -501,6 +504,7 @@ private fun WatchList(browse: WatchBrowse, title: String, unit: Dp, modifier: Mo
     val rows = browse.rows
     val height = maxOf(unit * 66f, 44.dp)
     val list = rememberLazyListState()
+    val digits = remember(rows) { rows.orEmpty().filter { !it.isFolder }.maxOfOrNull { episodeNumbers(WatchFiles.parse(it.file.name))?.length ?: 0 } ?: 0 }
     val marked = shelfFocusVisible()
     val offset = with(LocalDensity.current) { height.roundToPx() }
     LaunchedEffect(browse.folder, rows, browse.at) {
@@ -519,10 +523,11 @@ private fun WatchList(browse: WatchBrowse, title: String, unit: Dp, modifier: Mo
             itemsIndexed(rows.orEmpty(), key = { _, row -> row.file.path }) { i, row ->
                 val selected = marked && i == browse.at
                 val spot = if (row.isFolder) null else remember(row.file, WatchProgress.version) { WatchProgress.of(context, row.file.path) }
+                var number: String? = null
                 val name = if (row.isFolder) (if (browse.folder == null) WatchFolders.label(row.file) else row.file.name) else {
                     val episode = remember(row.file) { WatchFiles.parse(row.file.name) }
-                    if (episode.first == null) WatchFiles.title(row.file.name)
-                    else listOfNotNull(episodeNumbers(episode), episode.title.ifBlank { episode.show }).joinToString("  ")
+                    number = episodeNumbers(episode)
+                    if (number == null) WatchFiles.title(row.file.name) else episode.title.ifBlank { episode.show.orEmpty() }
                 }
                 val size = sized(unit * 36f)
                 Row(
@@ -535,8 +540,13 @@ private fun WatchList(browse: WatchBrowse, title: String, unit: Dp, modifier: Mo
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(unit * 18f),
                 ) {
                     val light = if (selected || !marked) 1f else 0.6f
-                    Text(name.uppercase(), Modifier.weight(1f, fill = false), style = lineStyle(font, name, size), color = Color.White.copy(alpha = light),
-                        fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    number?.let {
+                        Text(it, Modifier.widthIn(min = unit * 24f * digits), style = lineStyle(font, it, size), color = Color.White.copy(alpha = light),
+                            fontSize = size, maxLines = 1, textAlign = TextAlign.End)
+                    }
+                    Text(name.uppercase(), Modifier.weight(1f, fill = false).then(if (selected) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
+                        style = lineStyle(font, name, size), color = Color.White.copy(alpha = light), fontSize = size, maxLines = 1,
+                        overflow = if (selected) TextOverflow.Clip else TextOverflow.Ellipsis)
                     when {
                         row.isFolder -> Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(unit * 36f), tint = Color.White.copy(alpha = light * 0.7f))
                         spot?.finished == true -> Icon(Icons.Outlined.Check, stringResource(R.string.watch_finished), Modifier.size(unit * 32f), tint = Color.White.copy(alpha = light * 0.7f))
@@ -703,7 +713,7 @@ private fun WatchDetails(entry: WatchEntry, now: WatchNow?, inPlayer: Boolean, c
 }
 
 @Composable
-private fun WatchLine(progress: Float, unit: Dp, modifier: Modifier) {
+internal fun WatchLine(progress: Float, unit: Dp, modifier: Modifier) {
     val at = progress.coerceIn(0f, 1f)
     Canvas(modifier.height(maxOf(unit * 12f, 6.dp))) {
         val y = size.height / 2
