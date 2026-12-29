@@ -174,7 +174,7 @@ object TvOutput {
             LabSmartCastCard.tvConnected(app)
             val target = frontEnd.get()
             if (target == null || target.isDestroyed) log(app, "display $displayId added, but no front end is alive to move; Home will put it on the TV")
-            else target.followTv(displayId)
+            else TvPad.beforeLeavingPhone { if (!target.isDestroyed) target.followTv(displayId) }
         }
         app.getSystemService(DisplayManager::class.java)?.registerDisplayListener(object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) {

@@ -2613,6 +2613,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (TvSession.padEvent(event)) return true
         com.droiddeck.launcher.input.ScufDongle.normalize(event).let { if (it !== event) return dispatchKeyEvent(it) }
         if (com.droiddeck.launcher.input.ScufDongle.isGuide(event)) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled)
@@ -2752,6 +2753,7 @@ class FrontEndActivity : ComponentActivity(), com.droiddeck.launcher.ui.AgentPet
     }
 
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (TvSession.padEvent(event)) return true
         if (compatLaunch != null && !compatLaunch!!.loading.ended &&
             com.droiddeck.launcher.input.PadBridge.isControllerMotionEvent(event)) {
             stopRightStickScroll()

@@ -781,6 +781,11 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             android.os.Build.VERSION.SDK_INT < 29) return@Runnable
         // A page opened there since (the terminal) answers its own focus, typing included.
         if (secondScreenPresentation?.isShowing == true) return@Runnable
+        // A pad pinned to the TV moves the focus there with every press; taking it back would only trade it to and fro.
+        if (tvPadAt > 0 && SystemClock.uptimeMillis() - tvPadAt < TV_PAD_IDLE_MS) {
+            uiHandler.postDelayed(otherAppReclaim, OTHER_APP_RECLAIM_MS)
+            return@Runnable
+        }
         if (otherAppBackedOff) {
             if (com.droiddeck.launcher.input.DualScreen.sessionDisplay(this, displayManager, shownOnDisplayId) == null) return@Runnable
             val leftFor = SystemClock.uptimeMillis() - otherAppLeftAt
@@ -8044,7 +8049,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         if (runtimeRemovalBlocked) return
         started = true
         keptOnTv = false
-        TvSession.hold(this, ::leaveTvForHome)
+        TvSession.hold(this, ::takeTvPad, ::leaveTvForHome)
         TvPad.sync(this)
         if (::hud.isInitialized) hud.setBackgrounded(false)
         refreshActivityDisplayId()
@@ -8132,6 +8137,18 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         updateBottomGame()
         if (startedScreens == 0) SessionService.setActivityVisible(this, false, sessionActivityDisplayId)
         giveUpTv()
+    }
+
+    private var tvPadAt = 0L
+
+    private fun takeTvPad(event: android.view.InputEvent): Boolean {
+        if (!resumed || isFinishing) return false
+        when (event) {
+            is KeyEvent -> if (PadBridge.isControllerKeyEvent(event)) dispatchKeyEvent(event) else return false
+            is MotionEvent -> if (PadBridge.isControllerMotionEvent(event)) dispatchGenericMotionEvent(event) else return false
+        }
+        tvPadAt = SystemClock.uptimeMillis()
+        return true
     }
 
     /** The front end has the TV again and wants the mouse pinned there, unless a relaunched session is about to capture it. */
@@ -9272,6 +9289,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         private const val FOCUS_RECLAIM_WINDOW_MS = 1500L
         private const val KEEP_TOP_START_MS = 2_000L
         private const val OTHER_APP_RECLAIM_MS = 5_000L
+        private const val TV_PAD_IDLE_MS = 60_000L
         private const val OTHER_APP_BACKOFF_MS = 10_000L
         private const val OTHER_APP_STALL_CHECK_MS = 1_000L
         @Volatile private var localeSaveInFlight = false

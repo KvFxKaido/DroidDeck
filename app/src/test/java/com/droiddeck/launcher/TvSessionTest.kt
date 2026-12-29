@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 class TvSessionTest {
     private val first = Any()
     private val second = Any()
@@ -53,5 +54,16 @@ class TvSessionTest {
         TvSession.release(second)
         TvSession.homePressed()
         assertEquals(listOf("second"), asked)
+    }
+
+    @Test fun aPadOnTheTvReachesTheSessionOnlyWhileItHasTheTv() {
+        val event = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_A)
+        assertFalse(TvSession.padEvent(event))
+        val got = mutableListOf<android.view.InputEvent>()
+        TvSession.hold(first, { got += it; true }) {}
+        assertTrue(TvSession.padEvent(event))
+        TvSession.release(first)
+        assertFalse(TvSession.padEvent(event))
+        assertEquals(1, got.size)
     }
 }
