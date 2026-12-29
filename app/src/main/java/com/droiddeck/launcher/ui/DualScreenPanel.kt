@@ -292,8 +292,29 @@ object DualScreenPanel {
     }
 
     internal fun focusTask(fromPanel: Boolean): Int? {
-        if (ownerYielded || (ownerPaused && !fromPanel)) return null
+        if (ownerYielded || catchingPress || (ownerPaused && !fromPanel)) return null
         return ownerTask.takeIf { it >= 0 }
+    }
+
+    private const val PRESS_WAITS_MS = 6_000L
+    private var pressDueAt = 0L
+
+    /** The panel holds the focus for a moment to take a press Android still keeps for the phone. */
+    internal var catchingPress = false
+
+    /**
+     * A controller tied to the phone was handed to the TV that just connected. Android gave the TV the focus first, so a
+     * press made in between waits for a window here and would have the app reported as frozen; the panel takes it.
+     */
+    internal fun catchPress(now: Long = android.os.SystemClock.uptimeMillis()) {
+        pressDueAt = now
+        activity?.catchPress()
+    }
+
+    internal fun takePressDue(now: Long = android.os.SystemClock.uptimeMillis()): Boolean {
+        val due = pressDueAt > 0 && now - pressDueAt < PRESS_WAITS_MS
+        pressDueAt = 0L
+        return due
     }
 
     internal fun returnFocus(context: Context, fromPanel: Boolean = false) {
@@ -362,6 +383,11 @@ object DualScreenPanel {
 }
 
 class DualScreenActivity : ComponentActivity() {
+    private companion object {
+        const val CATCH_MS = 300L
+        const val CATCH_LIMIT_MS = 1_500L
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!DualScreenPanel.attach(this)) {
@@ -407,6 +433,25 @@ class DualScreenActivity : ComponentActivity() {
 
     private var unfocusPending = false
 
+    private var catching = false
+
+    private val pressCaught = Runnable {
+        catching = false
+        DualScreenPanel.catchingPress = false
+        if (!DualScreenPanel.typingShown) DualScreenPanel.returnFocus(this, fromPanel = true)
+    }
+
+    internal fun catchPress() {
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) || DualScreenPanel.typingShown) return
+        if (!DualScreenPanel.takePressDue() || DualScreenPanel.focusTask(true) == null) return
+        catching = true
+        DualScreenPanel.catchingPress = true
+        com.droiddeck.launcher.TvOutput.log(this, "phone panel: takes the focus for a press made while the TV connected")
+        DualScreenPanel.moveTaskToFront(this, taskId)
+        window.decorView.removeCallbacks(pressCaught)
+        window.decorView.postDelayed(pressCaught, if (window.decorView.hasWindowFocus()) CATCH_MS else CATCH_LIMIT_MS)
+    }
+
     private fun dropFocus() {
         unfocusPending = false
     }
@@ -419,6 +464,11 @@ class DualScreenActivity : ComponentActivity() {
         dimming = com.droiddeck.launcher.TvOutput.docked(this)
         if (dimming) dim.start() else dim.stop()
         if (!DualScreenPanel.typingShown) DualScreenPanel.returnFocus(this)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        window.decorView.post { catchPress() }
     }
 
     override fun onStop() {
@@ -445,6 +495,10 @@ class DualScreenActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
+            if (DualScreenPanel.catchingPress) {
+                window.decorView.removeCallbacks(pressCaught)
+                window.decorView.postDelayed(pressCaught, CATCH_MS)
+            }
             applyImmersiveMode()
             if (!DualScreenPanel.typingShown) DualScreenPanel.reclaimFocus(this)
         } else if (unfocusPending && !DualScreenPanel.typingShown) dropFocus()
@@ -456,6 +510,10 @@ class DualScreenActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (DualScreenPanel.catchingPress) {
+            if (event.action == KeyEvent.ACTION_DOWN) com.droiddeck.launcher.TvOutput.log(this, "phone panel: caught ${KeyEvent.keyCodeToString(event.keyCode)}")
+            return true
+        }
         if (DualScreenPanel.typingShown && event.keyCode == KeyEvent.KEYCODE_BUTTON_B) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) DualScreenPanel.finishTyping()
             return true
@@ -466,6 +524,8 @@ class DualScreenActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (com.droiddeck.launcher.TvOutput.enabled(this)) com.droiddeck.launcher.TvOutput.log(this, "phone panel: activity destroyed (task $taskId, finishing $isFinishing)")
+        window.decorView.removeCallbacks(pressCaught)
+        if (catching) DualScreenPanel.catchingPress = false
         DualScreenPanel.detach(this)
         super.onDestroy()
     }

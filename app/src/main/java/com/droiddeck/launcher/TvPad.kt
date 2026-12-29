@@ -59,6 +59,7 @@ object TvPad {
     }
 
     private fun padsLeftPhone() {
+        if (onPhone.isNotEmpty()) com.droiddeck.launcher.ui.DualScreenPanel.catchPress()
         onPhone = emptySet()
         afterPin?.let { main.removeCallbacks(it); it.run() }
     }

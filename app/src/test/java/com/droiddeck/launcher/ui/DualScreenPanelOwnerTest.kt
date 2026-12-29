@@ -95,4 +95,20 @@ class DualScreenPanelOwnerTest {
         DualScreenPanel.show(app, 2, 10)
         assertEquals(10, DualScreenPanel.focusTask(fromPanel = false))
     }
+
+    @Test fun thePanelKeepsTheFocusOnlyWhileItCatchesAPress() {
+        DualScreenPanel.show(app, Display.DEFAULT_DISPLAY, 10)
+        DualScreenPanel.catchingPress = true
+        assertNull(DualScreenPanel.focusTask(true))
+        DualScreenPanel.catchingPress = false
+        assertEquals(10, DualScreenPanel.focusTask(true))
+    }
+
+    @Test fun aPressIsCaughtOnceAndNotLongAfterTheTvCame() {
+        DualScreenPanel.catchPress(now = 1_000)
+        assertTrue(DualScreenPanel.takePressDue(now = 2_500))
+        assertFalse(DualScreenPanel.takePressDue(now = 2_600))
+        DualScreenPanel.catchPress(now = 10_000)
+        assertFalse(DualScreenPanel.takePressDue(now = 60_000))
+    }
 }
