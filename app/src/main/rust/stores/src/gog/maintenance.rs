@@ -367,7 +367,7 @@ pub fn run(req: &GogRequest, cancel: &AtomicBool, events: &dyn GogEvents) -> Gog
                             }
                             offset += num(chunk, "size");
                         }
-                        output.set_len(num(file, "size")).map_err(|e| e.to_string())?;
+                        crate::grow_write::set_exact_len(&output, num(file, "size")).map_err(|e| e.to_string())?;
                         output.sync_all().map_err(|e| e.to_string())?;
                     }
                 }

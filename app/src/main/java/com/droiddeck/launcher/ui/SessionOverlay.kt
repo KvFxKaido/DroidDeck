@@ -183,6 +183,8 @@ import com.droiddeck.launcher.gpu.ScreenEffects
 import com.droiddeck.launcher.session.DesktopKeyboard
 import com.droiddeck.launcher.session.FullscreenMode
 import com.droiddeck.launcher.session.SessionPrefs
+import com.droiddeck.launcher.session.SlowMode
+import com.droiddeck.launcher.session.SlowModes
 import com.droiddeck.launcher.session.ComponentsManager
 import com.droiddeck.launcher.input.PC_KEY_GROUP_IDS
 import com.droiddeck.launcher.input.SecondScreenDisplay
@@ -1028,6 +1030,7 @@ private fun DrawerControllerPage(host: MenuHost, a: DrawerActions, padConnected:
 private fun DrawerPerformancePage(host: MenuHost, a: DrawerActions, track: (String) -> Modifier) {
     val offLabel = stringResource(R.string.frame_gen_off)
     val limit = if (a.direct && a.fpsLimit > 0) "${stringResource(R.string.drawer_frame_limit)} ${a.fpsLimit}" else null
+    DrawerSlowModes(track)
     SettingsGroup(stringResource(R.string.drawer_section_pacing), key = "performance-pacing", detail = summary(limit)) {
         if (a.direct) SliderRow(
             stringResource(R.string.drawer_frame_limit), stringResource(R.string.drawer_frame_limit_note),
@@ -1067,6 +1070,25 @@ private fun DrawerPerformancePage(host: MenuHost, a: DrawerActions, track: (Stri
 }
 
 
+
+@Composable
+private fun DrawerSlowModes(track: (String) -> Modifier) {
+    val mode = SlowModes.current ?: return
+    val context = LocalContext.current
+    SettingsGroup(stringResource(R.string.slow_title), key = "performance-slow", pinnedOpen = true) {
+        if (mode != SlowMode.GAME_MODE) {
+            val label = stringResource(R.string.slow_saver_label)
+            val hint = stringResource(R.string.slow_saver_hint)
+            if (SlowModes.saverSettingsOpen) ActionRow(label, hint, stringResource(R.string.mode_wifi_open_settings),
+                onClick = { runCatching { context.startActivity(SlowModes.saverSettingsIntent()) } },
+                modifier = track("battery-saver-settings"))
+            else SettingsRow(label, hint) {}
+        }
+        if (mode != SlowMode.BATTERY_SAVER) SettingsRow(
+            stringResource(R.string.slow_game_mode_label), stringResource(R.string.slow_game_mode_hint),
+        ) {}
+    }
+}
 
 @Composable
 private fun DrawerFrameGenSettings(host: MenuHost, a: DrawerActions, track: (String) -> Modifier) {
@@ -1167,14 +1189,14 @@ private fun DrawerDisplayPage(host: MenuHost, a: DrawerActions, track: (String) 
             chipModifier = track("session-fullscreen"), onPick = a.onFullscreenMode)
         if (a.steam || a.desktop) PicturePositionRow(host, a.picturePosition, track("picture-position"), onPick = a.onPicturePosition)
     }
-    val filters = SessionPrefs.upscalerChoices(LocalContext.current)
+    val filters = SessionPrefs.upscalerChoices(LocalContext.current, saved = a.upscaler)
     val integer = stringResource(if (a.integerScaling) R.string.display_scaling_integer else R.string.display_scaling_fit)
     SettingsGroup(stringResource(R.string.display_image_scaling), key = "display-scaling",
         detail = summary(filters.labelOf(a.upscaler), integer.takeIf { a.steam })) {
         if (a.steam) SettingsRow(stringResource(R.string.display_integer_scaling), null) {
             PadTextButton(onClick = { a.onIntegerScaling(!a.integerScaling) }, modifier = track("integer-scaling")) { Text(integer) }
         }
-        ChoiceRow(host, "upscaler", stringResource(R.string.display_filter), null, filters, a.upscaler,
+        ChoiceRow(host, "upscaler", stringResource(R.string.display_filter), scalingFilterHint(a.upscaler), filters, a.upscaler,
             note = stringResource(R.string.display_filter_note),
             chipModifier = track("upscaler"), onPick = a.onUpscaler)
         if (SessionPrefs.upscalerHasSharpness(a.upscaler)) SliderRow(

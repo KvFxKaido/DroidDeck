@@ -130,6 +130,7 @@ import com.droiddeck.launcher.session.ContentCadence
 import com.droiddeck.launcher.session.LoadingState
 import com.droiddeck.launcher.hud.DroidDeckHudConfig
 import com.droiddeck.launcher.hud.DroidDeckHudHost
+import com.droiddeck.launcher.session.NpuScalingFilter
 import com.droiddeck.launcher.session.PerfMode
 import com.droiddeck.launcher.session.SteamRepair
 import com.droiddeck.launcher.session.GameEnvironmentStore
@@ -2632,7 +2633,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                         SessionPrefs.screenEffectsUpscaler(this@SessionActivity, liveProfileId)
                     val liveEffects =
                         SessionPrefs.screenEffects(this@SessionActivity, liveProfileId)
-                    WaylandCompositor.nativeSetUpscaler(liveUpscaler)
+                    NpuScalingFilter.setUpscaler(this, liveUpscaler)
                     WaylandCompositor.nativeSetLookName(
                         ScreenEffectLooks.match(liveEffects, liveUpscaler)?.name
                     )
@@ -2668,7 +2669,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
                         SessionPrefs.screenEffectsUpscaler(this@SessionActivity, liveProfileId)
                     val liveEffects =
                         SessionPrefs.screenEffects(this@SessionActivity, liveProfileId)
-                    WaylandCompositor.nativeSetUpscaler(liveUpscaler)
+                    NpuScalingFilter.setUpscaler(this, liveUpscaler)
                     WaylandCompositor.nativeSetLookName(
                         ScreenEffectLooks.match(liveEffects, liveUpscaler)?.name
                     )
@@ -3175,7 +3176,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             effects = activeEffects
             upscaler = activeUpscaler
         }
-        WaylandCompositor.nativeSetUpscaler(activeUpscaler)
+        NpuScalingFilter.setUpscaler(this, activeUpscaler)
         activeEffects.push(activeUpscaler)
     }
 
@@ -3252,7 +3253,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             SessionPrefs.screenEffectsUpscaler(this, currentScreenEffectsProfileId())
         }
         if (upscalerAppliesToLiveOutput) {
-            WaylandCompositor.nativeSetUpscaler(liveUpscaler)
+            NpuScalingFilter.setUpscaler(this, liveUpscaler)
         }
         if (screenEffectsTargetAppliesToLiveOutput(target)) {
             WaylandCompositor.nativeSetLookName(ScreenEffectLooks.match(targetEffects, liveUpscaler)?.name)
@@ -3744,7 +3745,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
             CompositorHost.displayChoice = SessionPrefs.androidDriver(this)
             com.droiddeck.launcher.gpu.AutoDriverTrial.displayStarting(this, SessionPrefs.androidDriver(this))
         }
-        val driverId = if (CompositorHost.isStarted) null else turnip.install()
+        val driverId = if (CompositorHost.isStarted) null else turnip.install().also { CompositorHost.displayDriverId = it }
 
         val previous = SessionState.output
         val live = windowOutput(holder.surfaceFrame.width(), holder.surfaceFrame.height())
@@ -3765,7 +3766,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         val activeProfileId = currentScreenEffectsProfileId()
         val activeUpscaler = SessionPrefs.screenEffectsUpscaler(this, activeProfileId)
         val activeEffects = SessionPrefs.screenEffects(this, activeProfileId)
-        WaylandCompositor.nativeSetUpscaler(activeUpscaler)
+        NpuScalingFilter.setUpscaler(this, activeUpscaler)
         WaylandCompositor.nativeSetUpscaleSharpness(SessionPrefs.upscaleSharpness(this))
         WaylandCompositor.nativeSetUpscaleFrameGenOrder(SessionPrefs.upscaleFrameGenOrder(this))
         activeEffects.push(activeUpscaler)
@@ -8036,6 +8037,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
     override fun onResume() {
         super.onResume()
         uiHandler.post { deliverLocaleSaveResult() }
+        com.droiddeck.launcher.session.SlowModes.refresh(this)
         com.droiddeck.launcher.agent.AgentDrawer.attach(agentDrawerHost)
         SessionState.freezeScreen = { uiHandler.post { freezeSession() } }
         com.droiddeck.launcher.agent.AgentAttachments.picking = false
@@ -8902,6 +8904,7 @@ class SessionActivity : ComponentActivity(), SurfaceHolder.Callback, com.droidde
         // Game Space clears the distribute state when the launcher or Game Space itself comes to the front.
         if (hasFocus && airTriggersOpen) RedMagicAirTriggers.open(this)
         if (hasFocus && !pipUi) {
+            com.droiddeck.launcher.session.SlowModes.refresh(this)
             retryFieldKeyboard(true)
             applySessionFullscreen()
             refreshClipboard()

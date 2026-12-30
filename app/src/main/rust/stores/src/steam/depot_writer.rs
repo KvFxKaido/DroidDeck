@@ -9,7 +9,7 @@
 //! read back and checked before anything is fetched.
 
 use crate::fetch_core::{run_fetch_with_access, FetchItem, FetchOptions, FetchSink, SinkError, HOSTS_REFUSED};
-use crate::grow_write::{holes_supported, GrowFront};
+use crate::grow_write::{holes_supported, set_exact_len, GrowFront};
 use crate::steam::cdn;
 use crate::steam::content_manifest::{ChunkData, ContentManifest};
 use crate::steam::depot_chunk::{process_depot_chunk, steam_adler_hash};
@@ -200,10 +200,8 @@ impl DepotFiles {
                 .extend_to(&file, slot.size, cancel)
                 .map_err(|err| format!("extend '{}': {err}", slot.path.display()))?;
         }
-        if current != slot.size {
-            file.set_len(slot.size)
-                .map_err(|err| format!("set_len '{}': {err}", slot.path.display()))?;
-        }
+        set_exact_len(&file, slot.size)
+            .map_err(|err| format!("set_len '{}': {err}", slot.path.display()))?;
         Ok(())
     }
 }
@@ -212,7 +210,7 @@ fn finalize(file: &File, slot: &FileSlot, cancel: &AtomicBool) -> Result<(), Str
     slot.front
         .extend_to(file, slot.size, cancel)
         .map_err(|err| format!("extend '{}': {err}", slot.path.display()))?;
-    file.set_len(slot.size)
+    set_exact_len(file, slot.size)
         .map_err(|err| format!("set_len '{}': {err}", slot.path.display()))?;
     file.sync_all()
         .map_err(|err| format!("sync '{}': {err}", slot.path.display()))

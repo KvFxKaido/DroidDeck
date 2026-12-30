@@ -43,6 +43,14 @@ pub fn probe_holes(dir: &Path) -> Option<bool> {
         .ok()
 }
 
+/// Some Android USB drivers (exFAT over FUSE) refuse every `ftruncate`, even one that changes nothing.
+pub fn set_exact_len(file: &File, len: u64) -> io::Result<()> {
+    if file.metadata()?.len() == len {
+        return Ok(());
+    }
+    file.set_len(len)
+}
+
 pub struct GrowFront {
     holes: bool,
     size: AtomicU64,
@@ -165,6 +173,21 @@ mod tests {
             .truncate(false)
             .open(path)
             .unwrap()
+    }
+
+    #[test]
+    fn a_file_already_at_its_size_is_not_truncated() {
+        let dir = temp_dir("exact");
+        let path = dir.join("f.bin");
+        fs::write(&path, b"hello").unwrap();
+        // `ftruncate` fails on a read-only descriptor, as it does on a volume that refuses it.
+        let refusing = File::open(&path).unwrap();
+        assert!(refusing.set_len(5).is_err());
+        set_exact_len(&refusing, 5).unwrap();
+        assert!(set_exact_len(&refusing, 4).is_err());
+        set_exact_len(&open(&path), 4).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"hell");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
